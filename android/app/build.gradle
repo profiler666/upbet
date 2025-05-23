@@ -1,0 +1,96 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'dev.flutter.flutter-gradle-plugin'
+    id 'com.google.gms.google-services'
+    id 'com.google.firebase.firebase-perf'
+}
+
+android {
+    namespace 'com.profiler666.betpot'
+    compileSdkVersion rootProject.ext.has('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 35
+    ndkVersion '27.0.12077973'
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    defaultConfig {
+        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        applicationId 'com.profiler666.betpot'
+        // You can update the following values to match your application needs.
+        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        minSdkVersion 23
+        targetSdkVersion 35
+        versionCode 1
+        versionName "1.0.0"
+        
+        // Add multidex support
+        multiDexEnabled true
+    }
+
+    buildTypes {
+        release {
+            // TODO: Add your own signing config for the release build.
+            // Signing with the debug keys for now, so `flutter run --release` works.
+            signingConfig signingConfigs.debug
+            // Enable minification and resource shrinking for release builds
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            // Disable minification and resource shrinking for debug builds
+            minifyEnabled false
+            shrinkResources false
+            debuggable true
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.multidex:multidex:2.0.1'
+    implementation platform('com.google.firebase:firebase-bom:33.14.0')
+    implementation 'com.google.firebase:firebase-analytics'
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'com.google.firebase:firebase-perf'
+}
+
+flutter {
+    source '../..'
+}
+
+// Simple task to copy APK after build
+afterEvaluate {
+    tasks.register('copyDebugApk') {
+        doLast {
+            def src = file("${project.buildDir}/outputs/apk/debug/app-debug.apk")
+            def destDir = file("${rootProject.rootDir}/../build/app/outputs/flutter-apk")
+            def dest = file("${destDir}/app-debug.apk")
+            
+            if (!src.exists()) {
+                println "[APK COPY] Source APK not found: ${src.absolutePath}"
+                return
+            }
+            
+            try {
+                destDir.mkdirs()
+                dest.withOutputStream { os -> os << src.newInputStream() }
+                println "[APK COPY] Successfully copied APK to: ${dest.absolutePath}"
+            } catch (Exception e) {
+                println "[APK COPY] Failed to copy APK: ${e.message}"
+            }
+        }
+    }
+
+    // Make copyDebugApk run after assembleDebug
+    tasks.named('assembleDebug').configure {
+        finalizedBy 'copyDebugApk'
+    }
+}
