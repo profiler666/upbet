@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:betpot/core/presentation/widgets/betpot_fab.dart';
+import '../../../bet/presentation/screens/place_bet_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -118,11 +120,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _onFabPressed() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => const PlaceBetScreen()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: _selectedIndex == 0 ? _buildHomeFeed() : _tabPlaceholders[_selectedIndex],
+      body: Stack(
+        children: [
+          SafeArea(
+            child: _selectedIndex == 0 ? _buildHomeFeed() : _tabPlaceholders[_selectedIndex],
+          ),
+          // FAB docked bottom right, above nav bar
+          if (_selectedIndex == 0)
+            Positioned(
+              right: 24.w,
+              bottom: 80.h, // Adjust as needed for nav bar height
+              child: BetpotFloatingActionButton(onPressed: _onFabPressed),
+            ),
+        ],
       ),
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,

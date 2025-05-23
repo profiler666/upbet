@@ -1,0 +1,26 @@
+# Enforce consistent line endings
+* text=auto
+
+# Dart/Flutter source files
+*.dart text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+
+# Windows batch files
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Markdown and YAML
+*.md text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+
+# Images and binaries
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.svg text 
