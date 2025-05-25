@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import '../widgets/place_bet_steps.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:betpot/features/home/presentation/screens/home_screen.dart';
+import 'package:betpot/core/utils/invite_code_generator.dart';
 
 class PlaceBetScreen extends StatefulWidget {
   const PlaceBetScreen({super.key});
@@ -8,93 +14,215 @@ class PlaceBetScreen extends StatefulWidget {
 }
 
 class _PlaceBetScreenState extends State<PlaceBetScreen> {
+  final PageController _pageController = PageController();
   int _currentStep = 0;
 
-  // Placeholder state for each step
+  // State for each step
   String? _challengeDescription;
   String? _category;
   String? _frequency;
   DateTime? _startDate;
   DateTime? _endDate;
   List<Map<String, dynamic>> _rewards = [];
-  String? _participantType; // 'self' or 'friend'
+  String? _participantType;
 
-  void _onStepContinue() {
-    if (_currentStep < 2) {
+  final int _totalSteps = 4;
+
+  void _nextStep() async {
+    if (_currentStep < _totalSteps - 1) {
       setState(() => _currentStep++);
+      _pageController.nextPage(duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
     } else {
-      // TODO: Submit to Firestore
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Bet Created!'),
-          content: const Text('Your bet has been submitted.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
-              child: const Text('OK'),
+      // Submit to Firestore
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Not signed in'),
+            content: const Text('You must be signed in to place a bet.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      try {
+        String? inviteCode;
+        if (_participantType == 'friend') {
+          inviteCode = InviteCodeGenerator.generate();
+        }
+        // Create a document reference with an auto-generated ID
+        final docRef = FirebaseFirestore.instance.collection('bets').doc();
+        // Build bet data
+        final betData = {
+          'id': docRef.id,
+          'creatorId': user.uid,
+          'participantId': _participantType == 'friend' ? '' : user.uid,
+          'challengeText': _challengeDescription ?? '',
+          'category': _category ?? '',
+          'frequency': _frequency ?? '',
+          'startDate': _startDate != null ? Timestamp.fromDate(_startDate!) : Timestamp.now(),
+          'endDate': _endDate != null ? Timestamp.fromDate(_endDate!) : Timestamp.now(),
+          'status': _participantType == 'friend' ? 'pending' : 'active',
+          'piggyBankTotal': _rewards
+              .where((r) => r['type'] == 'monetary')
+              .fold(0.0, (sum, r) => sum + (r['value'] as double) * (r['quantity'] as int)),
+          'giftBoxCount': _rewards
+              .where((r) => r['type'] == 'nonMonetary')
+              .fold(0, (sum, r) => sum + (r['quantity'] as int)),
+          'rewardContributions': _rewards.map((r) => {
+            'id': UniqueKey().toString(),
+            'betPotId': docRef.id,
+            'userId': user.uid,
+            'type': r['type'],
+            'value': r['value'],
+            'quantity': r['quantity'],
+            'timestamp': Timestamp.now(),
+          }).toList(),
+          'streakCount': 0,
+          'jokerCount': 0,
+          'lastCheckIn': null,
+          if (inviteCode != null) 'inviteCode': inviteCode,
+        };
+        print('Creating bet with data:');
+        print(betData);
+        await docRef.set(betData);
+        if (_participantType == 'friend') {
+          final inviteLink = 'https://profiler666.github.io/betpot-invite/$inviteCode';
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Invite a Friend'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Share this code or link with your friend:'),
+                  const SizedBox(height: 12),
+                  SelectableText(inviteCode ?? '', style: Theme.of(context).textTheme.headlineMedium),
+                  const SizedBox(height: 8),
+                  SelectableText(inviteLink, style: Theme.of(context).textTheme.bodyMedium),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  },
+                  child: const Text('Done'),
+                ),
+              ],
             ),
-          ],
-        ),
-      );
+          );
+        } else {
+          // Navigate to Home and select Check-in tab
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(builder: (_) => const HomeScreen(initialTab: 1)),
+            (route) => false,
+          );
+        }
+      } catch (e) {
+        print('Failed to create bet: $e');
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Error'),
+            content: Text('Failed to create bet: $e'),
+          ),
+        );
+      }
     }
   }
 
-  void _onStepCancel() {
+  void _prevStep() {
     if (_currentStep > 0) {
       setState(() => _currentStep--);
+      _pageController.previousPage(duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
     } else {
       Navigator.of(context).pop();
     }
   }
 
+  Widget _buildProgressDots() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(_totalSteps, (i) => AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        margin: EdgeInsets.symmetric(horizontal: 6.w),
+        width: _currentStep == i ? 18.w : 8.w,
+        height: 8.w,
+        decoration: BoxDecoration(
+          color: _currentStep == i ? Theme.of(context).colorScheme.primary : Colors.grey[300],
+          borderRadius: BorderRadius.circular(8),
+        ),
+      )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Place a Bet')),
-      body: Stepper(
-        type: StepperType.vertical,
-        currentStep: _currentStep,
-        onStepContinue: _onStepContinue,
-        onStepCancel: _onStepCancel,
-        steps: [
-          Step(
-            title: const Text('Challenge'),
-            content: ChallengeStep(
-              description: _challengeDescription,
-              category: _category,
-              frequency: _frequency,
-              startDate: _startDate,
-              endDate: _endDate,
-              onChanged: (desc, cat, freq, start, end) {
-                setState(() {
-                  _challengeDescription = desc;
-                  _category = cat;
-                  _frequency = freq;
-                  _startDate = start;
-                  _endDate = end;
-                });
-              },
+      body: SafeArea(
+        child: Column(
+          children: [
+            SizedBox(height: 24.h),
+            _buildProgressDots(),
+            Expanded(
+              child: PageView(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  ChallengeStepScreen(
+                    initialDescription: _challengeDescription,
+                    initialCategory: _category,
+                    onNext: (desc, cat) {
+                      setState(() {
+                        _challengeDescription = desc;
+                        _category = cat;
+                      });
+                      _nextStep();
+                    },
+                  ),
+                  FrequencyStepScreen(
+                    initialFrequency: _frequency,
+                    initialStartDate: _startDate,
+                    initialEndDate: _endDate,
+                    onNext: (freq, start, end) {
+                      setState(() {
+                        _frequency = freq;
+                        _startDate = start;
+                        _endDate = end;
+                      });
+                      _nextStep();
+                    },
+                    onBack: _prevStep,
+                  ),
+                  RewardPotStepScreen(
+                    initialRewards: _rewards,
+                    onNext: (rewards) {
+                      setState(() => _rewards = rewards);
+                      _nextStep();
+                    },
+                    onBack: _prevStep,
+                  ),
+                  ParticipantStepScreen(
+                    initialType: _participantType,
+                    onNext: (type) {
+                      setState(() => _participantType = type);
+                      _nextStep();
+                    },
+                    onBack: _prevStep,
+                  ),
+                ],
+              ),
             ),
-            isActive: _currentStep == 0,
-          ),
-          Step(
-            title: const Text('Reward Pot'),
-            content: RewardPotStep(
-              rewards: _rewards,
-              onChanged: (rewards) => setState(() => _rewards = rewards),
-            ),
-            isActive: _currentStep == 1,
-          ),
-          Step(
-            title: const Text('Participant'),
-            content: ParticipantStep(
-              participantType: _participantType,
-              onChanged: (type) => setState(() => _participantType = type),
-            ),
-            isActive: _currentStep == 2,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

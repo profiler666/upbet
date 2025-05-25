@@ -44,10 +44,12 @@ dependencies:
   injectable: ^2.3.2
   
   # Firebase
-  firebase_core: ^3.13.1
-  firebase_auth: ^5.5.4
-  cloud_firestore: ^5.6.8
-  firebase_remote_config: ^5.4.4
+  firebase_core: ^2.25.4
+  firebase_auth: ^4.17.4
+  cloud_firestore: ^4.15.4
+  firebase_remote_config: ^4.3.8
+  firebase_analytics: ^10.7.4
+  firebase_performance: ^0.9.3+8
   
   # Network & API
   dio: ^5.4.0
@@ -60,7 +62,7 @@ dependencies:
   
   # UI Components
   flutter_screenutil: ^5.9.0
-  google_fonts: ^6.1.0
+  google_fonts: ^6.1.0 # Nunito, Montserrat
   flutter_svg: ^2.0.9
   cached_network_image: ^3.3.1
   shimmer: ^3.0.0
@@ -74,8 +76,13 @@ dependencies:
   permission_handler: ^11.2.0
   
   # Analytics & Performance
-  firebase_analytics: ^11.4.6
-  firebase_performance: ^0.10.1+6
+  # firebase_analytics: ^11.4.6
+  # firebase_performance: ^0.10.1+6
+  
+  # Additional dependencies
+  google_sign_in: ^6.1.6
+  provider: ^6.1.1
+  timeago: ^3.6.0
 
 dev_dependencies:
   flutter_test:
@@ -156,3 +163,5 @@ flutter_native_splash:
   image: assets/images/splash.png
   android: true
   ios: true
+
+material_symbols_icons: ^4.2815.1
