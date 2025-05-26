@@ -46,6 +46,9 @@ class JoinService {
     final betDoc = betQuery.docs.first;
     final betData = betDoc.data();
 
+    // Allow self-join for testing: if user is creator, allow joining
+    final isSelfJoin = betData['creatorId'] == user.uid;
+
     // Check if user is already a participant
     if (betData['participantId'] == user.uid) {
       throw Exception('You are already a participant in this bet');
@@ -79,6 +82,20 @@ class JoinService {
     await betDoc.reference.update({
       'checkins': FieldValue.arrayUnion([checkinRef.id]),
     });
+
+    // Add both users as friends (creator and participant)
+    await _addFriends(betData['creatorId'], user.uid);
+  }
+
+  // Add both users as friends in Firestore
+  Future<void> _addFriends(String userA, String userB) async {
+    final usersRef = _firestore.collection('users');
+    await usersRef.doc(userA).set({
+      'friends': FieldValue.arrayUnion([userB])
+    }, SetOptions(merge: true));
+    await usersRef.doc(userB).set({
+      'friends': FieldValue.arrayUnion([userA])
+    }, SetOptions(merge: true));
   }
 
   // Get user's active bets

@@ -209,6 +209,9 @@ This V1 structure focuses on essential features while maintaining scalability. E
   – providers (if any)  
   – (and so on)  
 
+• navigate  
+  – app_navigation.dart
+
 • settings  
   – screens  
     – settings_screen.dart (the "edit settings" screen, e.g. for updating app settings (not profile))  

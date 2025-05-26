@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../shared/models/reward_contribution.dart';
@@ -202,6 +203,22 @@ class _PlaceBetScreenState extends State<PlaceBetScreen> {
                       onPressed: state.isValid ? _nextStep : null,
                       child: Text(_currentStep < 2 ? 'Next' : 'Create Bet'),
                     ),
+                    // Debug info
+                    if (kDebugMode) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Debug - Validation State:\n'
+                        'Challenge Valid: ${state.isChallengeValid}\n'
+                        'Reward Pot Valid: ${state.isRewardPotValid}\n'
+                        'Participant Valid: ${state.isParticipantValid}\n'
+                        'Is Submitting: ${state.isSubmitting}\n'
+                        'Description: "${state.description}"\n'
+                        'Category: ${state.category}\n'
+                        'Frequency: ${state.frequency}\n'
+                        'Duration: ${state.durationInDays} days',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ],
                 ),
               ),

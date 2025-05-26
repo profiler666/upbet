@@ -14,64 +14,23 @@ class FriendsScreen extends StatelessWidget {
       return const Center(child: Text('Sign in to see your friends.'));
     }
 
+    final userDocRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Friends'),
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('bets')
-            .where('status', isEqualTo: 'active')
-            .where(Filter.or(
-              Filter('creatorId', isEqualTo: user.uid),
-              Filter('participantId', isEqualTo: user.uid),
-            ))
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: FutureBuilder<DocumentSnapshot>(
+        future: userDocRef.get(),
+        builder: (context, userSnapshot) {
+          if (!userSnapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.people_outline,
-                    size: 64.w,
-                    color: Colors.grey,
-                  ),
-                  SizedBox(height: 16.h),
-                  Text(
-                    'No friends yet',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  SizedBox(height: 8.h),
-                  Text(
-                    'Place or join a bet to connect with friends!',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey,
-                        ),
-                  ),
-                ],
-              ),
-            );
-          }
+          final userData = userSnapshot.data!.data() as Map<String, dynamic>?;
+          final List<dynamic> friends = userData?['friends'] ?? [];
 
-          final bets = snapshot.data!.docs;
-          final Set<String> friendUids = {};
-
-          // Collect friend UIDs
-          for (var doc in bets) {
-            final data = doc.data() as Map<String, dynamic>;
-            if (data['creatorId'] != user.uid) friendUids.add(data['creatorId']);
-            if (data['participantId'] != user.uid && (data['participantId'] as String?)?.isNotEmpty == true) {
-              friendUids.add(data['participantId']);
-            }
-          }
-
-          if (friendUids.isEmpty) {
+          if (friends.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -100,24 +59,18 @@ class FriendsScreen extends StatelessWidget {
 
           return ListView.builder(
             padding: EdgeInsets.all(16.w),
-            itemCount: friendUids.length,
+            itemCount: friends.length,
             itemBuilder: (context, index) {
-              final friendUid = friendUids.elementAt(index);
-              final friendBets = bets.where((doc) {
-                final data = doc.data() as Map<String, dynamic>;
-                return (data['creatorId'] == friendUid || data['participantId'] == friendUid);
-              }).toList();
-
+              final friendUid = friends[index] as String;
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance.collection('users').doc(friendUid).get(),
-                builder: (context, userSnapshot) {
-                  if (!userSnapshot.hasData) {
+                builder: (context, friendSnapshot) {
+                  if (!friendSnapshot.hasData) {
                     return const SizedBox.shrink();
                   }
-
-                  final userData = userSnapshot.data!.data() as Map<String, dynamic>?;
-                  final username = userData?['username'] ?? 'Anonymous';
-                  final photoUrl = userData?['photoUrl'];
+                  final friendData = friendSnapshot.data!.data() as Map<String, dynamic>?;
+                  final username = friendData?['username'] ?? 'Anonymous';
+                  final photoUrl = friendData?['photoUrl'];
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -136,18 +89,44 @@ class FriendsScreen extends StatelessWidget {
                         ],
                       ),
                       SizedBox(height: 16.h),
-                      ...friendBets.map((doc) {
-                        final bet = doc.data() as Map<String, dynamic>;
-                        return Padding(
-                          padding: EdgeInsets.only(bottom: 16.h),
-                          child: FriendBetCard(
-                            betId: doc.id,
-                            bet: bet,
-                            friendId: friendUid,
-                          ),
-                        );
-                      }),
-                      if (index < friendUids.length - 1)
+                      // Fetch bets where current user is creator and friend is participant
+                      FutureBuilder<QuerySnapshot>(
+                        future: FirebaseFirestore.instance
+                            .collection('bets')
+                            .where('creatorId', isEqualTo: user.uid)
+                            .where('participantId', isEqualTo: friendUid)
+                            .where('status', isEqualTo: 'active')
+                            .get(),
+                        builder: (context, betsSnapshot) {
+                          if (!betsSnapshot.hasData) {
+                            return const SizedBox.shrink();
+                          }
+                          final friendBets = betsSnapshot.data!.docs;
+                          if (friendBets.isEmpty) {
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: 16.h),
+                              child: Text(
+                                'No active bets with this friend.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: friendBets.map((doc) {
+                              final bet = doc.data() as Map<String, dynamic>;
+                              return Padding(
+                                padding: EdgeInsets.only(bottom: 16.h),
+                                child: FriendBetCard(
+                                  betId: doc.id,
+                                  bet: bet,
+                                  friendId: friendUid,
+                                ),
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                      if (index < friends.length - 1)
                         Divider(height: 32.h),
                     ],
                   );

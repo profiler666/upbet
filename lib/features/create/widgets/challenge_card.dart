@@ -87,6 +87,7 @@ class _ChallengeCardState extends State<ChallengeCard> {
   @override
   Widget build(BuildContext context) {
     return Card(
+      margin: EdgeInsets.all(16.w),
       child: SingleChildScrollView(
         child: Padding(
           padding: EdgeInsets.all(16.w),
@@ -156,51 +157,25 @@ class _ChallengeCardState extends State<ChallengeCard> {
                 },
               ),
               SizedBox(height: 16.h),
-              // Duration selection
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: _durationInDays.toString(),
-                      decoration: const InputDecoration(
-                        labelText: 'Duration',
-                        border: OutlineInputBorder(),
-                        suffixText: 'days',
-                      ),
-                      keyboardType: TextInputType.number,
-                      onChanged: (value) {
-                        final days = int.tryParse(value);
-                        if (days != null && days > 0) {
-                          setState(() {
-                            _durationInDays = days;
-                            _validateAndNotify();
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                  SizedBox(width: 16.w),
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: (_durationInDays / 7).toStringAsFixed(1),
-                      decoration: const InputDecoration(
-                        labelText: 'Duration',
-                        border: OutlineInputBorder(),
-                        suffixText: 'weeks',
-                      ),
-                      keyboardType: TextInputType.number,
-                      onChanged: (value) {
-                        final weeks = double.tryParse(value);
-                        if (weeks != null && weeks > 0) {
-                          setState(() {
-                            _durationInDays = (weeks * 7).round();
-                            _validateAndNotify();
-                          });
-                        }
-                      },
-                    ),
-                  ),
-                ],
+              // Duration selection - single field with smart input
+              TextFormField(
+                initialValue: _durationInDays.toString(),
+                decoration: InputDecoration(
+                  labelText: 'Duration',
+                  border: const OutlineInputBorder(),
+                  hintText: 'Enter days or weeks (e.g. "2w" or "14d")',
+                  helperText: 'Enter a number followed by "w" for weeks or "d" for days',
+                ),
+                onChanged: (value) {
+                  // Parse smart duration input
+                  final days = _parseDuration(value);
+                  if (days != null && days > 0) {
+                    setState(() {
+                      _durationInDays = days;
+                      _validateAndNotify();
+                    });
+                  }
+                },
               ),
               if (_errorMessage != null) ...[
                 SizedBox(height: 8.h),
@@ -216,5 +191,30 @@ class _ChallengeCardState extends State<ChallengeCard> {
         ),
       ),
     );
+  }
+
+  /// Parses a duration string into days
+  /// Examples: "2w" -> 14 days, "14d" -> 14 days
+  int? _parseDuration(String input) {
+    input = input.trim().toLowerCase();
+    if (input.isEmpty) return null;
+
+    // Try to parse as a simple number (default to days)
+    if (int.tryParse(input) != null) {
+      return int.parse(input);
+    }
+
+    // Try to parse with unit
+    final number = int.tryParse(input.replaceAll(RegExp(r'[^0-9]'), ''));
+    if (number == null) return null;
+
+    if (input.endsWith('w')) {
+      return number * 7;
+    } else if (input.endsWith('d')) {
+      return number;
+    }
+
+    // If no unit specified, assume days
+    return number;
   }
 } 
