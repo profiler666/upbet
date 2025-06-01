@@ -26,7 +26,10 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        return ios;
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for ios - '
+          'you can reconfigure this by running the FlutterFire CLI again.',
+        );
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -51,18 +54,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBdnQT2FsHmHi1y6PfpqjUg5kGC8xETXgs',
-    appId: '1:163267121396:android:61e20ac7479d9f4ccfcea1',
+    appId: '1:163267121396:android:11c2f05c9014943acfcea1',
     messagingSenderId: '163267121396',
     projectId: 'betpot-81530',
     storageBucket: 'betpot-81530.firebasestorage.app',
   );
 
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDCd7oxe4ioawBlBcPR6dmMafye25vt2mI',
-    appId: '1:163267121396:ios:246eb45ec6bba1facfcea1',
-    messagingSenderId: '163267121396',
-    projectId: 'betpot-81530',
-    storageBucket: 'betpot-81530.firebasestorage.app',
-    iosBundleId: 'com.betpot.betpot',
-  );
 }

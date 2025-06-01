@@ -1,148 +1,1579 @@
-
-# source of truth
+# BetPot Source of Truth (v1.0)
 
 ## App Overview
 
-**What it is:** BetPot is a social goal-setting app where users create symbolic challenges ("bets") for themselves or others. Each challenge includes a reward pot made of symbolic monetary and non-monetary contributions. Progress is tracked through a check-in system, and other users can boost motivation by contributing to the pot. If the challenge is completed successfully, the participant wins the entire pot.
-
-**Why it exists:** To make habit-building and self-improvement fun, social, and motivating — with visible stakes and symbolic rewards fueling accountability. It combines social pressure with gamified structure and community encouragement.
-
-**Target users:** Young adults and creatives who enjoy social accountability, goal tracking, and gamification. Key target segments include gamers, ADHD and neurodivergent individuals, and anyone motivated by visible progress and external support.
-
-## Core Concepts & Language
-
-- A **bet** is a goal-based challenge with a clear task, timeframe, and success criteria.
-- A **pot** is a collection of symbolic rewards (monetary and non-monetary) tied to a bet.
-- A **participant** is the person undertaking the bet.
-- A **reward contribution** is an individual user’s symbolic reward added to the pot.
-- A **piggy bank** icon represents the aggregated symbolic dollar value.
-- A **gift box** icon represents the aggregated number of non-monetary rewards.
-- A **check-in** is a confirmation that a daily or scheduled task was completed.
-
-## Feature List (v1.0 Scope)
-
-### 1. Placing a Bet
-
-- Users go through a step-by-step creation flow with 3 main cards:
-  - **Challenge**: Select a category (e.g., Wellness, Productivity), enter a description (e.g., "30 push-ups"), pick a frequency (e.g., daily), and choose a start and end date (default = today to +28 days).
-  - **Reward Pot**: Seed the pot with at least one symbolic contribution (monetary or non-monetary). Monetary default: $1 USD. Non-monetary: select from preset list (from Firestore) or add custom.
-  - **Participant**: Choose "Bet on myself" (default) or "Invite a friend" via shareable dynamic link.
-
-### 2. Pot Contributions
-
-- Anyone (including guests) can contribute to the pot during the active period (start to end date).
-- Contributions are **additive-only**. No editing or removing once added.
-- Symbolic monetary contributions: range from **$0.25 to $100 per user per bet**.
-- Non-monetary rewards must have a quantity (e.g., 3 beers). Selected from Firestore (categorized) or typed manually.
-
-### 3. Reward Display
-
-- **Feed preview**: each card shows:
-  - 🐷 Total symbolic dollar value (e.g., $47)
-  - 🎁 Total gift count (e.g., 6 rewards)
-
-- **Bet detail screen**:
-  ```
-  Alex: 🐷 $10, 🎁 1 donut, 2 plane tickets
-  Sophia: 🎁 1 donut, 1 surprise gift
-  Jordan: 🐷 $5
-  ```
-
-### 4. Pot Logic
-
-- Pot is locked after the bet’s **end date**.
-- If the participant **succeeds**, they receive the full symbolic pot.
-- If the participant **fails**, the pot is **archived**. No rewards are claimed.
-
-### 5. Check-In System
-
-- Each bet requires periodic check-ins (based on frequency).
-- Check-in card shows on Home screen if due.
-- Successful streaks (e.g., 7 in a row) earn **jokers**.
-- Jokers automatically prevent failure if the user misses a check-in deadline.
-- Time logic: Check-ins are due by 23:59 local time with a 1-hour grace period.
-
-### 6. Social Feed
-
-- Public bets appear in the feed.
-- Each card shows challenge name, category, 🐷 and 🎁 summary.
-- Two CTA buttons:
-  - **Copy Challenge** → pre-fills a new bet form with challenge data.
-  - **Contribute** → opens modal to add a new reward to the pot.
-
-### 7. Guests & Auth
-
-- Guests can browse the feed and contribute to pots.
-- Placing a bet, inviting others, and profile access require sign-in.
-- Google Sign-In and Anonymous Firebase Auth supported.
-
-### 8. Notifications
-
-- v1.0 includes basic notifications for:
-  - Pending invites
-  - Bet acceptance (optional future)
-
-## Data Models
-
-### BetPot
-```ts
-BetPot {
-  id: string
-  creatorId: string
-  participantId: string
-  challengeText: string
-  category: string
-  frequency: string
-  startDate: timestamp
-  endDate: timestamp
-  status: 'active' | 'completed' | 'failed'
-  piggyBankTotal: number
-  giftBoxCount: number
-  rewardContributions: List<RewardContribution>
-  streakCount: number
-  jokerCount: number
-}
-```
-
-### RewardContribution
-```ts
-RewardContribution {
-  id: string
-  betPotId: string
-  userId: string
-  type: 'monetary' | 'nonMonetary'
-  value: number | string
-  quantity: number
-  timestamp: timestamp
-}
-```
-
-## Navigation & Screens
-
-- **Home**: Displays public bet cards with 🐷 & 🎁. Tapping opens detail view.
-- **Place a Bet**: Multi-step flow for challenge creation.
-- **Check-In**: Track and submit daily progress.
-- **Friends**: View progress of invited participants.
-- **Bet Detail**: Shows full reward list and progress.
-
-## Tech Stack
-
-- **Flutter** for cross-platform UI
-- **Firebase**:
-  - **Firestore**: Stores all app data (bets, users, check-ins, contributions)
-  - **Auth**: Anonymous by default + Google sign in
-  - **Dynamic Links**: Invite & share
-  - **Remote Config**: Controls preset rewards list (fetched at runtime)
-
-## Decisions & Constraints
-
-- No real money handling in v1.0 — all rewards are symbolic.
-- Pot is locked post deadline — no editing, refund, or delivery logic.
-- Guests can contribute. No account needed to interact with others' pots.
-- Remix feature is removed — feed encourages direct contribution or copy.
-- Contributions are archived if the participant fails.
-- UI logic must enforce contribution rules (e.g., limits, categories).
+**BetPot** is a social goal-setting app where users create challenges ("bets") for themselves or others. **Each bet can be set as public (visible to all), friends only (visible to friends), or private (visible only to the creator/participant).** Each bet has a pot of rewards. Progress is tracked through check-ins, and other users can boost motivation by adding rewards. If the challenge is completed, the participant wins the pot. (Rewards are symbolic in v1.0; TODO: implement notifications and reward redemption in a future version.)
 
 ---
 
-This document serves as a full design reference for developers working in Cursor, Flutter, or Firebase. Ready to implement.
+## Directory Structure (Flutter)
+
+```
+lib/
+├── core/                    # Truly shared, domain-agnostic code
+│   ├── config/             # App configuration
+│   │   └── app_config.dart # App-wide configuration and constants
+│   ├── network/            # Network handling
+│   │   ├── api_client.dart # Base API client for Firebase
+│   │   └── interceptors/   # Request/response interceptors
+│   ├── storage/            # Local storage
+│   │   ├── secure_storage.dart # Secure storage for sensitive data
+│   │   └── shared_prefs.dart   # Shared preferences for app settings
+│   └── utils/              # Shared utilities
+│       ├── date_utils.dart     # UTC date handling
+│       ├── validation.dart     # Input validation
+│       └── error_handling.dart # Error handling and custom errors
+│
+├── domain/                 # Business logic and models
+│   ├── bet/               # Bet domain
+│   │   ├── models/        # Immutable domain models
+│   │   │   ├── bet.dart       # Bet model with lifecycle
+│   │   │   ├── reward.dart    # Reward model
+│   │   │   └── check_in.dart  # Check-in model
+│   │   ├── repositories/  # Data access layer
+│   │   │   ├── bet_repository.dart
+│   │   │   └── firestore_bet_repository.dart # Bet operations implementation
+│   │   └── services/      # Business logic
+│   │       └── lifecycle_service.dart # Bet state management
+│   ├── auth/              # Auth domain
+│   │   ├── models/
+│   │   │   └── auth_state.dart # Authentication state model
+│   │   ├── repositories/
+│   │   │   ├── auth_repository.dart # Auth operations interface
+│   │   │   └── firestore_auth_repository.dart # Firebase auth implementation
+│   │   └── services/
+│   │       └── auth_service.dart # Auth business logic
+│   └── user/              # User domain
+│       ├── models/
+│       │   ├── user.dart      # User profile model (single source of truth)
+│       │   └── friend.dart    # Friendship model
+│       ├── repositories/
+│       │   ├── user_repository.dart # User operations interface
+│       │   └── firestore_user_repository.dart # Firebase user implementation
+│       └── services/
+│           └── friend_service.dart # Friend management logic
+│
+├── features/              # Atomic feature modules
+│   ├── create_bet/        # Create a new bet
+│   │   ├── data/
+│   │   │   └── create_bet_state.dart
+│   │   └── presentation/
+│   │       ├── screens/
+│   │       │   └── create_bet_screen.dart
+│   │       └── widgets/
+│   │           ├── challenge_form.dart
+│   │           ├── reward_input.dart
+│   │           ├── step_indicator.dart
+│   │           └── participant_selector.dart
+│   │
+│   ├── join_bet/         # Join with invite code
+│   │   ├── data/
+│   │   │   └── join_bet_state.dart
+│   │   └── presentation/
+│   │       ├── screens/
+│   │       │   └── join_bet_screen.dart
+│   │       └── widgets/
+│   │           ├── code_input.dart
+│   │           └── join_confirmation.dart
+│   │
+│   ├── check_in/         # Perform a check-in
+│   │   ├── data/
+│   │   │   └── check_in_state.dart
+│   │   └── presentation/
+│   │       ├── screens/
+│   │       │   └── check_in_screen.dart
+│   │       └── widgets/
+│   │           └── check_in_button.dart
+│   │
+│   ├── add_reward/       # Add a reward to a bet
+│   │   ├── data/
+│   │   │   └── add_reward_state.dart
+│   │   └── presentation/
+│   │       ├── screens/
+│   │       │   └── add_reward_screen.dart
+│   │       └── widgets/
+│   │           └── reward_form.dart
+│   │
+│   └── view_progress/    # View bet progress
+│       ├── data/
+│       │   └── view_progress_state.dart
+│       └── presentation/
+│           ├── screens/
+│           │   └── view_progress_screen.dart
+│           └── widgets/
+│               ├── progress_bar.dart
+│               ├── bet_details.dart
+│               ├── reward_list.dart
+│               └── streak_counter.dart
+│
+└── presentation/         # App-wide UI
+    ├── app/             # App-wide setup
+    │   ├── app_router.dart    # Navigation (GoRouter with ShellRoute)
+    │   └── app_theme.dart     # Theme + Colors (single file)
+    │
+    ├── screens/         # Main screens
+    │   ├── explore/     # Explore screen and its widgets
+    │   │   ├── explore_screen.dart    # Composes: View Progress + Add Reward
+    │   │   └── widgets/              # Screen-specific widgets
+    │   ├── track/      # Track screen and its widgets
+    │   │   ├── track_screen.dart      # Composes: View Progress + Check In
+    │   │   └── widgets/              # Screen-specific widgets
+    │   ├── friends/    # Friends screen and its widgets
+    │   │   ├── friends_screen.dart    # Uses: User domain services
+    │   │   └── widgets/              # Screen-specific widgets
+    │   └── profile/    # Profile screen and its widgets
+    │       ├── profile_screen.dart    # Uses: Auth domain services
+    │       └── widgets/              # Screen-specific widgets
+    │
+    └── shared/         # Truly shared components
+        ├── buttons.dart     # All button variants (primary, secondary, text)
+        ├── cards.dart       # All card variants (bet, reward, etc.)
+        ├── forms.dart       # All form components (text field, dropdown, etc.)
+        └── common.dart      # Other shared widgets (loading, avatar, etc.)
+```
+
+Key aspects of this structure:
+
+1. **App Setup (`app/`)**
+   - Navigation and theme configuration in one place
+   - Single theme file that includes colors
+   - Clear app-wide configuration
+
+2. **Screens (`screens/`)**
+   - Each screen has its own directory
+   - Screen-specific widgets live with their screen
+   - Clear ownership and boundaries
+   - Better code splitting potential
+   - Easier maintenance and refactoring
+
+3. **Shared Components (`shared/`)**
+   - Only truly shared components
+   - Related widgets grouped in single files
+   - Reduces file count and import complexity
+   - Clear what's actually shared
+
+This structure enables:
+- Clear separation of concerns
+- Easy code navigation
+- Better maintainability
+- Scalable development
+- Minimal yet solid foundation
+
+---
+
+## Features & Flows
+
+### Atomic Features Overview
+
+Each feature is a single, focused user action that can be composed together in the UI:
+
+1. **Create Bet**
+   - **User Story:** "I want to create a new challenge."
+   - Single, focused action
+   - Clear start (FAB) and end (bet created)
+   - Independent of other features
+
+2. **Join Bet**
+   - **User Story:** "I want to join a challenge using a code."
+   - Single, focused action
+   - Clear input (code) and output (joined)
+   - Independent of other features
+
+3. **Check In**
+   - **User Story:** "I want to check in to my bet."
+   - Single, discrete action
+   - Clear time window
+   - Independent of other features
+
+4. **Add Reward**
+   - **User Story:** "I want to add a reward to a bet."
+   - Single contribution
+   - Clear input and output
+   - Independent of other features
+
+5. **View Progress**
+   - **User Story:** "I want to view my bet's progress."
+   - Single, focused view
+   - No state modification
+   - Independent of other features
+   - Includes:
+     - Bet details display (challenge, status, duration)
+     - Progress indicators (streak, jokers, rewards)
+     - Reward list viewing
+   - Uses `BetRepository` and `BetLifecycleService` for data
+   - State class holds bet, streak, joker count, window times, and progress
+   - All time calculations use UTC via `DateUtils`
+   - UI components:
+     - `BetDetails` widget for displaying bet information
+     - `RewardList` widget for displaying bet rewards
+     - `ProgressBar` widget for visual progress
+     - `StreakCounter` widget for streak display
+   - Handles bet completion, failure, and window transitions
+   - Real-time updates for bet and check-in state
+
+### Feature Composition
+
+Features are composed in the UI to create complete user experiences:
+
+1. **Explore Screen** (`presentation/screens/explore_screen.dart`)
+   - Composes: View Progress + Add Reward
+   - Shows:
+     - Public bets
+     - Progress indicators
+     - Add reward buttons
+     - Copy challenge option
+   - Uses atomic features through their public APIs
+
+2. **Track Screen** (`presentation/screens/track_screen.dart`)
+   - Composes: View Progress + Check In
+   - Shows active bets with:
+     - Progress bar
+     - Streak counter
+     - Check-in button
+     - Time window info
+   - Uses atomic features through their public APIs
+
+3. **Friends Screen** (`presentation/screens/friends_screen.dart`)
+   - Uses User domain services
+   - Shows friend list and their bets
+   - Composes View Progress feature for friend bets
+
+4. **Profile Screen** (`presentation/screens/profile_screen.dart`)
+   - Uses Auth domain services
+   - Shows user profile and settings
+   - Composes View Progress for user's bets
+
+### Implementation Details
+
+1. **Create Bet Feature**
+   - Entry: FAB on Explore tab or Copy Challenge button.
+   - 3-step flow:
+     1. **Challenge Step:**
+        - Select category (BetCategory enum)
+        - Enter challenge text (3-100 chars, 2 lines max)
+        - Pick frequency (daily/weekly)
+        - Choose duration (1-7 weeks)
+        - Validation via `ValidationUtils.validateChallengeText()`
+     2. **Reward Step:**
+        - Add initial reward (required)
+        - Select reward category (RewardCategory enum)
+        - Validation via `ValidationUtils.validateRewardTitle()`
+     3. **Participant Step:**
+        - Choose "Bet on myself" or "Invite a friend"
+        - If inviting, generates invite code (ADJECTIVE-NOUN-999, 48h expiry)
+        - Invite code stored in bet document with expiry
+
+   - Uses `BetLifecycleService` for creation:
+     ```dart
+     Future<Bet> createBet({
+       required String creatorId,
+       required String challengeText,
+       required BetCategory category,
+       required BetFrequency frequency,
+       required int durationInWeeks,
+       required String initialRewardTitle,
+       required RewardCategory initialRewardCategory,
+       String? participantId,
+     }) async {
+       // Validate inputs
+       Bet.validate(
+         challengeText: challengeText,
+         category: category,
+         frequency: frequency,
+         durationInWeeks: durationInWeeks,
+         visibility: participantId == null ? BetVisibility.public : BetVisibility.private,
+       );
+
+       // Calculate time windows in local time
+       final now = DateTime.now();
+       // For daily bets, window starts at midnight of the current day
+       final windowStart = DateTime(now.year, now.month, now.day);
+       // Window ends at midnight of the next day
+       final windowEnd = windowStart.add(const Duration(days: 1));
+       // Next window starts at midnight of the next day
+       final nextWindowStart = windowEnd;
+
+       // Generate invite code if needed
+       final String? inviteCode = participantId == null ? _generateInviteCode() : null;
+       final DateTime? inviteCodeExpiry = inviteCode != null 
+           ? now.add(const Duration(hours: 48))
+           : null;
+
+       // Create bet
+       final bet = Bet(
+         id: const Uuid().v4(),
+         creatorId: creatorId,
+         participantId: participantId ?? creatorId,  // Self-bet if no participant
+         challengeText: challengeText,
+         category: category,
+         frequency: frequency,
+         durationInWeeks: durationInWeeks,
+         status: participantId == null ? BetStatus.pending : BetStatus.active,
+         visibility: participantId == null ? BetVisibility.public : BetVisibility.private,
+         activatedAt: now,
+         createdAt: now,
+         streakCount: 0,
+         jokerCount: 0,  // Start with 0 jokers
+         rewardCount: 1,  // Initial reward
+         isJoined: participantId != null,
+         windowStart: windowStart,
+         windowEnd: windowEnd,
+         nextWindowStart: nextWindowStart,
+         inviteCode: inviteCode,
+         inviteCodeExpiry: inviteCodeExpiry,
+       );
+
+       // Create initial reward
+       final reward = Reward(
+         id: const Uuid().v4(),
+         betId: bet.id,
+         userId: creatorId,
+         title: initialRewardTitle,
+         category: initialRewardCategory,
+         createdAt: now,
+       );
+
+       // Save to Firestore
+       await _repository.createBet(bet);
+       await _repository.addReward(bet.id, reward);
+
+       return bet;
+     }
+     ```
+   - Uses `BetRepository` for data access:
+     ```dart
+     Future<Bet> createBet(Bet bet);
+     Future<void> updateBet(Bet bet);
+     ```
+   - Invite code generation in `BetLifecycleService`:
+     ```dart
+     String _generateInviteCode();
+     ```
+
+   - Validation and error handling:
+     - Challenge validation:
+       ```dart
+       static String? validateChallengeText(String? value) {
+         if (value == null || value.isEmpty) return 'Challenge text is required';
+         if (value.length < 3) return 'Challenge text must be at least 3 characters';
+         if (value.length > 100) return 'Challenge text must be at most 100 characters';
+         if (value.split('\n').length > 2) return 'Challenge text must be at most 2 lines';
+         return null;
+       }
+       ```
+     - Duration validation:
+       ```dart
+       static String? validateDuration(int? value) {
+         if (value == null) return 'Duration is required';
+         if (value < 1 || value > 7) return 'Duration must be between 1 and 7 weeks';
+         return null;
+       }
+       ```
+     - Error handling via `AppError` with specific error types:
+       - `ErrorType.validation`
+       - `ErrorType.network`
+       - `ErrorType.permission`
+       - `ErrorType.state`
+
+   - Offline support via `SecureStorage`:
+     ```dart
+     Future<void> queueOfflineAction(String action, Map<String, dynamic> data);
+     Future<void> syncOfflineActions();
+     ```
+   - Invite code collision handling in `BetLifecycleService`
+   - Time window calculation in UTC via `DateUtils`
+   - No draft saving in v1.0 (explicitly not supported)
+
+2. **Join Bet Feature**
+   - Entry: Join tab with invite code input
+   - Real-time validation via `Validation.validateInviteCode()`
+   - Shows bet preview with:
+     - Challenge details
+     - Creator info
+     - Reward pot
+   - Confirmation step before joining
+
+   - Uses `BetLifecycleService` directly for joining:
+     ```dart
+     Future<Bet> joinBet(String inviteCode, String userId) async {
+       // Validate invite code
+       final validationError = Validation.validateInviteCode(inviteCode);
+       if (validationError != null) {
+         throw AppError.validation(validationError);
+       }
+
+       // Get bet by invite code
+       final bet = await _repository.getBetByInviteCode(inviteCode);
+       if (bet == null) {
+         throw AppError.notFound('Bet not found or invite code expired');
+       }
+       if (bet.isJoined) {
+         throw AppError.state('Bet already joined');
+       }
+
+       // Update bet
+       final updatedBet = bet.copyWith(
+         participantId: userId,
+         isJoined: true,
+         inviteCode: null,
+         inviteCodeExpiry: null,
+       );
+
+       // Save to Firestore
+       await _repository.updateBet(updatedBet);
+
+       return updatedBet;
+     }
+     ```
+   - State management via `JoinBetState`
+
+   - Feature module structure:
+     ```
+     join_bet/
+     ├── data/
+     │   └── join_bet_state.dart     # State management
+     ├── presentation/
+     │   ├── screens/
+     │   │   └── join_bet_screen.dart # Main screen
+     │   └── widgets/
+     │       ├── code_input.dart      # Invite code input
+     │       └── join_confirmation.dart # Confirmation dialog
+     └── join_bet.dart               # Public API
+     ```
+
+   - Future enhancements:
+     - Offline queue support via `SecureStorage`
+     - Automatic friendship creation between bet creator and participant
+     - Additional validation steps (e.g., checking bet status, invite code expiry)
+     - Repository layer for additional data access patterns
+
+3. **Check-in Feature**
+   - Entry: Track tab or Bet Details
+   - Real-time window status
+   - Streak and joker tracking
+   - Uses `BetLifecycleService` for check-ins:
+     ```dart
+     Future<CheckIn> performCheckIn(String betId, String userId) async {
+       // Get and validate bet
+       final bet = await _repository.getBet(betId);
+       if (bet == null) {
+         throw AppError.notFound('Bet not found');
+       }
+       if (bet.status != BetStatus.active) {
+         throw AppError.state('Can only check in to active bets');
+       }
+       if (bet.participantId != userId) {
+         throw AppError.permission('Only the participant can check in');
+       }
+
+       final now = DateTime.now();
+       // For daily bets, check if within today's window (midnight to midnight)
+       final isWithinWindow = now.isAfter(bet.windowStart) && 
+                             now.isBefore(bet.windowEnd);
+
+       // Create check-in
+       final checkIn = CheckIn(
+         id: const Uuid().v4(),
+         betId: betId,
+         userId: userId,
+         timestamp: now,
+         status: isWithinWindow ? CheckInStatus.success : CheckInStatus.joker,
+         windowStart: bet.windowStart,
+         windowEnd: bet.windowEnd,
+       );
+
+       // Calculate next window
+       // For daily bets, next window starts at midnight of the next day
+       final nextWindowStart = DateTime(bet.windowEnd.year, bet.windowEnd.month, bet.windowEnd.day);
+       final nextWindowEnd = nextWindowStart.add(const Duration(days: 1));
+
+       // Update bet
+       final updatedBet = bet.copyWith(
+         lastCheckIn: now,
+         streakCount: isWithinWindow ? bet.streakCount + 1 : 0,
+         jokerCount: isWithinWindow ? bet.jokerCount : bet.jokerCount - 1,
+         windowStart: nextWindowStart,
+         windowEnd: nextWindowEnd,
+         nextWindowStart: nextWindowEnd,
+       );
+
+       // Check if bet is complete or failed
+       final finalBet = _updateBetStatus(updatedBet);
+
+       // Save updates
+       await _repository.updateBet(finalBet);
+       return checkIn;
+     }
+     ```
+
+   - Batch Operations
+     ```dart
+     Future<void> addReward(String betId, Reward reward) async {
+       final batch = _firestore.batch();
+       batch.set(_rewards.doc(reward.id), reward.toFirestore());
+       batch.update(_bets.doc(betId), {'rewardCount': FieldValue.increment(1)});
+       await batch.commit();
+     }
+     ```
+
+   - Offline queue
+     ```dart
+     Future<void> queueOfflineAction(String action, Map<String, dynamic> data) async {
+       final queue = _prefs.getStringList('offline_queue') ?? [];
+       queue.add(jsonEncode({
+         'action': action,
+         'data': data,
+         'timestamp': DateTime.now().toIso8601String(),
+       }));
+       await _prefs.setStringList('offline_queue', queue);
+     }
+     ```
+
+4. **Add Reward Feature**
+   - Entry: Add Reward button on bet card/details
+   - Reward input with validation
+   - Category selection
+   - Uses `BetLifecycleService` for rewards
+   - Real-time reward list updates
+   - Participant validation
+   - Offline queue support
+
+5. **View Progress Feature**
+   - Entry: Track tab or Bet Details
+   - Progress bar shows percentage of completed check-ins
+   - Streak counter (🔥) and joker display (🃏) are visible
+   - Time window info shows current and next check-in windows
+   - Check-in button is enabled only within the window; joker button is enabled if outside the window and jokers remain
+   - Uses `BetRepository` and `BetLifecycleService` for data and check-ins
+   - State class holds bet, streak, joker count, window times, and progress
+   - All time calculations use UTC via `DateUtils`
+   - Check-in only allowed within window or with available jokers
+   - Error handling via `AppError`
+   - UI disables actions and shows errors as needed
+   - Handles bet completion, failure, and window transitions
+   - Real-time updates for bet and check-in state
+
+### Feature Integration
+
+Features are integrated through:
+
+1. **Navigation**
+   ```dart
+   final appRouter = GoRouter(
+     routes: [
+       GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
+       GoRoute(path: '/create-bet', builder: (_, __) => const CreateBetScreen()),
+       GoRoute(path: '/join-bet', builder: (_, __) => const JoinBetScreen()),
+       GoRoute(path: '/bet/:id', builder: (_, state) => BetDetailsScreen(
+         betId: state.pathParameters['id']!,
+       )),
+     ],
+   );
+   ```
+
+2. **Dependency Injection**
+   ```dart
+   final createBetFeatureProvider = Provider<CreateBetFeature>((ref) {
+     return CreateBetFeature(
+       lifecycleService: ref.watch(betLifecycleServiceProvider),
+       repository: ref.watch(createBetRepositoryProvider),
+     );
+   });
+   ```
+
+3. **State Management**
+   ```dart
+   class FeatureState {
+     final bool isLoading;
+     final String? error;
+     final dynamic data;
+     
+     const FeatureState({
+       this.isLoading = false,
+       this.error,
+       this.data,
+     });
+     
+     FeatureState copyWith({/* ... */});
+   }
+   ```
+
+4. **Error Handling**
+   ```dart
+   try {
+     await feature.performAction();
+   } on AppError catch (e) {
+     setState(() => _state.error = e.message);
+   }
+   ```
+
+### Key Implementation Aspects
+
+1. **Clean Architecture**
+   - Clear separation of concerns
+   - Domain-driven design
+   - Dependency injection
+   - Feature independence
+
+2. **State Management**
+   - Immutable state objects
+   - State notifiers for updates
+   - Proper error handling
+   - Loading states
+
+3. **UI Components**
+   - Reusable widgets
+   - Form validation
+   - Error display
+   - Loading indicators
+
+4. **Navigation**
+   - GoRouter for routing
+   - Deep linking support
+   - Route parameters
+   - Navigation guards
+
+5. **Testing**
+   - Unit tests for features
+   - Widget tests for UI
+   - Integration tests
+   - Mock repositories
+
+6. **Error Handling**
+   - Consistent error types
+   - User-friendly messages
+   - Proper error display
+   - Recovery options
+
+7. **Performance**
+   - Efficient state updates
+   - Proper widget rebuilds
+   - Image caching
+   - Lazy loading
+
+8. **Accessibility**
+   - Semantic labels
+   - Screen reader support
+   - Color contrast
+   - Keyboard navigation
+
+## Testing Strategy
+
+BetPot uses a comprehensive testing strategy that covers all layers of the application. Tests are organized to match the project structure and follow best practices for Flutter testing.
+
+### Test Organization
+
+```
+test/
+├── core/                    # Core layer tests
+│   ├── utils/              # Utility tests
+│   │   ├── date_utils_test.dart
+│   │   ├── validation_test.dart
+│   │   └── error_handling_test.dart
+│   └── storage/            # Storage tests
+│       ├── secure_storage_test.dart
+│       └── shared_prefs_test.dart
+│
+├── domain/                 # Domain layer tests
+│   ├── bet/               # Bet domain tests
+│   │   ├── models/        # Model tests
+│   │   │   ├── bet_test.dart
+│   │   │   ├── reward_test.dart
+│   │   │   └── check_in_test.dart
+│   │   └── services/      # Service tests
+│   │       └── lifecycle_service_test.dart
+│   └── repositories/      # Repository tests
+│       └── bet_repository_test.dart
+│
+├── features/              # Feature tests
+│   ├── create_bet/        # Create bet feature tests
+│   │   ├── create_bet_test.dart
+│   │   └── widgets/       # Widget tests
+│   │       ├── challenge_form_test.dart
+│   │       └── reward_input_test.dart
+│   ├── join_bet/         # Join bet feature tests
+│   │   ├── join_bet_test.dart
+│   │   └── widgets/
+│   │       └── code_input_test.dart
+│   ├── check_in/         # Check-in feature tests
+│   │   ├── check_in_test.dart
+│   │   └── widgets/
+│   │       └── check_in_button_test.dart
+│   ├── view_progress/     # View Progress feature tests
+│   │   ├── view_progress_test.dart
+│   │   └── widgets/
+│   │       ├── progress_bar_test.dart
+│   │       └── streak_counter_test.dart
+│   └── [other_features]/ # Other features follow same pattern
+│
+└── integration/          # Integration tests
+    ├── app_test.dart     # Full app flow tests
+    └── offline_test.dart # Offline functionality tests
+```
+
+### Test Types
+
+1. **Unit Tests**
+   - Test individual classes and functions
+   - Use mocks for dependencies
+   - Focus on business logic
+   - Example:
+     ```dart
+     void main() {
+       group('BetLifecycleService', () {
+         late MockBetRepository mockRepository;
+         late BetLifecycleService service;
+
+         setUp(() {
+           mockRepository = MockBetRepository();
+           service = BetLifecycleService(repository: mockRepository);
+         });
+
+         test('createBet validates inputs', () async {
+           expect(
+             () => service.createBet(
+               creatorId: 'user1',
+               challengeText: '',  // Invalid
+               category: BetCategory.routine,
+               frequency: BetFrequency.daily,
+               durationInWeeks: 1,
+               initialRewardTitle: 'Reward',
+               initialRewardCategory: RewardCategory.selfCare,
+             ),
+             throwsA(isA<AppError>().having(
+               (e) => e.type,
+               'error type',
+               ErrorType.validation,
+             )),
+           );
+         });
+       });
+     }
+     ```
+
+2. **Widget Tests**
+   - Test UI components
+   - Use `tester` for interactions
+   - Mock providers
+   - Example:
+     ```dart
+     void main() {
+       testWidgets('CheckInButton shows streak and jokers', (tester) async {
+         final mockState = CheckInState(
+           streakCount: 5,
+           jokerCount: 2,
+           canCheckIn: true,
+         );
+
+         await tester.pumpWidget(
+           ProviderScope(
+             overrides: [
+               checkInStateProvider.overrideWithValue(mockState),
+             ],
+             child: const MaterialApp(
+               home: CheckInButton(betId: 'bet1'),
+             ),
+           ),
+         );
+
+         expect(find.text('🔥 5'), findsOneWidget);
+         expect(find.text('🃏 2'), findsOneWidget);
+       });
+     }
+     ```
+
+3. **Integration Tests**
+   - Test feature flows
+   - Use real repositories
+   - Test offline behavior
+   - Example:
+     ```dart
+     void main() {
+       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+       testWidgets('Create and join bet flow', (tester) async {
+         // Start app
+         await tester.pumpWidget(const BetPotApp());
+         await tester.pumpAndSettle();
+
+         // Create bet
+         await tester.tap(find.byIcon(Icons.add));
+         await tester.pumpAndSettle();
+         await tester.enterText(
+           find.byType(ChallengeForm),
+           'Test challenge',
+         );
+         // ... complete bet creation
+
+         // Verify bet created
+         expect(find.text('Test challenge'), findsOneWidget);
+
+         // Join bet
+         await tester.tap(find.byIcon(Icons.person_add));
+         await tester.pumpAndSettle();
+         await tester.enterText(
+           find.byType(CodeInput),
+           'HAPPY-PANDA-123',
+         );
+         // ... complete bet joining
+
+         // Verify bet joined
+         expect(find.text('Active'), findsOneWidget);
+       });
+     }
+     ```
+
+### Test Coverage
+
+1. **Core Layer**
+   - Utility functions: 100% coverage
+   - Storage operations: 100% coverage
+   - Error handling: 100% coverage
+   - Date handling: 100% coverage
+
+2. **Domain Layer**
+   - Models: 100% coverage
+     - Constructor validation
+     - Firestore serialization
+     - Equality and hashCode
+     - copyWith methods
+   - Services: 100% coverage
+     - Business logic
+     - State transitions
+     - Error handling
+   - Repositories: 100% coverage
+     - CRUD operations
+     - Query patterns
+     - Error handling
+
+3. **Feature Layer**
+   - Feature logic: 100% coverage
+   - State management: 100% coverage
+   - Widgets: 90% coverage
+     - User interactions
+     - Error states
+     - Loading states
+   - Navigation: 100% coverage
+
+4. **Integration**
+   - Critical flows: 100% coverage
+     - Bet creation
+     - Bet joining
+     - Check-ins
+     - Rewards
+   - Offline behavior: 100% coverage
+   - Error recovery: 100% coverage
+
+### Mocking Strategy
+
+1. **Repository Mocks**
+   ```dart
+   @GenerateMocks([BetRepository])
+   void main() {
+     late MockBetRepository mockRepository;
+
+     setUp(() {
+       mockRepository = MockBetRepository();
+       when(mockRepository.getBet(any)).thenAnswer(
+         (_) async => Bet(/* ... */),
+       );
+     });
+   }
+   ```
+
+2. **Service Mocks**
+   ```dart
+   @GenerateMocks([BetLifecycleService])
+   void main() {
+     late MockBetLifecycleService mockService;
+
+     setUp(() {
+       mockService = MockBetLifecycleService();
+       when(mockService.createBet(any)).thenAnswer(
+         (_) async => Bet(/* ... */),
+       );
+     });
+   }
+   ```
+
+3. **Provider Mocks**
+   ```dart
+   void main() {
+     testWidgets('Feature with mocked provider', (tester) async {
+       await tester.pumpWidget(
+         ProviderScope(
+           overrides: [
+             featureProvider.overrideWithValue(mockFeature),
+           ],
+           child: const MaterialApp(
+             home: FeatureScreen(),
+           ),
+         ),
+       );
+     });
+   }
+   ```
+
+### Test Data
+
+1. **Test Fixtures**
+   ```dart
+   class TestFixtures {
+     static Bet createTestBet({
+       String? id,
+       String? creatorId,
+       BetStatus? status,
+     }) {
+       return Bet(
+         id: id ?? 'test_bet_1',
+         creatorId: creatorId ?? 'test_user_1',
+         // ... other fields with test values
+       );
+     }
+
+     static Reward createTestReward({
+       String? id,
+       String? betId,
+       String? userId,
+     }) {
+       return Reward(
+         id: id ?? 'test_reward_1',
+         betId: betId ?? 'test_bet_1',
+         userId: userId ?? 'test_user_1',
+         // ... other fields with test values
+       );
+     }
+   }
+   ```
+
+2. **Firestore Test Data**
+   ```dart
+   class FirestoreTestData {
+     static Future<void> seedTestData(FirebaseFirestore firestore) async {
+       final batch = firestore.batch();
+       
+       // Add test bets
+       batch.set(
+         firestore.collection('bets').doc('test_bet_1'),
+         TestFixtures.createTestBet().toFirestore(),
+       );
+       
+       // Add test rewards
+       batch.set(
+         firestore.collection('rewards').doc('test_reward_1'),
+         TestFixtures.createTestReward().toFirestore(),
+       );
+       
+       await batch.commit();
+     }
+   }
+   ```
+
+### CI/CD Integration
+
+1. **GitHub Actions**
+   ```yaml
+   name: Tests
+   on: [push, pull_request]
+   jobs:
+     test:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v2
+         - uses: subosito/flutter-action@v2
+         - run: flutter test --coverage
+         - uses: codecov/codecov-action@v2
+   ```
+
+2. **Coverage Requirements**
+   - Minimum coverage: 90%
+   - Critical paths: 100%
+   - Failing tests block PR merge
+   - Coverage reports in PR comments
+
+### Best Practices
+
+1. **Test Organization**
+   - One test file per class
+   - Group related tests
+   - Clear test names
+   - Proper setup/teardown
+
+2. **Test Quality**
+   - Independent tests
+   - No test interdependence
+   - Clear assertions
+   - Proper error messages
+
+3. **Performance**
+   - Fast test execution
+   - Minimal setup
+   - Efficient mocks
+   - Proper cleanup
+
+4. **Maintenance**
+   - Regular test updates
+   - Remove obsolete tests
+   - Update test data
+   - Review coverage reports
+
+## Deployment Strategy
+
+BetPot uses a streamlined deployment process for both Android and iOS platforms, with automated builds and releases through GitHub Actions.
+
+### Build Configuration
+
+1. **Android (`android/app/build.gradle`)**
+   ```gradle
+   android {
+     defaultConfig {
+       applicationId "com.betpot.app"
+       minSdkVersion 21
+       targetSdkVersion 33
+       versionCode 1
+       versionName "1.0.0"
+     }
+
+     buildTypes {
+       release {
+         signingConfig signingConfigs.release
+         minifyEnabled true
+         shrinkResources true
+         proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+       }
+     }
+   }
+   ```
+
+2. **iOS (`ios/Runner.xcodeproj`)**
+   ```ruby
+   # Podfile
+   platform :ios, '12.0'
+   target 'Runner' do
+     use_frameworks!
+     use_modular_headers!
+     flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+   end
+   ```
+
+### Release Process
+
+1. **Version Management**
+   - Semantic versioning (MAJOR.MINOR.PATCH)
+   - Version bump via GitHub Actions
+   - Changelog generation
+   - Release notes automation
+
+2. **Build Pipeline**
+   ```yaml
+   name: Release
+   on:
+     push:
+       tags:
+         - 'v*'
+
+   jobs:
+     build:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v2
+         - uses: subosito/flutter-action@v2
+         
+         # Android build
+         - name: Build Android APK
+           run: flutter build apk --release
+         
+         # iOS build
+         - name: Build iOS IPA
+           run: flutter build ipa --release
+         
+         # Upload artifacts
+         - name: Upload Android APK
+           uses: actions/upload-artifact@v2
+           with:
+             name: app-release.apk
+             path: build/app/outputs/flutter-apk/app-release.apk
+         
+         - name: Upload iOS IPA
+           uses: actions/upload-artifact@v2
+           with:
+             name: Runner.ipa
+             path: build/ios/ipa/Runner.ipa
+   ```
+
+3. **Release Steps**
+   - Tag release in GitHub
+   - Trigger build pipeline
+   - Run automated tests
+   - Generate release notes
+   - Upload to stores
+   - Notify team
+
+### Store Deployment
+
+1. **Google Play Store**
+   - Production track
+   - Beta testing track
+   - Internal testing track
+   - Staged rollouts
+   - Release checklist:
+     ```markdown
+     - [ ] Version code updated
+     - [ ] Release notes prepared
+     - [ ] Screenshots updated
+     - [ ] Content rating verified
+     - [ ] Privacy policy updated
+     - [ ] Store listing reviewed
+     - [ ] Beta testing completed
+     - [ ] Production rollout planned
+     ```
+
+2. **Apple App Store**
+   - App Store Connect setup
+   - TestFlight distribution
+   - Production release
+   - Release checklist:
+     ```markdown
+     - [ ] Version number updated
+     - [ ] Release notes prepared
+     - [ ] Screenshots updated
+     - [ ] App privacy details verified
+     - [ ] App Store listing reviewed
+     - [ ] TestFlight testing completed
+     - [ ] Production release approved
+     ```
+
+### Environment Configuration
+
+1. **Environment Variables**
+   ```dart
+   // lib/core/config/app_config.dart
+   class AppConfig {
+     static const String firebaseProjectId = String.fromEnvironment(
+       'FIREBASE_PROJECT_ID',
+       defaultValue: 'betpot-dev',
+     );
+     
+     static const String apiBaseUrl = String.fromEnvironment(
+       'API_BASE_URL',
+       defaultValue: 'https://api.betpot.app',
+     );
+     
+     // ... other config values
+   }
+   ```
+
+2. **Build Flavors**
+   ```yaml
+   # android/app/build.gradle
+   flavorDimensions "environment"
+   productFlavors {
+     dev {
+       dimension "environment"
+       applicationIdSuffix ".dev"
+       resValue "string", "app_name", "BetPot Dev"
+     }
+     prod {
+       dimension "environment"
+       resValue "string", "app_name", "BetPot"
+     }
+   }
+   ```
+
+### Security Measures
+
+1. **Code Signing**
+   - Android keystore management
+   - iOS certificates and profiles
+   - Secure key storage
+   - Automated signing in CI
+
+2. **App Security**
+   - ProGuard/R8 for Android
+   - App Transport Security for iOS
+   - Secure storage for sensitive data
+   - Certificate pinning
+
+3. **Firebase Security**
+   - Security rules enforcement
+   - API key restrictions
+   - Authentication rules
+   - Database access control
+
+### Monitoring & Analytics
+
+1. **Crash Reporting**
+   ```dart
+   // lib/core/utils/error_reporting.dart
+   class ErrorReporting {
+     static Future<void> initialize() async {
+       await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
+       FlutterError.onError = (FlutterErrorDetails details) {
+         FirebaseCrashlytics.instance.recordFlutterError(details);
+       };
+     }
+   }
+   ```
+
+2. **Analytics**
+   ```dart
+   // lib/core/utils/analytics.dart
+   class Analytics {
+     static Future<void> logEvent({
+       required String name,
+       Map<String, dynamic>? parameters,
+     }) async {
+       await FirebaseAnalytics.instance.logEvent(
+         name: name,
+         parameters: parameters,
+       );
+     }
+   }
+   ```
+
+3. **Performance Monitoring**
+   ```dart
+   // lib/core/utils/performance.dart
+   class Performance {
+     static Future<void> startTrace(String name) async {
+       final trace = FirebasePerformance.instance.newTrace(name);
+       await trace.start();
+       return trace;
+     }
+   }
+   ```
+
+### Rollback Strategy
+
+1. **Emergency Rollback**
+   - Quick version revert
+   - Store listing update
+   - User notification
+   - Root cause analysis
+
+2. **Staged Rollout**
+   - 10% → 50% → 100%
+   - Monitoring at each stage
+   - Automated rollback triggers
+   - User feedback collection
+
+### Post-Deployment
+
+1. **Monitoring**
+   - Crash reports
+   - User feedback
+   - Performance metrics
+   - Error rates
+
+2. **Support**
+   - Issue tracking
+   - User support
+   - Bug fixes
+   - Hot fixes
+
+3. **Documentation**
+   - Release notes
+   - API documentation
+   - User guides
+   - Developer docs
+
+### Future Improvements
+
+1. **Automation**
+   - Automated store submissions
+   - Automated changelog generation
+   - Automated screenshot updates
+   - Automated translation management
+
+2. **Testing**
+   - Automated UI testing
+   - Performance testing
+   - Security scanning
+   - Accessibility testing
+
+3. **Monitoring**
+   - Real-time analytics
+   - Custom dashboards
+   - Alert systems
+   - User behavior tracking
+
+## Maintenance & Support
+
+### Issue Tracking & Triage
+
+- **Issue Tracking:**  
+  – Use a centralized issue tracker (e.g., GitHub Issues) to log bugs, feature requests, and enhancements.  
+  – Label issues (e.g., "bug", "enhancement", "documentation") and assign them to team members.  
+  – Triage incoming issues promptly (e.g., daily or weekly) to decide on priority and next steps.
+
+- **Bug Reporting & Hotfix Workflow:**  
+  – Encourage detailed bug reports (steps to reproduce, expected vs. actual behavior, logs, screenshots).  
+  – For critical bugs, follow a hotfix workflow (e.g., branch off master, fix, test, merge, and deploy a patch release).  
+  – Automate regression tests (unit, widget, and integration) to catch regressions early.
+
+### Dependency Management & Upgrades
+
+- **Dependency Management:**  
+  – Regularly audit and upgrade dependencies (Flutter, Dart, Firebase, etc.) to patch security vulnerabilities and adopt new features.  
+  – Pin dependency versions (e.g., in pubspec.yaml) and document upgrade decisions (e.g., in a changelog or upgrade guide).  
+  – Use automated dependency update tools (e.g., Dependabot) to notify the team of available upgrades.
+
+- **Upgrade Workflow:**  
+  – Test upgrades in a staging (or dev) environment before rolling out to production.  
+  – Document breaking changes and migration steps (e.g., in a "migration guide" or release notes).  
+  – Schedule periodic dependency reviews (e.g., monthly or quarterly) to ensure the project remains up-to-date.
+
+### Documentation Maintenance
+
+- **Internal Documentation:**  
+  – Keep internal documentation (e.g., BetPot_Source_of_Truth.md, inline code comments, READMEs) up-to-date.  
+  – Document architectural decisions, design patterns, and coding standards (e.g., via ADRs or a "docs" folder).  
+  – Encourage team members to update docs as they modify or refactor code.
+
+- **User & Community Documentation:**  
+  – Maintain (or plan) user guides, FAQs, and onboarding docs (e.g., via a wiki or a "docs" site).  
+  – Gather and incorporate user feedback (e.g., via surveys, support tickets, or community forums) to improve docs.
+
+### Community Support & Feedback
+
+- **Community Engagement:**  
+  – Engage with users (e.g., via a community forum, Discord, or social media) to gather feedback, answer questions, and foster a community.  
+  – Consider a "beta" or "early access" program to involve power users in testing and feature planning.
+
+- **Feedback Loop:**  
+  – Regularly review and act on user feedback (e.g., via surveys, support tickets, or community discussions).  
+  – Use analytics (e.g., Firebase Analytics) to monitor user behavior and identify pain points.
+
+### Long-Term Maintenance Strategy
+
+- **Code Health & Refactoring:**  
+  – Conduct periodic code reviews and refactoring sessions (e.g., quarterly) to remove technical debt, improve readability, and ensure adherence to best practices.  
+  – Use static analysis (e.g., Dart's linter, Flutter's "flutter analyze") and automated tests (unit, widget, integration) to maintain code quality.
+
+- **Monitoring & Observability:**  
+  – Monitor app performance (e.g., via Firebase Performance Monitoring) and crash reports (e.g., via Firebase Crashlytics) to proactively address issues.  
+  – Set up alerts (e.g., via Slack or email) for critical errors or performance degradations.
+
+- **Future Roadmap & Iteration:**  
+  – Maintain a roadmap (e.g., via a project board or roadmap document) outlining upcoming features, improvements, and milestones.  
+  – Iterate on the roadmap based on user feedback, analytics, and team priorities.
+
+## SoT Maintenance
+- This document is a living source of truth. Update it whenever you:
+  - Add or reorganize features
+  - Change model fields
+  - Update validation or error handling patterns
+  - Adopt new architectural conventions
+- Regularly review the SoT to ensure it matches the codebase and team practices.
+
+## Navigation (Updated)
+
+BetPot uses GoRouter for all navigation, with a persistent bottom navigation bar (tabs) implemented using a ShellRoute. This ensures that Explore, Track, Friends, and Profile tabs are always accessible and their state is preserved. All other routes (Create Bet, Join Bet, Bet Details, Rewards) are nested under the appropriate tab.
+
+### Main Navigation Structure
+
+- **ShellRoute** provides the bottom navigation bar and hosts the main tabs:
+  - `/` → Explore
+  - `/track` → Track
+  - `/friends` → Friends
+  - `/profile` → Profile
+- **Nested routes** for feature flows:
+  - `/create-bet` (under Explore)
+  - `/join-bet` (under Explore)
+  - `/bet/:id` (under Explore)
+    - `/bet/:id/rewards` (under Bet Details)
+
+### Example (GoRouter ShellRoute)
+```dart
+final GoRouter appRouter = GoRouter(
+  routes: [
+    ShellRoute(
+      builder: (context, state, child) => MainShell(child: child),
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) => const ExploreScreen(),
+          routes: [
+            GoRoute(
+              path: 'create-bet',
+              builder: (context, state) => const CreateBetScreen(),
+            ),
+            GoRoute(
+              path: 'join-bet',
+              builder: (context, state) => const JoinBetScreen(),
+            ),
+            GoRoute(
+              path: 'bet/:id',
+              builder: (context, state) => BetDetailsScreen(
+                betId: state.pathParameters['id']!,
+              ),
+              routes: [
+                GoRoute(
+                  path: 'rewards',
+                  builder: (context, state) => RewardsScreen(
+                    betId: state.pathParameters['id']!,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        GoRoute(
+          path: '/track',
+          builder: (context, state) => const TrackScreen(),
+        ),
+        GoRoute(
+          path: '/friends',
+          builder: (context, state) => const FriendsScreen(),
+        ),
+        GoRoute(
+          path: '/profile',
+          builder: (context, state) => const ProfileScreen(),
+        ),
+      ],
+    ),
+  ],
+);
+```
+
+- The `MainShell` widget provides the bottom navigation bar and hosts the current tab's content.
+- Tab switching is handled by calling `GoRouter.of(context).go(tabPath)`.
+- All feature flows (create, join, bet details, rewards) are nested under the appropriate tab, preserving navigation stack and state.
+
+This approach ensures deep linking, state preservation, and a modern, scalable navigation structure for BetPot.
+
+### Domain Models & Repositories
+
+#### Auth Domain
+
+The auth domain handles authentication state and operations, focusing solely on auth concerns:
+
+1. **AuthState Model** (`auth/models/auth_state.dart`)
+   - Represents the current authentication state
+   - Fields:
+     - `firebaseUser`: The Firebase Auth user (if authenticated)
+     - `provider`: Auth provider (anonymous, google)
+     - `isAuthenticated`: Whether user is signed in
+     - `isLoading`: Loading state for auth operations
+     - `error`: Any auth-related error
+   - Constructors:
+     - `AuthState.unauthenticated()`: Initial state
+     - `AuthState.loading()`: During auth operations
+     - `AuthState.error(String message)`: Auth error state
+     - `AuthState.authenticated(firebase_auth.User user, AuthProvider provider)`: Signed in state
+
+2. **AuthRepository** (`auth/repositories/auth_repository.dart`)
+   - Interface for auth operations
+   - Methods:
+     - `getAuthState()`: Get current auth state
+     - `signInAnonymously()`: Sign in as guest
+     - `signInWithGoogle()`: Sign in with Google
+     - `signOut()`: Sign out current user
+
+3. **FirestoreAuthRepository** (`auth/repositories/firestore_auth_repository.dart`)
+   - Firebase implementation of AuthRepository
+   - Coordinates with UserRepository for profile management
+   - Handles auth state transitions
+   - Creates/updates user profiles during sign-in
+
+4. **AuthService** (`auth/services/auth_service.dart`)
+   - Business logic for auth operations
+   - Coordinates between auth and user domains
+   - Ensures user profiles are created during sign-in
+   - Provides methods for UI layer:
+     - `getAuthState()`
+     - `signInAnonymously()`
+     - `signInWithGoogle()`
+     - `signOut()`
+     - `getCurrentUserProfile()`
+
+#### User Domain
+
+The user domain manages user profiles and social features, serving as the single source of truth for user data:
+
+1. **User Model** (`user/models/user.dart`)
+   - Single source of truth for user data
+   - Fields:
+     - `id`: Firebase Auth UID
+     - `username`: Unique username (3-15 chars)
+     - `displayName`: Display name (3-20 chars)
+     - `photoUrl`: Profile photo URL
+     - `accountType`: Account type (guest, google)
+     - `createdAt`: Account creation timestamp
+     - `updatedAt`: Last update timestamp
+   - Methods:
+     - `fromFirestore()`: Create from Firestore document
+     - `toFirestore()`: Convert to Firestore data
+     - `copyWith()`: Create modified copy
+
+2. **UserRepository** (`user/repositories/user_repository.dart`)
+   - Interface for user operations
+   - Methods:
+     - User Profile Operations:
+       - `createUser(User user)`
+       - `getUser(String userId)`
+       - `getUsers(List<String> userIds)`
+       - `updateUser(String userId, {displayName, photoUrl})`
+       - `deleteUser(String userId)`
+       - `searchUsers(String query)`
+     - Friend Operations:
+       - `getFriends()`
+       - `getPendingRequests()`
+       - `sendFriendRequest(String addresseeId)`
+       - `acceptFriendRequest(String requestId)`
+       - `rejectFriendRequest(String requestId)`
+       - `removeFriend(String friendId)`
+       - `areFriends(String userId1, String userId2)`
+     - Bet Operations:
+       - `getUserBets(String userId)`
+     - Validation Methods:
+       - `validateDisplayName(String? displayName)`
+       - `validateUsername(String? username)`
+
+3. **FirestoreUserRepository** (`user/repositories/firestore_user_repository.dart`)
+   - Firebase implementation of UserRepository
+   - Handles all user data operations
+   - Implements validation rules
+   - Manages friendships in Firestore
+   - Error handling via AppError types
+   - Batch operations for data consistency
+
+4. **Friend Model** (`user/models/friend.dart`)
+   - Represents friendship between users
+   - Fields:
+     - `id`: Unique friendship ID
+     - `requesterId`: User who sent request
+     - `addresseeId`: User who received request
+     - `status`: Friendship status (pending, accepted, rejected)
+     - `createdAt`: Request creation timestamp
+     - `updatedAt`: Last update timestamp
+   - Methods:
+     - `fromFirestore()`: Create from Firestore document
+     - `toFirestore()`: Convert to Firestore data
+     - `copyWith()`: Create modified copy
+
+### Domain Relationships
+
+1. **Auth-User Coordination**
+   - Auth domain handles sign-in/out
+   - User domain manages profiles
+   - AuthService coordinates between domains
+   - Flow:
+     1. User signs in via AuthService
+     2. AuthService gets AuthState
+     3. If authenticated, creates/updates user profile
+     4. UI layer uses AuthService for auth and UserRepository for profile
+
+2. **Data Flow**
+   - Auth domain: Firebase Auth state
+   - User domain: Firestore user profiles
+   - Bet domain: Firestore bets and rewards
+   - Clear separation of concerns
+   - Single source of truth for user data
+
+3. **Error Handling**
+   - Consistent error types via AppError
+   - Validation errors for user input
+   - Network errors for Firebase operations
+   - Permission errors for unauthorized actions
+   - State errors for invalid operations

@@ -1,0 +1,106 @@
+[
+  {
+    "title": "One day at the SPA",
+    "category": "self_care"
+  },
+  {
+    "title": "Professional massage session",
+    "category": "self_care"
+  },
+  {
+    "title": "New skincare routine",
+    "category": "self_care"
+  },
+  {
+    "title": "Weekend getaway",
+    "category": "adventure"
+  },
+  {
+    "title": "Hot air balloon ride",
+    "category": "adventure"
+  },
+  {
+    "title": "Rock climbing session",
+    "category": "adventure"
+  },
+  {
+    "title": "Concert tickets",
+    "category": "experience"
+  },
+  {
+    "title": "Cooking class",
+    "category": "experience"
+  },
+  {
+    "title": "Wine tasting tour",
+    "category": "experience"
+  },
+  {
+    "title": "New workout gear",
+    "category": "lifestyle"
+  },
+  {
+    "title": "Premium gym membership",
+    "category": "lifestyle"
+  },
+  {
+    "title": "Healthy meal delivery service",
+    "category": "lifestyle"
+  },
+  {
+    "title": "Dinner at a fancy restaurant",
+    "category": "celebration"
+  },
+  {
+    "title": "Party with friends",
+    "category": "celebration"
+  },
+  {
+    "title": "Weekend festival tickets",
+    "category": "celebration"
+  },
+  {
+    "title": "$100 shopping spree",
+    "category": "cash"
+  },
+  {
+    "title": "$50 gift card",
+    "category": "cash"
+  },
+  {
+    "title": "New book collection",
+    "category": "learning"
+  },
+  {
+    "title": "Online course subscription",
+    "category": "learning"
+  },
+  {
+    "title": "Language learning app premium",
+    "category": "learning"
+  },
+  {
+    "title": "New art supplies",
+    "category": "creativity"
+  },
+  {
+    "title": "Music production software",
+    "category": "creativity"
+  },
+  {
+    "title": "Photography workshop",
+    "category": "creativity"
+  },
+  {
+    "title": "New cooking equipment",
+    "category": "skill"
+  },
+  {
+    "title": "Professional tool set",
+    "category": "skill"
+  },
+  {
+    "title": "Craft workshop",
+    "category": "skill"
+  }
+] 

@@ -1,0 +1,146 @@
+[
+  {
+    "title": "Do 50 push-ups",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "routine"
+  },
+  {
+    "title": "Read for 30 minutes",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "routine"
+  },
+  {
+    "title": "20 minutes of guitar practice",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "routine"
+  },
+  {
+    "title": "Morning yoga session",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "routine"
+  },
+  {
+    "title": "Eat 5 servings of vegetables",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "nutrition"
+  },
+  {
+    "title": "Drink 2L of water",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "nutrition"
+  },
+  {
+    "title": "No processed sugar",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "nutrition"
+  },
+  {
+    "title": "Cook a healthy meal",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "nutrition"
+  },
+  {
+    "title": "Do 15 minutes of meditation",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "wellness"
+  },
+  {
+    "title": "Take a 30-minute walk",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "wellness"
+  },
+  {
+    "title": "Do 10 minutes of stretching",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "wellness"
+  },
+  {
+    "title": "8 hours of sleep",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "wellness"
+  },
+  {
+    "title": "Save $50 per week",
+    "frequency": "weekly",
+    "durationInWeeks": 7,
+    "category": "finance"
+  },
+  {
+    "title": "Track all expenses",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "finance"
+  },
+  {
+    "title": "No impulse purchases",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "finance"
+  },
+  {
+    "title": "Invest $100",
+    "frequency": "weekly",
+    "durationInWeeks": 4,
+    "category": "finance"
+  },
+  {
+    "title": "Write 500 words",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "creativity"
+  },
+  {
+    "title": "Draw for 30 minutes",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "creativity"
+  },
+  {
+    "title": "Learn a new song",
+    "frequency": "weekly",
+    "durationInWeeks": 7,
+    "category": "creativity"
+  },
+  {
+    "title": "Take a photo every day",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "creativity"
+  },
+  {
+    "title": "Learn 10 new words",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "learning"
+  },
+  {
+    "title": "Watch an educational video",
+    "frequency": "daily",
+    "durationInWeeks": 4,
+    "category": "learning"
+  },
+  {
+    "title": "Read a book chapter",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "learning"
+  },
+  {
+    "title": "Practice a new language",
+    "frequency": "daily",
+    "durationInWeeks": 7,
+    "category": "learning"
+  }
+] 

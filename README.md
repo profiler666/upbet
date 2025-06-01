@@ -1,42 +1,94 @@
 # BetPot
 
-BetPot is a social goal-setting app where users create symbolic challenges ("bets") for themselves or others. Each challenge includes a reward pot made of symbolic monetary and non-monetary contributions. Progress is tracked through a check-in system, and other users can boost motivation by contributing to the pot. If the challenge is completed successfully, the participant wins the entire pot.
+A social goal-setting app where users create symbolic challenges and track their progress with friends.
 
 ## Features
-- Place and join social bets with friends
-- Symbolic reward pots (monetary & non-monetary)
-- Public feed of challenges
-- Check-in system with streaks and jokers
-- Guest access and Google sign-in
-- Firebase integration (Firestore, Auth, Remote Config, Analytics, Performance)
 
-## Tech Stack
-- Flutter (Dart)
-- Firebase (Firestore, Auth, Remote Config, Analytics, Performance)
-- flutter_bloc, get_it, injectable
-- Modern UI with Pokémon GO-inspired theme
+- Create and join bets with customizable challenges
+- Track daily or weekly check-ins
+- Compete with friends and maintain streaks
+- Earn rewards for completing challenges
+- Private and public bet visibility options
 
 ## Getting Started
 
-1. **Clone the repo:**
-   ```sh
-   git clone https://github.com/YOUR_GITHUB_USERNAME/betpot.git
+### Prerequisites
+
+- Flutter SDK (>=3.2.0)
+- Dart SDK (>=3.2.0)
+- Firebase project with:
+  - Authentication
+  - Cloud Firestore
+  - Analytics
+  - Performance Monitoring
+
+### Setup
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/yourusername/betpot.git
    cd betpot
    ```
-2. **Install dependencies:**
-   ```sh
+
+2. Install dependencies:
+   ```bash
    flutter pub get
    ```
-3. **Add Firebase config:**
-   - Place your `google-services.json` in `android/app/`
-   - Place your `GoogleService-Info.plist` in `ios/Runner/`
-4. **Run the app:**
-   ```sh
+
+3. Configure Firebase:
+   - Create a new Firebase project
+   - Add Android and iOS apps
+   - Download and add the configuration files:
+     - Android: `google-services.json` to `android/app/`
+     - iOS: `GoogleService-Info.plist` to `ios/Runner/`
+
+4. Run the app:
+   ```bash
    flutter run
    ```
 
+## Project Structure
+
+```
+lib/
+├── core/
+│   ├── config/      # App configuration
+│   ├── di/          # Dependency injection
+│   ├── theme/       # App theme
+│   └── utils/       # Utility functions
+├── domain/
+│   └── bet/
+│       ├── models/  # Domain models
+│       └── services/ # Core services
+└── features/
+    ├── explore/     # Bet discovery
+    ├── track/       # Bet tracking
+    ├── friends/     # Social features
+    └── profile/     # User profile
+```
+
+## Development
+
+### Code Style
+
+- Follow the [Dart style guide](https://dart.dev/guides/language/effective-dart/style)
+- Use [flutter_lints](https://pub.dev/packages/flutter_lints) for linting
+- Run `flutter analyze` to check for issues
+
+### Testing
+
+- Unit tests: `flutter test`
+- Widget tests: `flutter test test/widget_test.dart`
+- Integration tests: `flutter test integration_test`
+
 ## Contributing
-Pull requests are welcome! For major changes, please open an issue first to discuss what you would like to change.
+
+1. Fork the repository
+2. Create a feature branch
+3. Commit your changes
+4. Push to the branch
+5. Create a Pull Request
 
 ## License
-[MIT](LICENSE)
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

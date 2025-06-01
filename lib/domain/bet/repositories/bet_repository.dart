@@ -1,0 +1,50 @@
+import 'package:betpot/domain/bet/models/bet.dart';
+import 'package:betpot/domain/bet/models/reward.dart';
+import 'package:betpot/domain/bet/models/check_in.dart';
+
+/// Core repository interface for bet operations
+/// Kept minimal but maintainable for a solid app
+abstract class BetRepository {
+  /// Get a bet by ID
+  Future<Bet?> getBet(String id);
+
+  /// Create a new bet
+  Future<void> createBet(Bet bet);
+
+  /// Update an existing bet
+  Future<void> updateBet(Bet bet);
+
+  /// Add a reward to a bet
+  Future<void> addReward(String betId, Reward reward);
+
+  /// Get rewards for a bet
+  Stream<List<Reward>> getRewards(String betId);
+
+  /// Get active bets for a user
+  Stream<List<Bet>> getActiveBets(String userId);
+
+  /// Get public bets
+  /// 
+  /// Returns a stream of all public bets that are not joined by any user
+  Stream<List<Bet>> getPublicBets();
+
+  /// Get a bet by invite code
+  /// 
+  /// Returns null if no bet is found with the given code or if the code has expired
+  Future<Bet?> getBetByInviteCode(String code);
+
+  /// Get the latest check-in for a bet
+  /// 
+  /// Returns null if no check-ins exist
+  Future<CheckIn?> getLatestCheckIn(String betId);
+
+  /// Stream check-ins for a bet
+  /// 
+  /// Returns a stream of all check-ins for the bet, ordered by timestamp
+  Stream<List<CheckIn>> watchBetCheckIns(String betId);
+
+  /// Get a stream of updates for a specific bet
+  /// 
+  /// Returns a stream that emits the bet whenever it is updated
+  Stream<Bet?> getBetStream(String betId);
+} 

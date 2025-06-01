@@ -1,60 +1,171 @@
-import 'package:flutter/material.dart';
-import 'package:injectable/injectable.dart';
+import 'package:flutter/foundation.dart';
 
-@singleton
+/// App-wide configuration and constants
 class AppConfig {
-  static const String appName = 'BetPot';
-  static const String appVersion = '1.0.0';
-  
-  // API Configuration
-  static const int apiTimeout = 30000; // 30 seconds
-  static const int maxRetries = 3;
-  
-  // Firebase Collections
-  static const String usersCollection = 'users';
-  static const String betsCollection = 'bets';
-  static const String rewardsCollection = 'rewards';
-  
-  // Cache Configuration
-  static const int cacheDuration = 7; // days
-  
-  // UI Configuration
-  static const double defaultPadding = 16.0;
-  static const double defaultRadius = 8.0;
-  static const Duration animationDuration = Duration(milliseconds: 300);
-  
-  // Bet Configuration
-  static const int minBetDuration = 1; // days
-  static const int maxBetDuration = 365; // days
-  static const double minMonetaryContribution = 0.25;
-  static const double maxMonetaryContribution = 100.0;
-  
-  // Theme Colors
-  static const Color primaryColor = Color(0xFF6200EE);
-  static const Color secondaryColor = Color(0xFF03DAC6);
-  static const Color errorColor = Color(0xFFB00020);
-  static const Color backgroundColor = Color(0xFFF5F5F5);
-  
-  // Cache keys
-  static const String userCacheKey = 'user_cache';
-  static const String themeCacheKey = 'theme_cache';
-  
-  // API endpoints and timeouts
-  static const int connectionTimeout = 30000; // 30 seconds
-  static const int receiveTimeout = 30000; // 30 seconds
-  
-  // App settings
-  static const int maxJokers = 3; // Maximum number of jokers per bet
-  static const int defaultBetDuration = 28; // Default bet duration in days
-  
-  // Feature flags
-  static const bool enableGuestMode = true;
-  static const bool enableSocialFeatures = true;
-  static const bool enableNotifications = true;
-  
-  // Private constructor
+  // Private constructor to prevent instantiation
   const AppConfig._();
-  
-  // Factory constructor
-  factory AppConfig() => const AppConfig._();
+
+  // Environment
+  static const bool isDevelopment = kDebugMode;
+  static const bool isProduction = false;
+
+  // Firebase configuration
+  static const String firebaseProjectId = String.fromEnvironment(
+    'FIREBASE_PROJECT_ID',
+    defaultValue: 'betpot-dev',
+  );
+
+  // Cache configuration
+  static const Duration cacheDuration = Duration(hours: 24);
+  static const int maxOfflineQueueSize = 100;
+  static const int maxCachedBets = 50;
+  static const Duration offlineQueueSyncInterval = Duration(minutes: 15);
+
+  // Bet validation constants
+  static const int minDurationWeeks = 1;
+  static const int maxDurationWeeks = 7;
+  static const int maxRewardsPerBet = 99;
+  static const int maxJokersPerBet = 3;
+  static const int minChallengeLength = 3;
+  static const int maxChallengeLength = 100;
+  static const int maxChallengeLines = 2;
+  static const int minUsernameLength = 3;
+  static const int maxUsernameLength = 20;
+  static const int minRewardTitleLength = 3;
+  static const int maxRewardTitleLength = 100;
+  static const int maxRewardTitleLines = 2;
+  static const int inviteCodeExpiryHours = 48;
+
+  // Reward configuration
+  static const int maxInviteCodeLength = 15; // ADJECTIVE-NOUN-999 format
+  static const int maxDisplayedRewards = 5;
+
+  // Time window configuration
+  static const Duration dailyWindowDuration = Duration(hours: 24);
+  static const Duration weeklyWindowDuration = Duration(days: 7);
+  static const Duration dailyCheckInWindow = Duration(hours: 24);
+  static const Duration weeklyCheckInWindow = Duration(days: 7);
+
+  // Validation patterns
+  static final RegExp usernamePattern = RegExp(r'^[a-zA-Z0-9_]+$');
+  static final RegExp inviteCodePattern = RegExp(r'^[A-Z]+-[A-Z]+-\d{3}$');
+
+  // Error messages
+  static const String errorNetwork = 'Network error occurred. Please check your connection.';
+  static const String errorAuth = 'Authentication error. Please sign in again.';
+  static const String errorValidation = 'Invalid input. Please check your data.';
+  static const String errorNotFound = 'Resource not found.';
+  static const String errorRateLimit = 'Too many requests. Please try again later.';
+  static const String errorServer = 'Server error occurred. Please try again later.';
+  static const String errorUnknown = 'An unexpected error occurred. Please try again.';
+
+  // Error handling
+  static const Duration networkRetryDelay = Duration(seconds: 2);
+  static const int maxNetworkRetries = 3;
+
+  // Feature flags
+  static const bool enableOfflineSupport = true;
+  static const bool enableAnalytics = true;
+  static const bool enableCrashReporting = true;
+  static const bool enablePerformanceMonitoring = !kDebugMode;
+
+  // API configuration
+  static const String apiBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://api.betpot.app',
+  );
+  static const Duration apiTimeout = Duration(seconds: 30);
+  static const int maxRetries = 3;
+
+  // Storage keys
+  static const String keyAuthToken = 'auth_token';
+  static const String keyUserId = 'user_id';
+  static const String keyLastSync = 'last_sync';
+  static const String keyOfflineQueue = 'offline_queue';
+  static const String keyAppSettings = 'app_settings';
+
+  // Analytics events
+  static const String eventBetCreated = 'bet_created';
+  static const String eventBetJoined = 'bet_joined';
+  static const String eventCheckIn = 'check_in';
+  static const String eventRewardAdded = 'reward_added';
+  static const String eventBetCompleted = 'bet_completed';
+  static const String eventBetFailed = 'bet_failed';
+  static const String eventRewardClaimed = 'reward_claimed';
+  static const String eventFriendAdded = 'friend_added';
+  static const String eventUserRegistered = 'user_registered';
+  static const String eventUserLoggedIn = 'user_logged_in';
+  static const String eventUserLoggedOut = 'user_logged_out';
+  static const String eventError = 'error';
+
+  // Performance traces
+  static const String traceBetCreation = 'bet_creation';
+  static const String traceBetCompletion = 'bet_completion';
+  static const String traceCheckIn = 'check_in';
+  static const String traceRewardClaim = 'reward_claim';
+  static const String traceFriendAdd = 'friend_add';
+  static const String traceUserRegistration = 'user_registration';
+  static const String traceUserLogin = 'user_login';
+  static const String traceAppStartup = 'app_startup';
+  static const String traceScreenLoad = 'screen_load';
+  static const String traceDataFetch = 'data_fetch';
+  static const String traceDataSync = 'data_sync';
+  static const String traceOfflineOperation = 'offline_operation';
+  static const String traceErrorHandling = 'error_handling';
+
+  // UI Constants
+  static const Duration animationDuration = Duration(milliseconds: 300);
+  static const Duration toastDuration = Duration(seconds: 3);
+  static const int maxDisplayedCheckIns = 10;
+
+  /// App version constants
+  static const String appVersion = '1.0.0';
+  static const String appBuildNumber = '1';
+
+  /// Maximum duration of a bet in weeks
+  static const int maxBetDurationWeeks = 7;
+
+  /// Minimum duration of a bet in weeks
+  static const int minBetDurationWeeks = 1;
+
+  /// Maximum length of challenge text
+  static const int maxChallengeTextLength = 100;
+
+  /// Minimum length of challenge text
+  static const int minChallengeTextLength = 3;
+
+  /// Maximum number of lines in challenge text
+  static const int maxChallengeTextLines = 2;
+
+  /// Maximum length of display name
+  static const int maxDisplayNameLength = 20;
+
+  /// Minimum length of display name
+  static const int minDisplayNameLength = 3;
+
+  /// Invite code expiry duration
+  static const Duration inviteCodeExpiry = Duration(hours: 48);
+
+  /// Bet configuration
+  static const bet = BetConfig._();
+}
+
+/// Configuration for bets
+class BetConfig {
+  const BetConfig._();
+
+  /// Minimum duration in weeks
+  static const int minDurationWeeks = 1;
+
+  /// Maximum duration in weeks
+  static const int maxDurationWeeks = 52;
+
+  /// Initial number of jokers
+  static const int initialJokerCount = 3;
+
+  /// Duration for invite codes
+  static const Duration inviteCodeDuration = Duration(days: 7);
+
+  /// Length of invite codes
+  static const int inviteCodeLength = 6;
 } 
