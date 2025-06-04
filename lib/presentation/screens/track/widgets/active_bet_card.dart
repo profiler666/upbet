@@ -7,6 +7,8 @@ import 'package:betpot/features/view_progress/presentation/widgets/reward_list.d
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:intl/intl.dart';
+import 'package:betpot/core/utils/error_handling.dart';
+import 'package:go_router/go_router.dart';
 
 /// A card widget for displaying an active bet with check-in controls
 class ActiveBetCard extends StatelessWidget {
@@ -49,46 +51,117 @@ class ActiveBetCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
-            // Header
+            // Header with reward pot summary
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    Icons.card_giftcard,
-                    color: Theme.of(context).colorScheme.primary,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.card_giftcard,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Reward Pot',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${bet.rewardCount} rewards',
+                          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'Reward Pot',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    '(${bet.rewardCount})',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
+                  if (bet.status == BetStatus.active) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Add rewards to motivate the participant!',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
+                  ] else ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      bet.status == BetStatus.completed
+                          ? 'This bet has been completed!'
+                          : 'This bet has ended.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             const Divider(),
-            // Reward list
+            // Reward list with add button
             Expanded(
-              child: RewardList(
-                betId: bet.id,
-                rewardService: rewardService,
-                userRepository: userRepository,
-                onAddReward: () {
-                  Navigator.pop(context);
-                  onAddReward();
-                },
+              child: Stack(
+                children: [
+                  RewardList(
+                    betId: bet.id,
+                    rewardService: rewardService,
+                    userRepository: userRepository,
+                    onAddReward: null, // We'll handle this separately
+                  ),
+                  if (bet.status == BetStatus.active)
+                    Positioned(
+                      right: 16,
+                      bottom: 16,
+                      child: FloatingActionButton.extended(
+                        onPressed: () async {
+                          try {
+                            // Only validate that bet is active
+                            await rewardService.validateCanAddReward(bet.id);
+                            
+                            // Close modal and navigate to add reward
+                            if (context.mounted) {
+                              // Use GoRouter for consistent navigation
+                              Navigator.pop(context);
+                              context.push('/bet/${bet.id}/rewards/add');
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    e is AppError 
+                                        ? e.message 
+                                        : 'Unable to add reward. Please try again.',
+                                  ),
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add Reward'),
+                        tooltip: 'Add a reward to motivate the participant',
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -164,7 +237,7 @@ class ActiveBetCard extends StatelessWidget {
       return theme.colorScheme.primaryContainer.withOpacity(0.3);
     }
     
-    return theme.colorScheme.surfaceVariant;
+    return theme.colorScheme.surfaceContainerHighest;
   }
 
   /// Format a date in a concise way (e.g., "Mar 15" or "Mar 15, 2024")
@@ -297,7 +370,7 @@ class ActiveBetCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
                   value: progress,
-                  backgroundColor: theme.colorScheme.surfaceVariant,
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
                   minHeight: 8,
                 ),
               ),

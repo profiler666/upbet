@@ -62,50 +62,19 @@ abstract class UserRepository {
   /// - No user signed in
   Future<List<Friend>> getFriends();
 
-  /// Get a list of pending friend requests for the current user
+  /// Create a permanent friendship between two users
+  /// 
+  /// This is called automatically when a user joins another user's bet
   /// 
   /// Throws [AppError] if:
-  /// - No user signed in
-  Future<List<Friend>> getPendingRequests();
-
-  /// Send a friend request to another user
-  /// 
-  /// Throws [AppError] if:
-  /// - No user signed in
-  /// - Target user not found
+  /// - Either user not found
   /// - Friendship already exists
-  /// - Cannot send request to self
-  Future<Friend> sendFriendRequest(String addresseeId);
-
-  /// Accept a friend request
-  /// 
-  /// Throws [AppError] if:
-  /// - No user signed in
-  /// - Request not found
-  /// - Not authorized to accept this request
-  /// - Request is not pending
-  Future<Friend> acceptFriendRequest(String requestId);
-
-  /// Reject a friend request
-  /// 
-  /// Throws [AppError] if:
-  /// - No user signed in
-  /// - Request not found
-  /// - Not authorized to reject this request
-  /// - Request is not pending
-  Future<Friend> rejectFriendRequest(String requestId);
-
-  /// Remove a friend
-  /// 
-  /// Throws [AppError] if:
-  /// - No user signed in
-  /// - Friendship not found
-  /// - Not authorized to remove this friendship
-  Future<void> removeFriend(String friendId);
+  /// - Network error
+  Future<Friend> createFriendship(String userId1, String userId2);
 
   /// Check if two users are friends
   /// 
-  /// Returns true if both users exist and have an accepted friendship
+  /// Returns true if both users exist and have a friendship
   Future<bool> areFriends(String userId1, String userId2);
 
   // Bet Operations

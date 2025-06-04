@@ -68,7 +68,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _handleJoinBet(Bet bet) async {
     try {
-      await widget.betService.joinBet(bet.id, widget.userId);
+      await widget.betService.joinBet(bet.inviteCode!);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Successfully joined bet!')),

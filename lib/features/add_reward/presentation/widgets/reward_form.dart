@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:convert';
+import 'dart:math';
 import 'package:betpot/core/utils/validation.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as category;
@@ -31,12 +34,46 @@ class _RewardFormState extends State<RewardForm> {
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   category.RewardCategory _category = category.RewardCategory.selfCare;
+  String? _error;
 
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  /// Randomize the reward based on current category
+  Future<void> _randomizeReward() async {
+    try {
+      // Load reward presets
+      final jsonString = await rootBundle.loadString('assets/data/reward_presets.json');
+      final List<dynamic> presets = json.decode(jsonString);
+      
+      // Get category name in the format used in the JSON
+      final categoryKey = _category.name;
+
+      // Filter presets by current category
+      final categoryPresets = presets.where((preset) => 
+        preset['category'] == categoryKey
+      ).toList();
+
+      if (categoryPresets.isEmpty) {
+        setState(() => _error = 'No presets found for this category');
+        return;
+      }
+
+      // Pick random preset
+      final random = Random();
+      final preset = categoryPresets[random.nextInt(categoryPresets.length)];
+      
+      setState(() {
+        _titleController.text = preset['title'];
+        _error = null;
+      });
+    } catch (e) {
+      setState(() => _error = 'Failed to randomize reward: $e');
+    }
   }
 
   void _submit() {
@@ -61,14 +98,38 @@ class _RewardFormState extends State<RewardForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextFormField(
-            controller: _titleController,
-            decoration: const InputDecoration(
-              labelText: 'Reward Title',
-              hintText: 'What will they win?',
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                _error!,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
             ),
-            validator: Validation.validateRewardTitle,
-            maxLines: 2,
+          // Title input with randomize button
+          Row(
+            children: [
+              Expanded(
+                child: TextFormField(
+                  controller: _titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Reward Title',
+                    hintText: 'What will they win?',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: Validation.validateRewardTitle,
+                  maxLines: 2,
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: _randomizeReward,
+                icon: const Icon(Icons.shuffle),
+                tooltip: 'Randomize reward',
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -76,6 +137,7 @@ class _RewardFormState extends State<RewardForm> {
             decoration: const InputDecoration(
               labelText: 'Description',
               hintText: 'Describe the reward in detail...',
+              border: OutlineInputBorder(),
             ),
             validator: (value) {
               if (value == null || value.isEmpty) {
@@ -93,11 +155,12 @@ class _RewardFormState extends State<RewardForm> {
             value: _category,
             decoration: const InputDecoration(
               labelText: 'Category',
+              border: OutlineInputBorder(),
             ),
             items: category.RewardCategory.values.map((cat) {
               return DropdownMenuItem(
                 value: cat,
-                child: Text(cat.name),
+                child: Text(cat.name.toUpperCase()),
               );
             }).toList(),
             onChanged: (value) {

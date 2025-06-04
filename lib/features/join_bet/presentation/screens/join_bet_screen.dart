@@ -32,7 +32,7 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
 
   /// Validates the invite code and fetches bet details
   Future<void> _validateCode() async {
-    if (_code.length < 15) return; // Minimum length for valid code
+    if (_code.isEmpty) return; // Only check if code is empty
 
     setState(() {
       _isProcessing = true;
@@ -78,8 +78,8 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
     });
 
     try {
-      // Join bet using lifecycle service
-      await widget.lifecycleService.joinBet(_fetchedBet!.id, widget.userId);
+      // Join bet using invite code
+      await widget.lifecycleService.joinBet(_code);
       
       if (!mounted) return;
       

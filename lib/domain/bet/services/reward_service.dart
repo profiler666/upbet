@@ -1,3 +1,4 @@
+import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
@@ -48,6 +49,22 @@ class RewardService {
         type: ErrorType.unknown,
         originalError: e,
       );
+    }
+  }
+
+  /// Validates if a user can add a reward to a bet.
+  /// 
+  /// Throws [AppError] if:
+  /// - Bet is not found
+  /// - Bet is not active
+  Future<void> validateCanAddReward(String betId) async {
+    final bet = await _repository.getBet(betId);
+    if (bet == null) {
+      throw AppError.notFound('Bet not found');
+    }
+    
+    if (bet.status != BetStatus.active) {
+      throw AppError.state('Cannot add rewards to a ${bet.status.name} bet');
     }
   }
 } 

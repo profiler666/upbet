@@ -56,4 +56,13 @@ abstract class BetRepository {
   /// 
   /// Returns a stream that emits the bet whenever it is updated
   Stream<Bet?> getBetStream(String betId);
+
+  /// Join a bet by updating its participant ID
+  /// 
+  /// Throws [AppError] if:
+  /// - Bet not found
+  /// - Bet not active
+  /// - Bet already joined
+  /// - Network error
+  Future<Bet> joinBet(String betId, String userId);
 } 

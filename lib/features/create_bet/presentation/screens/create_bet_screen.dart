@@ -113,8 +113,8 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
       final bet = await widget.lifecycleService.createBet(
         creatorId: widget.userId,
         challengeText: _state.challengeText!,
-        category: _state.category! as bet_models.BetCategory,
-        frequency: _state.frequency! as bet_models.BetFrequency,
+        category: _state.category!,
+        frequency: _state.frequency!,
         durationInWeeks: _state.durationInWeeks!,
         visibility: _state.visibility,
         participantId: _state.isSelfBet ? widget.userId : null,
@@ -140,12 +140,12 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
 
         // Only navigate after dialog is dismissed
         if (mounted) {
-          context.go('/track');
+          context.go('/');
         }
       } else {
-        // For self-bets, navigate directly to track screen
+        // For self-bets, navigate directly to explore screen
         if (mounted) {
-          context.go('/track');
+          context.go('/');
           
           // Show success message after navigation
           ScaffoldMessenger.of(context).showSnackBar(
@@ -211,7 +211,7 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
                 // Progress indicator
                 LinearProgressIndicator(
                   value: (_currentStep + 1) / 3,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                 ),
                 const SizedBox(height: 16),
                 // Error message

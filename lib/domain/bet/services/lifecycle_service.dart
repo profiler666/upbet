@@ -11,19 +11,24 @@ import '../repositories/bet_repository.dart';
 import '../../user/repositories/user_repository.dart';
 import 'dart:math';
 import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 /// Service for managing bet lifecycle and business rules
 /// Focused on core operations: create, join, check-in, and rewards
 class BetLifecycleService {
   final BetRepository _repository;
   final UserRepository _userRepository;
+  final FirebaseAuth _auth;
   
   /// Create a new bet lifecycle service
-  const BetLifecycleService({
+  BetLifecycleService({
     required BetRepository repository,
     required UserRepository userRepository,
+    FirebaseAuth? auth,
   })  : _repository = repository,
-        _userRepository = userRepository;
+        _userRepository = userRepository,
+        _auth = auth ?? FirebaseAuth.instance;
 
   /// Get the repository instance
   BetRepository get repository => _repository;
@@ -57,19 +62,22 @@ class BetLifecycleService {
 
   /// Get start of current time window
   DateTime _getWindowStart(DateTime now, BetFrequency frequency) {
+    // Convert to UTC for consistent handling
+    final utcNow = now.toUtc();
+    
     if (AppConfig.debug.useTestMode) {
       // In test mode, window starts at the current minute
-      return DateTime(now.year, now.month, now.day, now.hour, now.minute);
+      return DateTime.utc(utcNow.year, utcNow.month, utcNow.day, utcNow.hour, utcNow.minute);
     }
 
     switch (frequency) {
       case BetFrequency.daily:
-        // For daily bets, window starts at midnight of the current day
-        return DateTime(now.year, now.month, now.day);
+        // For daily bets, window starts at midnight UTC of the current day
+        return DateTime.utc(utcNow.year, utcNow.month, utcNow.day);
       case BetFrequency.weekly:
-        // For weekly bets, window starts at midnight of the current week's Monday
-        final daysSinceMonday = now.weekday - DateTime.monday;
-        return DateTime(now.year, now.month, now.day - daysSinceMonday);
+        // For weekly bets, window starts at midnight UTC of the current week's Monday
+        final daysSinceMonday = utcNow.weekday - DateTime.monday;
+        return DateTime.utc(utcNow.year, utcNow.month, utcNow.day - daysSinceMonday);
     }
   }
 
@@ -82,11 +90,11 @@ class BetLifecycleService {
 
     switch (frequency) {
       case BetFrequency.daily:
-        // For daily bets, window ends at midnight of the next day
-        return windowStart.add(const Duration(days: 1));
+        // For daily bets, window ends at midnight UTC of the next day
+        return DateTime.utc(windowStart.year, windowStart.month, windowStart.day + 1);
       case BetFrequency.weekly:
-        // For weekly bets, window ends at midnight of the next week's Monday
-        return windowStart.add(const Duration(days: 7));
+        // For weekly bets, window ends at midnight UTC of the next week's Monday
+        return DateTime.utc(windowStart.year, windowStart.month, windowStart.day + 7);
     }
   }
 
@@ -99,11 +107,11 @@ class BetLifecycleService {
 
     switch (frequency) {
       case BetFrequency.daily:
-        // For daily bets, next window starts at midnight of the next day
-        return windowStart.add(const Duration(days: 1));
+        // For daily bets, next window starts at midnight UTC of the next day
+        return DateTime.utc(windowStart.year, windowStart.month, windowStart.day + 1);
       case BetFrequency.weekly:
-        // For weekly bets, next window starts at midnight of the next week's Monday
-        return windowStart.add(const Duration(days: 7));
+        // For weekly bets, next window starts at midnight UTC of the next week's Monday
+        return DateTime.utc(windowStart.year, windowStart.month, windowStart.day + 7);
     }
   }
 
@@ -317,7 +325,8 @@ class BetLifecycleService {
       }
     }
 
-    final now = DateTime.now();
+    // Use UTC for consistent time comparison
+    final now = DateTime.now().toUtc();
     final isWithinWindow = now.isAfter(bet.windowStart) && 
                           now.isBefore(bet.windowEnd);
 
@@ -553,39 +562,43 @@ class BetLifecycleService {
     return _repository.getBetByInviteCode(code);
   }
 
-  /// Join a bet using its ID
-  /// 
-  /// Throws [AppError] if:
-  /// - Bet not found
-  /// - Bet not active
-  /// - User already joined
-  /// - Network error
-  Future<Bet> joinBet(String betId, String userId) async {
-    // Get and validate bet
-    final bet = await _repository.getBet(betId);
-    if (bet == null) {
-      throw AppError.notFound('Bet not found');
-    }
-    if (bet.status != BetStatus.active) {
-      throw AppError.state('Can only join active bets');
-    }
-    if (bet.participantId == userId) {
-      throw AppError.state('Already joined this bet');
-    }
+  /// Join a bet using its invite code
+  Future<Bet> joinBet(String inviteCode) async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        throw AppError.permission('No user signed in');
+      }
 
-    // Update bet
-    final updatedBet = bet.copyWith(
-      participantId: userId,
-      isJoined: true,
-    );
+      // Get bet by invite code
+      final bet = await _repository.getBetByInviteCode(inviteCode);
+      if (bet == null) {
+        throw AppError.notFound('Bet not found');
+      }
 
-    // Save to repository
-    await _repository.updateBet(updatedBet);
-    
-    // Update last active time for participant
-    await _userRepository.updateLastActive(userId);
-    
-    return updatedBet;
+      // Check if bet is active
+      if (bet.status != BetStatus.active) {
+        throw AppError.state('Bet is not active');
+      }
+
+      // Check if user has already joined
+      if (bet.participantId != null) {
+        throw AppError.state('Bet is already joined');
+      }
+
+      // Join bet
+      final updatedBet = await _repository.joinBet(bet.id, currentUser.uid);
+
+      // Create friendship between bet creator and participant
+      await _userRepository.createFriendship(bet.creatorId, currentUser.uid);
+
+      return updatedBet;
+    } catch (e) {
+      throw AppError.network(
+        'Failed to join bet',
+        e,
+      );
+    }
   }
 
   /// Use a joker for a bet

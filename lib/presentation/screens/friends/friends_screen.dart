@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/user/models/user.dart';
-import 'package:betpot/domain/user/models/friend.dart';
+import '../../../domain/user/models/user.dart';
+import '../../../domain/user/models/friend.dart';
+import '../../../domain/user/repositories/user_repository.dart';
+import '../../../domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
-import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/presentation/screens/friends/widgets/friend_bet_list.dart';
-import 'package:betpot/presentation/shared/common.dart';
 
 class FriendsScreen extends StatefulWidget {
   final String userId;
@@ -58,9 +57,9 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
       // Get user IDs from friend relationships
       final userIds = friendRelations.map((friend) {
         // If current user is requester, get addressee ID, and vice versa
-        return friend.requesterId == widget.userId 
-            ? friend.addresseeId 
-            : friend.requesterId;
+        return friend.userId1 == widget.userId 
+            ? friend.userId2 
+            : friend.userId1;
       }).toList();
 
       // Fetch user profiles
@@ -101,6 +100,17 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
       final username = friend.username.toLowerCase();
       return displayName.contains(query) || username.contains(query);
     }).toList();
+  }
+
+  Future<User?> _getOtherUser(Friend friend) async {
+    // Get the other user's ID (the one that's not the current user)
+    final otherUserId = friend.userId1 == widget.userId 
+        ? friend.userId2 
+        : friend.userId1;
+
+    // Get user details
+    final users = await widget.userRepository.getUsers([otherUserId]);
+    return users.isNotEmpty ? users.first : null;
   }
 
   @override

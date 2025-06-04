@@ -1408,12 +1408,37 @@ The Friends screen (`/friends`) is a view-only screen with specific limitations:
 - No direct bet joining (joining is ONLY through invite codes)
 - No public bet discovery/joining
 - No bet creation
+- No manual friend requests (friendships are created automatically)
+
+**Friendship System Rules:**
+1. **Automatic Creation:**
+   - Friendships are created automatically when a user joins another user's bet
+   - This happens in two scenarios:
+     - When User A creates a bet and User B joins it
+     - When User B creates a bet and User A joins it
+   - The friendship is created immediately upon joining the bet
+   - Only one friendship record exists per user pair
+
+2. **Permanent Relationships:**
+   - Friendships are permanent and cannot be manually removed
+   - Friendships are only deleted when a user's account is deleted
+   - No manual friend requests or friend removal functionality
+
+3. **Friendship Storage:**
+   - Each friendship is stored as a single record in the `friends` collection
+   - Records contain:
+     - `id`: Unique friendship ID
+     - `userId1`: First user's ID (lexicographically smaller)
+     - `userId2`: Second user's ID (lexicographically larger)
+     - `createdAt`: When the friendship was created
+   - User IDs are stored in lexicographical order for consistency
 
 **Bet Joining Rules:**
 - Bet joining is EXCLUSIVELY through invite codes
 - The Join tab (`/join`) is the only way to join bets
 - Public/private visibility only affects what you can see, not how you join
 - No "Join" buttons or direct joining from the Friends screen
+- Joining a bet automatically creates a friendship between the creator and participant
 
 ### Authentication Flow
 
@@ -1544,7 +1569,20 @@ The user domain manages user profiles and social features, serving as the single
      - `toFirestore()`: Convert to Firestore data
      - `copyWith()`: Create modified copy
 
-2. **UserRepository** (`user/repositories/user_repository.dart`)
+2. **Friend Model** (`user/models/friend.dart`)
+   - Represents a permanent friendship between two users
+   - Fields:
+     - `id`: Unique friendship ID
+     - `userId1`: First user's ID (lexicographically smaller)
+     - `userId2`: Second user's ID (lexicographically larger)
+     - `createdAt`: When the friendship was created
+   - Methods:
+     - `fromFirestore()`: Create from Firestore document
+     - `toFirestore()`: Convert to Firestore data
+     - `copyWith()`: Create modified copy
+   - No status or request fields (friendships are permanent)
+
+3. **UserRepository** (`user/repositories/user_repository.dart`)
    - Interface for user operations
    - Methods:
      - User Profile Operations:
@@ -1555,40 +1593,25 @@ The user domain manages user profiles and social features, serving as the single
        - `deleteUser(String userId)`
        - `searchUsers(String query)`
      - Friend Operations:
-       - `getFriends()`
-       - `getPendingRequests()`
-       - `sendFriendRequest(String addresseeId)`
-       - `acceptFriendRequest(String requestId)`
-       - `rejectFriendRequest(String requestId)`
-       - `removeFriend(String friendId)`
-       - `areFriends(String userId1, String userId2)`
+       - `getFriends()`: Get all friendships for current user
+       - `createFriendship(String userId1, String userId2)`: Create permanent friendship
+       - `areFriends(String userId1, String userId2)`: Check if users are friends
      - Bet Operations:
        - `getUserBets(String userId)`
      - Validation Methods:
        - `validateDisplayName(String? displayName)`
        - `validateUsername(String? username)`
 
-3. **FirestoreUserRepository** (`user/repositories/firestore_user_repository.dart`)
+4. **FirestoreUserRepository** (`user/repositories/firestore_user_repository.dart`)
    - Firebase implementation of UserRepository
    - Handles all user data operations
    - Implements validation rules
-   - Manages friendships in Firestore
+   - Manages friendships in Firestore:
+     - Stores friendships with consistent user ID ordering
+     - Checks for existing friendships before creating new ones
+     - Handles friendship creation during bet joining
    - Error handling via AppError types
    - Batch operations for data consistency
-
-4. **Friend Model** (`user/models/friend.dart`)
-   - Represents friendship between users
-   - Fields:
-     - `id`: Unique friendship ID
-     - `requesterId`: User who sent request
-     - `addresseeId`: User who received request
-     - `status`: Friendship status (pending, accepted, rejected)
-     - `createdAt`: Request creation timestamp
-     - `updatedAt`: Last update timestamp
-   - Methods:
-     - `fromFirestore()`: Create from Firestore document
-     - `toFirestore()`: Convert to Firestore data
-     - `copyWith()`: Create modified copy
 
 ### Domain Relationships
 

@@ -5,6 +5,7 @@ import '../models/friend.dart';
 import '../models/user.dart';
 import 'user_repository.dart';
 import '../../../core/utils/error_handling.dart';
+import 'package:uuid/uuid.dart';
 
 /// Firebase implementation of UserRepository
 class FirestoreUserRepository implements UserRepository {
@@ -95,22 +96,21 @@ class FirestoreUserRepository implements UserRepository {
         throw AppError.permission('No user signed in');
       }
 
-      // Get all accepted friendships where user is either requester or addressee
-      final requesterSnapshot = await _firestore
+      // Get all friendships where user is either userId1 or userId2
+      final snapshot1 = await _firestore
           .collection('friends')
-          .where('status', isEqualTo: FriendStatus.accepted.name)
-          .where('requesterId', isEqualTo: currentUser.uid)
+          .where('userId1', isEqualTo: currentUser.uid)
           .get();
 
-      final addresseeSnapshot = await _firestore
+      final snapshot2 = await _firestore
           .collection('friends')
-          .where('status', isEqualTo: FriendStatus.accepted.name)
-          .where('addresseeId', isEqualTo: currentUser.uid)
+          .where('userId2', isEqualTo: currentUser.uid)
           .get();
 
-      // Combine and deduplicate results
-      final allDocs = {...requesterSnapshot.docs, ...addresseeSnapshot.docs};
-      return allDocs.map((doc) => Friend.fromFirestore(doc)).toList();
+      return [
+        ...snapshot1.docs.map((doc) => Friend.fromFirestore(doc)),
+        ...snapshot2.docs.map((doc) => Friend.fromFirestore(doc)),
+      ];
     } catch (e) {
       throw AppError.network(
         'Failed to get friends',
@@ -120,63 +120,32 @@ class FirestoreUserRepository implements UserRepository {
   }
 
   @override
-  Future<List<Friend>> getPendingRequests() async {
+  Future<Friend> createFriendship(String userId1, String userId2) async {
     try {
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) {
-        throw AppError.permission('No user signed in');
-      }
-
-      // Get all pending friend requests where user is the addressee
-      final snapshot = await _firestore
-          .collection('friends')
-          .where('status', isEqualTo: FriendStatus.pending.name)
-          .where('addresseeId', isEqualTo: currentUser.uid)
-          .get();
-
-      return snapshot.docs.map((doc) => Friend.fromFirestore(doc)).toList();
-    } catch (e) {
-      throw AppError.network(
-        'Failed to get pending requests',
-        e,
-      );
-    }
-  }
-
-  @override
-  Future<Friend> sendFriendRequest(String addresseeId) async {
-    try {
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) {
-        throw AppError.permission('No user signed in');
-      }
+      // Ensure userId1 is lexicographically smaller to maintain consistency
+      final (u1, u2) = userId1.compareTo(userId2) < 0 
+          ? (userId1, userId2) 
+          : (userId2, userId1);
 
       // Check if friendship already exists
-      final requesterSnapshot = await _firestore
+      final snapshot = await _firestore
           .collection('friends')
-          .where('requesterId', isEqualTo: currentUser.uid)
-          .where('addresseeId', isEqualTo: addresseeId)
+          .where('userId1', isEqualTo: u1)
+          .where('userId2', isEqualTo: u2)
+          .limit(1)
           .get();
 
-      final addresseeSnapshot = await _firestore
-          .collection('friends')
-          .where('requesterId', isEqualTo: addresseeId)
-          .where('addresseeId', isEqualTo: currentUser.uid)
-          .get();
-
-      if (requesterSnapshot.docs.isNotEmpty || addresseeSnapshot.docs.isNotEmpty) {
+      if (snapshot.docs.isNotEmpty) {
         throw AppError.state('Friendship already exists');
       }
 
-      // Create friend request
+      // Create new friendship
       final now = DateTime.now();
       final friend = Friend(
-        id: '${currentUser.uid}_$addresseeId',
-        requesterId: currentUser.uid,
-        addresseeId: addresseeId,
-        status: FriendStatus.pending,
+        id: const Uuid().v4(),
+        userId1: u1,
+        userId2: u2,
         createdAt: now,
-        updatedAt: now,
       );
 
       await _firestore
@@ -187,123 +156,7 @@ class FirestoreUserRepository implements UserRepository {
       return friend;
     } catch (e) {
       throw AppError.network(
-        'Failed to send friend request',
-        e,
-      );
-    }
-  }
-
-  @override
-  Future<Friend> acceptFriendRequest(String requestId) async {
-    try {
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) {
-        throw AppError.permission('No user signed in');
-      }
-
-      // Get and validate friend request
-      final doc = await _firestore.collection('friends').doc(requestId).get();
-      if (!doc.exists) {
-        throw AppError.notFound('Friend request not found');
-      }
-
-      final friend = Friend.fromFirestore(doc);
-      if (friend.addresseeId != currentUser.uid) {
-        throw AppError.permission('Not authorized to accept this request');
-      }
-      if (friend.status != FriendStatus.pending) {
-        throw AppError.state('Friend request is not pending');
-      }
-
-      // Update friend request
-      final now = DateTime.now();
-      final updatedFriend = friend.copyWith(
-        status: FriendStatus.accepted,
-        updatedAt: now,
-      );
-
-      await _firestore
-          .collection('friends')
-          .doc(requestId)
-          .update(updatedFriend.toFirestore());
-
-      return updatedFriend;
-    } catch (e) {
-      throw AppError.network(
-        'Failed to accept friend request',
-        e,
-      );
-    }
-  }
-
-  @override
-  Future<Friend> rejectFriendRequest(String requestId) async {
-    try {
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) {
-        throw AppError.permission('No user signed in');
-      }
-
-      // Get and validate friend request
-      final doc = await _firestore.collection('friends').doc(requestId).get();
-      if (!doc.exists) {
-        throw AppError.notFound('Friend request not found');
-      }
-
-      final friend = Friend.fromFirestore(doc);
-      if (friend.addresseeId != currentUser.uid) {
-        throw AppError.permission('Not authorized to reject this request');
-      }
-      if (friend.status != FriendStatus.pending) {
-        throw AppError.state('Friend request is not pending');
-      }
-
-      // Update friend request
-      final now = DateTime.now();
-      final updatedFriend = friend.copyWith(
-        status: FriendStatus.rejected,
-        updatedAt: now,
-      );
-
-      await _firestore
-          .collection('friends')
-          .doc(requestId)
-          .update(updatedFriend.toFirestore());
-
-      return updatedFriend;
-    } catch (e) {
-      throw AppError.network(
-        'Failed to reject friend request',
-        e,
-      );
-    }
-  }
-
-  @override
-  Future<void> removeFriend(String friendId) async {
-    try {
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) {
-        throw AppError.permission('No user signed in');
-      }
-
-      // Get and validate friendship
-      final doc = await _firestore.collection('friends').doc(friendId).get();
-      if (!doc.exists) {
-        throw AppError.notFound('Friendship not found');
-      }
-
-      final friend = Friend.fromFirestore(doc);
-      if (friend.requesterId != currentUser.uid &&
-          friend.addresseeId != currentUser.uid) {
-        throw AppError.permission('Not authorized to remove this friendship');
-      }
-
-      // Delete friendship
-      await _firestore.collection('friends').doc(friendId).delete();
-    } catch (e) {
-      throw AppError.network(
-        'Failed to remove friend',
+        'Failed to create friendship',
         e,
       );
     }
@@ -312,26 +165,20 @@ class FirestoreUserRepository implements UserRepository {
   @override
   Future<bool> areFriends(String userId1, String userId2) async {
     try {
-      // Check if friendship exists and is accepted
-      final requesterSnapshot = await _firestore
+      // Ensure userId1 is lexicographically smaller to maintain consistency
+      final (u1, u2) = userId1.compareTo(userId2) < 0 
+          ? (userId1, userId2) 
+          : (userId2, userId1);
+
+      // Check if friendship exists
+      final snapshot = await _firestore
           .collection('friends')
-          .where('status', isEqualTo: FriendStatus.accepted.name)
-          .where('requesterId', isEqualTo: userId1)
-          .where('addresseeId', isEqualTo: userId2)
+          .where('userId1', isEqualTo: u1)
+          .where('userId2', isEqualTo: u2)
           .limit(1)
           .get();
 
-      if (requesterSnapshot.docs.isNotEmpty) return true;
-
-      final addresseeSnapshot = await _firestore
-          .collection('friends')
-          .where('status', isEqualTo: FriendStatus.accepted.name)
-          .where('requesterId', isEqualTo: userId2)
-          .where('addresseeId', isEqualTo: userId1)
-          .limit(1)
-          .get();
-
-      return addresseeSnapshot.docs.isNotEmpty;
+      return snapshot.docs.isNotEmpty;
     } catch (e) {
       throw AppError.network(
         'Failed to check friendship status',

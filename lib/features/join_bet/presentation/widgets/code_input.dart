@@ -71,25 +71,31 @@ class _CodeInputState extends State<CodeInput> {
           .toUpperCase()
           .replaceAll(RegExp(r'[^A-Z0-9-]'), '');
       
-      // Format the code if it's in the right format
-      if (cleaned.length >= 15) {
+      // Try to format the code if it has hyphens
+      if (cleaned.contains('-')) {
         final parts = cleaned.split('-');
         if (parts.length >= 3) {
-          final formatted = '${parts[0]}-${parts[1]}-${parts[2].substring(0, 3)}';
+          // Take the first three parts and join them
+          final formatted = '${parts[0]}-${parts[1]}-${parts[2]}';
           _controller.text = formatted;
           widget.onChanged(formatted);
+          return;
         }
       }
+      
+      // If no hyphens or not enough parts, just paste the cleaned text
+      _controller.text = cleaned;
+      widget.onChanged(cleaned);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isValidLength = widget.value.length >= 15;
+    final hasValue = widget.value.isNotEmpty;
 
     // Debug information
-    debugPrint('CodeInput - value: "${widget.value}", length: ${widget.value.length}, isValidLength: $isValidLength, isProcessing: ${widget.isProcessing}');
+    debugPrint('CodeInput - value: "${widget.value}", length: ${widget.value.length}, isProcessing: ${widget.isProcessing}');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +118,7 @@ class _CodeInputState extends State<CodeInput> {
             FilteringTextInputFormatter.allow(RegExp(r'[A-Z0-9-]')),
           ],
           decoration: InputDecoration(
-            hintText: 'HAPPY-PANDA-123',
+            hintText: 'PROUD-FOX-264',
             errorText: widget.errorText,
             suffixIcon: widget.isProcessing
               ? const Padding(
@@ -136,20 +142,11 @@ class _CodeInputState extends State<CodeInput> {
         
         const SizedBox(height: 16),
         
-        // Debug text to show button state
-        Text(
-          'Button state: ${isValidLength ? "Valid length" : "Invalid length"}, ${widget.isProcessing ? "Processing" : "Not processing"}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.error,
-          ),
-        ),
-        const SizedBox(height: 8),
-        
-        // Validate button in its own row
+        // Validate button
         SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
-            onPressed: isValidLength && !widget.isProcessing 
+            onPressed: hasValue && !widget.isProcessing 
                 ? () {
                     debugPrint('CodeInput - Button pressed with code: "${widget.value}"');
                     widget.onValidate();
@@ -157,19 +154,17 @@ class _CodeInputState extends State<CodeInput> {
                 : null,
             icon: const Icon(Icons.check),
             label: Text(
-              isValidLength 
+              hasValue 
                   ? 'Validate Code' 
-                  : 'Enter Valid Code (${widget.value.length}/15)',
+                  : 'Enter Invite Code',
             ),
             style: FilledButton.styleFrom(
-              // Make the button more obvious when tappable
-              backgroundColor: isValidLength && !widget.isProcessing
+              backgroundColor: hasValue && !widget.isProcessing
                   ? theme.colorScheme.primary
-                  : theme.colorScheme.surfaceVariant,
-              foregroundColor: isValidLength && !widget.isProcessing
+                  : theme.colorScheme.surfaceContainerHighest,
+              foregroundColor: hasValue && !widget.isProcessing
                   ? theme.colorScheme.onPrimary
                   : theme.colorScheme.onSurfaceVariant,
-              // Add padding to make the hit area larger
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
           ),
@@ -179,7 +174,7 @@ class _CodeInputState extends State<CodeInput> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            'Enter or paste the invite code you received (e.g. HAPPY-PANDA-123)',
+            'Enter or paste the invite code you received (e.g. PROUD-FOX-264)',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

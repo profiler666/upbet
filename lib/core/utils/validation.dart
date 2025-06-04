@@ -81,20 +81,20 @@ class Validation {
       return 'Invite code is required';
     }
     if (!AppConfig.inviteCodePattern.hasMatch(value)) {
-      return 'Invalid invite code format (ADJECTIVE-NOUN-999)';
+      return 'Invalid invite code format (e.g. PROUD-FOX-264)';
     }
     final parts = value.split('-');
     if (parts.length != 3) {
       return 'Invalid invite code format';
     }
     if (!RegExp(r'^[A-Z]+$').hasMatch(parts[0])) {
-      return 'Invalid adjective';
+      return 'First part must be uppercase letters';
     }
     if (!RegExp(r'^[A-Z]+$').hasMatch(parts[1])) {
-      return 'Invalid noun';
+      return 'Second part must be uppercase letters';
     }
-    if (!RegExp(r'^\d{3}$').hasMatch(parts[2])) {
-      return 'Invalid number';
+    if (!RegExp(r'^\d+$').hasMatch(parts[2])) {
+      return 'Last part must be numbers';
     }
     return null;
   }

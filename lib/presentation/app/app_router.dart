@@ -103,9 +103,9 @@ class _MainShellState extends State<MainShell> {
       body: widget.child,
       floatingActionButton: showFab ? FloatingActionButton(
         onPressed: _createBet,
-        child: const Icon(Icons.add),
         tooltip: 'Create a new bet',
         elevation: 4,
+        child: const Icon(Icons.add),
       ) : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: NavigationBar(
@@ -122,23 +122,55 @@ class _MainShellState extends State<MainShell> {
         onDestinationSelected: _onTabTapped,
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
+            icon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.explore_outlined, size: 24),
+            ),
+            selectedIcon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.explore, size: 24),
+            ),
             label: '',
           ),
           NavigationDestination(
-            icon: Icon(Icons.track_changes_outlined),
-            selectedIcon: Icon(Icons.track_changes),
+            icon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.track_changes_outlined, size: 24),
+            ),
+            selectedIcon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.track_changes, size: 24),
+            ),
             label: '',
           ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+            icon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.add_circle_outline, size: 24),
+            ),
+            selectedIcon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.add_circle, size: 24),
+            ),
             label: '',
           ),
           NavigationDestination(
-            icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people),
+            icon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.people_outline, size: 24),
+            ),
+            selectedIcon: SizedBox(
+              height: 24,
+              width: 24,
+              child: Icon(Icons.people, size: 24),
+            ),
             label: '',
           ),
         ],

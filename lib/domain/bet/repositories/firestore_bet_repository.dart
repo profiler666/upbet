@@ -213,6 +213,7 @@ class FirestoreBetRepository implements BetRepository {
   }
 
   /// Add a check-in
+  @override
   Future<void> addCheckIn(String betId, CheckIn checkIn) async {
     try {
       await _apiClient.addDocument(
@@ -391,5 +392,43 @@ class FirestoreBetRepository implements BetRepository {
       if (!snapshot.exists) return null;
       return Bet.fromFirestore(snapshot);
     });
+  }
+
+  @override
+  Future<Bet> joinBet(String betId, String userId) async {
+    try {
+      // Get and validate bet
+      final doc = await _firestore.collection('bets').doc(betId).get();
+      if (!doc.exists) {
+        throw AppError.notFound('Bet not found');
+      }
+
+      final bet = Bet.fromFirestore(doc);
+      if (bet.status != BetStatus.active) {
+        throw AppError.state('Bet is not active');
+      }
+      if (bet.participantId != null) {
+        throw AppError.state('Bet is already joined');
+      }
+
+      // Update bet
+      final updatedBet = bet.copyWith(
+        participantId: userId,
+        isJoined: true,
+      );
+
+      // Save to Firestore
+      await _firestore
+          .collection('bets')
+          .doc(betId)
+          .update(updatedBet.toFirestore());
+
+      return updatedBet;
+    } catch (e) {
+      throw AppError.network(
+        'Failed to join bet',
+        e,
+      );
+    }
   }
 } 

@@ -41,7 +41,7 @@ class AppConfig {
 
   // Validation patterns
   static final RegExp usernamePattern = RegExp(r'^[a-zA-Z0-9_]+$');
-  static final RegExp inviteCodePattern = RegExp(r'^[A-Z]+-[A-Z]+-\d{3}$');
+  static final RegExp inviteCodePattern = RegExp(r'^[A-Z]+-[A-Z]+-\d+$');
 
   // Error messages
   static const String errorNetwork = 'Network error occurred. Please check your connection.';
