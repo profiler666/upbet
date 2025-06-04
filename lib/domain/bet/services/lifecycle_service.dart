@@ -2,24 +2,110 @@ import 'package:uuid/uuid.dart';
 import '../../../core/utils/date_utils.dart' as date_utils;
 import '../../../core/utils/error_handling.dart';
 import '../../../core/utils/validation.dart' as validation;
+import '../../../core/config/app_config.dart';
 import '../models/bet.dart';
 import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/reward_category.dart' as rc;
 import '../repositories/bet_repository.dart';
+import '../../user/repositories/user_repository.dart';
+import 'dart:math';
+import 'dart:async';
 
 /// Service for managing bet lifecycle and business rules
 /// Focused on core operations: create, join, check-in, and rewards
 class BetLifecycleService {
   final BetRepository _repository;
+  final UserRepository _userRepository;
   
   /// Create a new bet lifecycle service
   const BetLifecycleService({
     required BetRepository repository,
-  }) : _repository = repository;
+    required UserRepository userRepository,
+  })  : _repository = repository,
+        _userRepository = userRepository;
 
   /// Get the repository instance
   BetRepository get repository => _repository;
+
+  /// Get total windows for a bet
+  int _getTotalWindows(Bet bet) {
+    // In debug mode with test mode enabled, use minutes
+    if (AppConfig.debug.useTestMode) {
+      // 1 day = 1 minute in test mode
+      return bet.durationInWeeks * 7; // Convert weeks to days (minutes)
+    }
+
+    // In normal mode, calculate based on frequency
+    return bet.frequency == BetFrequency.daily 
+      ? bet.durationInWeeks * 7 
+      : bet.durationInWeeks;
+  }
+
+  /// Get window duration based on frequency
+  Duration _getWindowDuration(BetFrequency frequency) {
+    // In debug mode with test mode enabled, use 1-minute windows
+    if (AppConfig.debug.useTestMode) {
+      return const Duration(minutes: 1);
+    }
+
+    // In normal mode, use standard durations
+    return frequency == BetFrequency.daily 
+      ? const Duration(hours: 24)
+      : const Duration(days: 7);
+  }
+
+  /// Get start of current time window
+  DateTime _getWindowStart(DateTime now, BetFrequency frequency) {
+    if (AppConfig.debug.useTestMode) {
+      // In test mode, window starts at the current minute
+      return DateTime(now.year, now.month, now.day, now.hour, now.minute);
+    }
+
+    switch (frequency) {
+      case BetFrequency.daily:
+        // For daily bets, window starts at midnight of the current day
+        return DateTime(now.year, now.month, now.day);
+      case BetFrequency.weekly:
+        // For weekly bets, window starts at midnight of the current week's Monday
+        final daysSinceMonday = now.weekday - DateTime.monday;
+        return DateTime(now.year, now.month, now.day - daysSinceMonday);
+    }
+  }
+
+  /// Get end of current time window
+  DateTime _getWindowEnd(DateTime windowStart, BetFrequency frequency) {
+    if (AppConfig.debug.useTestMode) {
+      // In test mode, window ends 1 minute after start
+      return windowStart.add(const Duration(minutes: 1));
+    }
+
+    switch (frequency) {
+      case BetFrequency.daily:
+        // For daily bets, window ends at midnight of the next day
+        return windowStart.add(const Duration(days: 1));
+      case BetFrequency.weekly:
+        // For weekly bets, window ends at midnight of the next week's Monday
+        return windowStart.add(const Duration(days: 7));
+    }
+  }
+
+  /// Get start of next time window
+  DateTime _getNextWindowStart(DateTime windowStart, BetFrequency frequency) {
+    if (AppConfig.debug.useTestMode) {
+      // In test mode, next window starts 1 minute after current window
+      return windowStart.add(const Duration(minutes: 1));
+    }
+
+    switch (frequency) {
+      case BetFrequency.daily:
+        // For daily bets, next window starts at midnight of the next day
+        return windowStart.add(const Duration(days: 1));
+      case BetFrequency.weekly:
+        // For weekly bets, next window starts at midnight of the next week's Monday
+        return windowStart.add(const Duration(days: 7));
+    }
+  }
 
   /// Create a new bet
   /// 
@@ -33,16 +119,22 @@ class BetLifecycleService {
     required BetFrequency frequency,
     required int durationInWeeks,
     required BetVisibility visibility,
+    required String initialRewardTitle,
+    required rc.RewardCategory initialRewardCategory,
+    String? participantId, // Optional participant ID for self-bets
   }) async {
+    // In test mode, we don't need to convert duration since we're using 1 day = 1 minute
+    final actualWeeks = durationInWeeks;
+
     // Validate inputs
     Bet.validate(
       challengeText: challengeText,
       category: category,
       frequency: frequency,
-      durationInWeeks: durationInWeeks,
+      durationInWeeks: actualWeeks,
       visibility: visibility,
-      rewardCount: 0,
-      jokerCount: 3,
+      rewardCount: 1, // Start with 1 reward
+      jokerCount: 0,
     );
 
     // Calculate time windows
@@ -51,33 +143,147 @@ class BetLifecycleService {
     final windowEnd = _getWindowEnd(windowStart, frequency);
     final nextWindowStart = _getNextWindowStart(windowStart, frequency);
 
+    // Generate invite code if this is not a self-bet
+    final String? inviteCode = participantId == null ? _generateInviteCode() : null;
+    final DateTime? inviteCodeExpiry = inviteCode != null 
+        ? now.add(const Duration(hours: 48))
+        : null;
+
     // Create bet
     final bet = Bet(
       id: const Uuid().v4(),
       creatorId: creatorId,
-      participantId: creatorId, // Creator is initial participant
+      participantId: participantId ?? creatorId, // Self-bet if no participant
       challengeText: challengeText,
       category: category,
       frequency: frequency,
-      durationInWeeks: durationInWeeks,
-      status: BetStatus.active,
+      durationInWeeks: actualWeeks,
+      status: participantId == null ? BetStatus.pending : BetStatus.active,
       visibility: visibility,
       activatedAt: now,
       createdAt: now,
       streakCount: 0,
-      jokerCount: 3, // Start with 3 jokers
-      rewardCount: 0,
-      isJoined: true,
+      jokerCount: 0, // Start with 0 jokers
+      rewardCount: 1, // Start with 1 reward
+      isJoined: participantId != null,
       windowStart: windowStart,
       windowEnd: windowEnd,
       nextWindowStart: nextWindowStart,
-      lastCheckIn: null,
-      completedAt: null,
-      failedAt: null,
+      inviteCode: inviteCode,
+      inviteCodeExpiry: inviteCodeExpiry,
+    );
+
+    // Create initial reward
+    final reward = Reward(
+      id: const Uuid().v4(),
+      betId: bet.id,
+      userId: creatorId,
+      title: initialRewardTitle,
+      description: 'Initial reward for completing the challenge',
+      category: initialRewardCategory,
+      createdAt: now,
     );
 
     // Save to repository
     await _repository.createBet(bet);
+    await _repository.addReward(bet.id, reward);
+    
+    // Update last active time for creator
+    await _userRepository.updateLastActive(creatorId);
+    
+    return bet;
+  }
+
+  /// Generate a unique invite code
+  /// Format: ADJECTIVE-NOUN-999
+  String _generateInviteCode() {
+    final adjectives = [
+      'HAPPY', 'BRAVE', 'SMART', 'QUICK', 'WISE',
+      'BOLD', 'CALM', 'FAST', 'KIND', 'PROUD'
+    ];
+    final nouns = [
+      'PANDA', 'TIGER', 'EAGLE', 'BEAR', 'WOLF',
+      'LION', 'HAWK', 'FOX', 'DEER', 'OWL'
+    ];
+    
+    final random = Random();
+    final adjective = adjectives[random.nextInt(adjectives.length)];
+    final noun = nouns[random.nextInt(nouns.length)];
+    final number = random.nextInt(900) + 100; // 100-999
+    
+    return '$adjective-$noun-$number';
+  }
+
+  /// Check if a window has expired and handle accordingly
+  /// Returns true if the bet was updated (joker used or failed)
+  Future<bool> _handleExpiredWindow(Bet bet) async {
+    final now = DateTime.now();
+    
+    // If window hasn't ended yet, nothing to do
+    if (now.isBefore(bet.windowEnd)) {
+      return false;
+    }
+
+    // Check if there was a check-in during this window
+    final latestCheckIn = await _repository.getLatestCheckIn(bet.id);
+    final hadCheckIn = latestCheckIn != null && 
+        latestCheckIn.timestamp.isAfter(bet.windowStart) && 
+        latestCheckIn.timestamp.isBefore(bet.windowEnd);
+
+    // If there was a check-in, window wasn't missed
+    if (hadCheckIn) {
+      return false;
+    }
+
+    // Window was missed - try to use a joker
+    if (bet.jokerCount <= 0) {
+      // No jokers left, mark bet as failed
+      final failedBet = bet.copyWith(
+        status: BetStatus.failed,
+        failedAt: now,
+      );
+      await _repository.updateBet(failedBet);
+      return true;
+    }
+
+    // Use a joker for the missed window
+    final updatedBet = bet.copyWith(
+      jokerCount: bet.jokerCount - 1,
+      streakCount: 0, // Reset streak when using a joker
+    );
+    await _repository.updateBet(updatedBet);
+    return true;
+  }
+
+  /// Get the number of jokers to award based on streak count
+  /// Returns 1 if streak is a multiple of 7, 0 otherwise
+  int _getJokersToAward(int streakCount) {
+    // Award 1 joker every 7 successful check-ins
+    return streakCount % 7 == 0 ? 1 : 0;
+  }
+
+  /// Update bet status based on current state
+  Bet _updateBetStatus(Bet bet) {
+    if (bet.status != BetStatus.active) return bet;
+
+    // Get total windows based on frequency and test mode
+    final totalWindows = _getTotalWindows(bet);
+
+    if (bet.streakCount >= totalWindows) {
+      return bet.copyWith(
+        status: BetStatus.completed,
+        completedAt: DateTime.now(),
+      );
+    }
+
+    // Check if bet has failed
+    if (bet.jokerCount < 0) {
+      return bet.copyWith(
+        status: BetStatus.failed,
+        failedAt: DateTime.now(),
+      );
+    }
+
     return bet;
   }
 
@@ -101,9 +307,28 @@ class BetLifecycleService {
       throw AppError.permission('Only the participant can check in');
     }
 
+    // First check if current window has expired
+    final wasUpdated = await _handleExpiredWindow(bet);
+    if (wasUpdated) {
+      // Get the updated bet after joker was used or bet failed
+      final updatedBet = await _repository.getBet(betId);
+      if (updatedBet == null || updatedBet.status != BetStatus.active) {
+        throw AppError.state('Bet is no longer active');
+      }
+    }
+
     final now = DateTime.now();
     final isWithinWindow = now.isAfter(bet.windowStart) && 
                           now.isBefore(bet.windowEnd);
+
+    // Check if there's already a check-in for this window
+    final latestCheckIn = await _repository.getLatestCheckIn(betId);
+    if (latestCheckIn != null && 
+        latestCheckIn.timestamp.isAfter(bet.windowStart) && 
+        latestCheckIn.timestamp.isBefore(bet.windowEnd)) {
+      // Silently ignore duplicate check-in attempt
+      return latestCheckIn;
+    }
 
     // Create check-in
     final checkIn = CheckIn(
@@ -116,10 +341,11 @@ class BetLifecycleService {
       windowEnd: bet.windowEnd,
     );
 
+    // Save check-in to repository
+    await _repository.addCheckIn(betId, checkIn);
+
     // Calculate next window
-    final windowDuration = bet.frequency == BetFrequency.daily 
-      ? const Duration(hours: 24)
-      : const Duration(days: 7);
+    final windowDuration = _getWindowDuration(bet.frequency);
     final nextWindowEnd = date_utils.DateUtils.calculateWindowEnd(
       bet.nextWindowStart,
       windowDuration
@@ -129,11 +355,18 @@ class BetLifecycleService {
       windowDuration
     );
 
+    // Calculate new streak and joker count
+    final newStreakCount = isWithinWindow ? bet.streakCount + 1 : 0;
+    final jokersToAward = isWithinWindow ? _getJokersToAward(newStreakCount) : 0;
+    final newJokerCount = isWithinWindow 
+        ? min(3, bet.jokerCount + jokersToAward)  // Cap at 3 jokers
+        : bet.jokerCount;  // Joker was already used if needed
+
     // Update bet
     final updatedBet = bet.copyWith(
       lastCheckIn: now,
-      streakCount: isWithinWindow ? bet.streakCount + 1 : 0,
-      jokerCount: isWithinWindow ? bet.jokerCount : bet.jokerCount - 1,
+      streakCount: newStreakCount,
+      jokerCount: newJokerCount,
       windowStart: bet.nextWindowStart,
       windowEnd: nextWindowEnd,
       nextWindowStart: nextNextWindowStart,
@@ -144,6 +377,10 @@ class BetLifecycleService {
 
     // Save updates
     await _repository.updateBet(finalBet);
+    
+    // Update last active time for participant
+    await _userRepository.updateLastActive(userId);
+    
     return checkIn;
   }
 
@@ -191,69 +428,11 @@ class BetLifecycleService {
 
     // Save reward
     await _repository.addReward(betId, reward);
+    
+    // Update last active time for reward giver
+    await _userRepository.updateLastActive(userId);
+    
     return reward;
-  }
-
-  /// Update bet status based on current state
-  Bet _updateBetStatus(Bet bet) {
-    if (bet.status != BetStatus.active) return bet;
-
-    // Check if bet is complete
-    final totalWindows = bet.durationInWeeks * 
-      (bet.frequency == BetFrequency.daily ? 7 : 1);
-    if (bet.streakCount >= totalWindows) {
-      return bet.copyWith(
-        status: BetStatus.completed,
-        completedAt: DateTime.now(),
-      );
-    }
-
-    // Check if bet has failed
-    if (bet.jokerCount < 0) {
-      return bet.copyWith(
-        status: BetStatus.failed,
-        failedAt: DateTime.now(),
-      );
-    }
-
-    return bet;
-  }
-
-  /// Get start of current time window
-  DateTime _getWindowStart(DateTime now, BetFrequency frequency) {
-    switch (frequency) {
-      case BetFrequency.daily:
-        // For daily bets, window starts at midnight of the current day
-        return DateTime(now.year, now.month, now.day);
-      case BetFrequency.weekly:
-        // For weekly bets, window starts at midnight of the current week's Monday
-        final daysSinceMonday = now.weekday - DateTime.monday;
-        return DateTime(now.year, now.month, now.day - daysSinceMonday);
-    }
-  }
-
-  /// Get end of current time window
-  DateTime _getWindowEnd(DateTime windowStart, BetFrequency frequency) {
-    switch (frequency) {
-      case BetFrequency.daily:
-        // For daily bets, window ends at midnight of the next day
-        return windowStart.add(const Duration(days: 1));
-      case BetFrequency.weekly:
-        // For weekly bets, window ends at midnight of the next week's Monday
-        return windowStart.add(const Duration(days: 7));
-    }
-  }
-
-  /// Get start of next time window
-  DateTime _getNextWindowStart(DateTime windowStart, BetFrequency frequency) {
-    switch (frequency) {
-      case BetFrequency.daily:
-        // For daily bets, next window starts at midnight of the next day
-        return windowStart.add(const Duration(days: 1));
-      case BetFrequency.weekly:
-        // For weekly bets, next window starts at midnight of the next week's Monday
-        return windowStart.add(const Duration(days: 7));
-    }
   }
 
   /// Get a stream of updates for a specific bet
@@ -270,11 +449,101 @@ class BetLifecycleService {
     return _repository.getPublicBets();
   }
 
+  /// Get a stream of active bets with real-time window updates
+  /// This stream will update:
+  /// - When bet data changes (check-ins, jokers, etc.)
+  /// - When check-in windows open/close
+  /// - When windows expire (missed check-ins)
+  /// - When bet completion conditions are met
+  Stream<List<Bet>> getActiveBetsWithWindowUpdates(String userId) {
+    // Get the base stream of active bets
+    final betStream = _repository.getActiveBets(userId);
+    
+    // Create a stream controller for window updates
+    final controller = StreamController<List<Bet>>();
+    
+    // Set up a timer to check window transitions every minute
+    Timer? windowCheckTimer;
+    List<Bet>? currentBets;
+    
+    // Listen to the base bet stream
+    final subscription = betStream.listen((bets) {
+      currentBets = bets;
+      controller.add(bets);
+      
+      // Start/restart the window check timer
+      windowCheckTimer?.cancel();
+      windowCheckTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
+        if (currentBets == null) return;
+        
+        // Check if any bets need updates
+        final now = DateTime.now();
+        bool needsUpdate = false;
+        
+        for (final bet in currentBets!) {
+          if (bet.status != BetStatus.active) continue;
+          
+          // Check for bet completion
+          final totalWindows = _getTotalWindows(bet);
+          if (bet.streakCount >= totalWindows) {
+            final completedBet = bet.copyWith(
+              status: BetStatus.completed,
+              completedAt: now,
+            );
+            await _repository.updateBet(completedBet);
+            needsUpdate = true;
+            continue;
+          }
+          
+          // Check for expired windows
+          if (now.isAfter(bet.windowEnd)) {
+            final wasUpdated = await _handleExpiredWindow(bet);
+            if (wasUpdated) {
+              needsUpdate = true;
+            }
+          }
+          // Check for upcoming window transitions (within 1 minute)
+          else {
+            final timeToNextWindow = bet.windowEnd.difference(now);
+            if (timeToNextWindow.inMinutes <= 1 && timeToNextWindow.inMinutes >= 0) {
+              needsUpdate = true;
+            }
+          }
+        }
+        
+        // If any bet needs an update, refresh the list
+        if (needsUpdate) {
+          final updatedBets = await _repository.getActiveBets(userId).first;
+          currentBets = updatedBets;
+          controller.add(updatedBets);
+        }
+      });
+    });
+    
+    // Clean up when the stream is cancelled
+    controller.onCancel = () {
+      subscription.cancel();
+      windowCheckTimer?.cancel();
+    };
+    
+    return controller.stream;
+  }
+
   /// Get a stream of active bets for a user
-  /// 
-  /// Returns a stream of all active bets where the user is the participant
-  Stream<List<Bet>> getActiveBets(String userId) {
-    return _repository.getActiveBets(userId);
+  /// This will also check for expired windows when the stream is first listened to
+  Stream<List<Bet>> getActiveBets(String userId) async* {
+    // First get all active bets
+    final bets = await _repository.getActiveBets(userId).first;
+    
+    // Check each bet for expired windows
+    for (final bet in bets) {
+      if (bet.status == BetStatus.active) {
+        await _handleExpiredWindow(bet);
+      }
+    }
+    
+    // Now yield the stream of updated bets
+    yield* _repository.getActiveBets(userId);
   }
 
   /// Get a bet by invite code
@@ -312,6 +581,10 @@ class BetLifecycleService {
 
     // Save to repository
     await _repository.updateBet(updatedBet);
+    
+    // Update last active time for participant
+    await _userRepository.updateLastActive(userId);
+    
     return updatedBet;
   }
 

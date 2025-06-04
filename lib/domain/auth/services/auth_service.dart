@@ -30,6 +30,8 @@ class AuthService {
           'User profile not created during anonymous sign in',
         );
       }
+      // Update last active time
+      await _userRepository.updateLastActive(authState.firebaseUser!.uid);
     }
     return authState;
   }
@@ -46,6 +48,8 @@ class AuthService {
           'User profile not created during Google sign in',
         );
       }
+      // Update last active time
+      await _userRepository.updateLastActive(authState.firebaseUser!.uid);
     }
     return authState;
   }

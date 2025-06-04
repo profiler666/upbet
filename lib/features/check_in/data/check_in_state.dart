@@ -1,6 +1,5 @@
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/check_in.dart';
-import 'package:betpot/core/utils/date_utils.dart' as app_date_utils;
 
 /// State for the check-in feature
 class CheckInState {
@@ -98,10 +97,10 @@ class CheckInState {
     } else {
       final hoursLeft = timeRemaining.inHours;
       if (hoursLeft > 0) {
-        return 'Check-in available until midnight (${hoursLeft} hours left)';
+        return 'Check-in available until midnight ($hoursLeft hours left)';
       } else {
         final minutesLeft = timeRemaining.inMinutes;
-        return 'Check-in available until midnight (${minutesLeft} minutes left)';
+        return 'Check-in available until midnight ($minutesLeft minutes left)';
       }
     }
   }

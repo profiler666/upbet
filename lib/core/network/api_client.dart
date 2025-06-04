@@ -59,6 +59,19 @@ class ApiClient {
     }
   }
 
+  /// Set a document in Firestore (create or overwrite)
+  Future<void> setDocument(String collection, String documentId, Map<String, dynamic> data) async {
+    try {
+      await _firestore.collection(collection).doc(documentId).set(data);
+    } catch (e) {
+      throw AppError(
+        message: 'Failed to set document',
+        type: ErrorType.network,
+        originalError: e,
+      );
+    }
+  }
+
   /// Stream a document from Firestore
   Stream<DocumentSnapshot> streamDocument(String collection, String documentId) {
     return _firestore.collection(collection).doc(documentId).snapshots();

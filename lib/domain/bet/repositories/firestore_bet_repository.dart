@@ -6,6 +6,7 @@ import '../models/bet.dart';
 import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/invite_code.dart';
+import '../models/reward_category.dart' as rc;
 import '../../../core/utils/firestore_utils.dart';
 import '../../../core/config/app_config.dart';
 import 'bet_repository.dart';
@@ -41,16 +42,42 @@ class FirestoreBetRepository implements BetRepository {
   @override
   Future<void> createBet(Bet bet) async {
     try {
-      final docRef = await _apiClient.addDocument(
-        _collection,
-        bet.toFirestore(),
-      );
-      // Update bet with Firestore ID
-      await _apiClient.updateDocument(
-        _collection,
-        docRef.id,
-        {'id': docRef.id},
-      );
+      // Validate bet data
+      if (bet.id.isEmpty) {
+        throw AppError.validation('Bet ID cannot be empty');
+      }
+      if (bet.creatorId.isEmpty) {
+        throw AppError.validation('Creator ID cannot be empty');
+      }
+      if (bet.challengeText.isEmpty) {
+        throw AppError.validation('Challenge text cannot be empty');
+      }
+
+      // Use a transaction to ensure atomicity
+      await runBetTransaction((transaction) async {
+        // Check if bet already exists
+        final docRef = _firestore.collection(_collection).doc(bet.id);
+        final doc = await transaction.get(docRef);
+        
+        if (doc.exists) {
+          throw AppError.state('A bet with this ID already exists');
+        }
+
+        // Create the bet document
+        transaction.set(docRef, bet.toFirestore());
+
+        // If this is an invite bet, create the invite code document
+        if (bet.inviteCode != null && bet.inviteCodeExpiry != null) {
+          final inviteCodeRef = _firestore.collection('invite_codes').doc(bet.inviteCode);
+          final inviteCode = InviteCode(
+            code: bet.inviteCode!,
+            betId: bet.id,
+            createdAt: DateTime.now(),
+            expiresAt: bet.inviteCodeExpiry!,
+          );
+          transaction.set(inviteCodeRef, inviteCode.toFirestore());
+        }
+      });
     } on AppError {
       rethrow;
     } catch (e) {
@@ -59,6 +86,7 @@ class FirestoreBetRepository implements BetRepository {
   }
 
   /// Get a bet by invite code
+  @override
   Future<Bet?> getBetByInviteCode(String code) async {
     try {
       final snapshot = await _firestore
@@ -105,14 +133,15 @@ class FirestoreBetRepository implements BetRepository {
 
   @override
   Stream<List<Bet>> getActiveBets(String userId) {
+    // Get all bets for the user and filter in memory to ensure we catch status changes
     return _firestore
         .collection(_collection)
         .where('participantId', isEqualTo: userId)
-        .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
         .orderBy('windowEnd', descending: false)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => Bet.fromFirestore(doc))
+            .where((bet) => bet.status == BetStatus.active)  // Filter active bets in memory
             .toList());
   }
 
@@ -135,39 +164,33 @@ class FirestoreBetRepository implements BetRepository {
   }
 
   /// Get completed bets
-  Future<List<Bet>> getCompletedBets(String userId) async {
-    try {
-      final snapshot = await _firestore
-          .collection(_collection)
-          .where('participantId', isEqualTo: userId)
-          .where('status', isEqualTo: BetStatus.completed.toString().split('.').last)
-          .orderBy('completedAt', descending: true)
-          .get();
-      
-      return snapshot.docs.map((doc) => Bet.fromFirestore(doc)).toList();
-    } on AppError {
-      rethrow;
-    } catch (e) {
-      throw AppError.network('Failed to get completed bets', e);
-    }
+  @override
+  Stream<List<Bet>> getCompletedBets(String userId) {
+    // Get all bets for the user and filter in memory to ensure we catch status changes
+    return _firestore
+        .collection(_collection)
+        .where('participantId', isEqualTo: userId)
+        .orderBy('completedAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => Bet.fromFirestore(doc))
+            .where((bet) => bet.status == BetStatus.completed)  // Filter completed bets in memory
+            .toList());
   }
 
   /// Get failed bets
-  Future<List<Bet>> getFailedBets(String userId) async {
-    try {
-      final snapshot = await _firestore
-          .collection(_collection)
-          .where('participantId', isEqualTo: userId)
-          .where('status', isEqualTo: BetStatus.failed.toString().split('.').last)
-          .orderBy('failedAt', descending: true)
-          .get();
-      
-      return snapshot.docs.map((doc) => Bet.fromFirestore(doc)).toList();
-    } on AppError {
-      rethrow;
-    } catch (e) {
-      throw AppError.network('Failed to get failed bets', e);
-    }
+  @override
+  Stream<List<Bet>> getFailedBets(String userId) {
+    // Get all bets for the user and filter in memory to ensure we catch status changes
+    return _firestore
+        .collection(_collection)
+        .where('participantId', isEqualTo: userId)
+        .orderBy('failedAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => Bet.fromFirestore(doc))
+            .where((bet) => bet.status == BetStatus.failed)  // Filter failed bets in memory
+            .toList());
   }
 
   /// Get public feed
@@ -204,20 +227,50 @@ class FirestoreBetRepository implements BetRepository {
   }
 
   /// Get latest check-in
+  @override
   Future<CheckIn?> getLatestCheckIn(String betId) async {
     try {
-      final snapshot = await _firestore
-          .collection(_checkInsCollection)
-          .where('betId', isEqualTo: betId)
-          .orderBy('timestamp', descending: true)
-          .limit(1)
-          .get();
-      
-      if (snapshot.docs.isEmpty) return null;
-      return CheckIn.fromFirestore(snapshot.docs.first);
+      // First try to get the bet to verify it exists
+      final bet = await getBet(betId);
+      if (bet == null) {
+        throw AppError.notFound('Bet not found');
+      }
+
+      try {
+        final snapshot = await _firestore
+            .collection(_checkInsCollection)
+            .where('betId', isEqualTo: betId)
+            .orderBy('timestamp', descending: true)
+            .limit(1)
+            .get();
+        
+        if (snapshot.docs.isEmpty) return null;
+        return CheckIn.fromFirestore(snapshot.docs.first);
+      } on FirebaseException catch (e) {
+        if (e.code == 'failed-precondition') {
+          // Index doesn't exist yet, try a simpler query
+          final snapshot = await _firestore
+              .collection(_checkInsCollection)
+              .where('betId', isEqualTo: betId)
+              .get();
+          
+          if (snapshot.docs.isEmpty) return null;
+          
+          // Sort in memory
+          final sortedDocs = snapshot.docs.toList()
+            ..sort((a, b) => (b.data()['timestamp'] as Timestamp)
+                .compareTo(a.data()['timestamp'] as Timestamp));
+          
+          return CheckIn.fromFirestore(sortedDocs.first);
+        }
+        rethrow;
+      }
     } on AppError {
       rethrow;
     } catch (e) {
+      if (e is FirebaseException) {
+        throw AppError.network('Failed to get latest check-in: ${e.message}', e);
+      }
       throw AppError.network('Failed to get latest check-in', e);
     }
   }
@@ -235,10 +288,20 @@ class FirestoreBetRepository implements BetRepository {
         docRef.id,
         {'id': docRef.id},
       );
-      // Increment reward count on bet
-      await _firestore.collection(_collection).doc(betId).update({
-        'rewardCount': FieldValue.increment(1),
-      });
+      
+      // Get the bet to check if this is the initial reward
+      final bet = await getBet(betId);
+      if (bet == null) {
+        throw AppError.notFound('Bet not found');
+      }
+      
+      // Only increment reward count if this is not the initial reward
+      // (initial reward is added by the creator during bet creation)
+      if (reward.userId != bet.creatorId || reward.createdAt != bet.createdAt) {
+        await _firestore.collection(_collection).doc(betId).update({
+          'rewardCount': FieldValue.increment(1),
+        });
+      }
     } on AppError {
       rethrow;
     } catch (e) {
@@ -256,6 +319,7 @@ class FirestoreBetRepository implements BetRepository {
   }
 
   /// Get stream of bet check-ins
+  @override
   Stream<List<CheckIn>> watchBetCheckIns(String betId) {
     return _firestore
         .collection(_checkInsCollection)
@@ -275,7 +339,7 @@ class FirestoreBetRepository implements BetRepository {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) => snapshot.docs
-            .map((doc) => Reward.fromFirestore(doc.data() as Map<String, dynamic>))
+            .map((doc) => Reward.fromFirestore(doc.data()))
             .toList());
   }
 

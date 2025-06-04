@@ -1,7 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'error_handling.dart';
-import '../config/app_config.dart';
 
 /// Date utilities for consistent UTC handling
 @immutable

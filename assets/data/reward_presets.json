@@ -1,15 +1,15 @@
 [
   {
     "title": "One day at the SPA",
-    "category": "self_care"
+    "category": "selfCare"
   },
   {
     "title": "Professional massage session",
-    "category": "self_care"
+    "category": "selfCare"
   },
   {
     "title": "New skincare routine",
-    "category": "self_care"
+    "category": "selfCare"
   },
   {
     "title": "Weekend getaway",
@@ -66,41 +66,5 @@
   {
     "title": "$50 gift card",
     "category": "cash"
-  },
-  {
-    "title": "New book collection",
-    "category": "learning"
-  },
-  {
-    "title": "Online course subscription",
-    "category": "learning"
-  },
-  {
-    "title": "Language learning app premium",
-    "category": "learning"
-  },
-  {
-    "title": "New art supplies",
-    "category": "creativity"
-  },
-  {
-    "title": "Music production software",
-    "category": "creativity"
-  },
-  {
-    "title": "Photography workshop",
-    "category": "creativity"
-  },
-  {
-    "title": "New cooking equipment",
-    "category": "skill"
-  },
-  {
-    "title": "Professional tool set",
-    "category": "skill"
-  },
-  {
-    "title": "Craft workshop",
-    "category": "skill"
   }
 ] 

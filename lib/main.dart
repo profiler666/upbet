@@ -79,7 +79,10 @@ void main() async {
       userRepository: userRepository,
     );
     final betRepository = FirestoreBetRepository(apiClient);
-    final betService = BetLifecycleService(repository: betRepository);
+    final betService = BetLifecycleService(
+      repository: betRepository,
+      userRepository: userRepository,
+    );
     
     // Run app with providers
     runApp(
@@ -109,6 +112,7 @@ class BetPotApp extends StatelessWidget {
     final authService = context.read<AuthService>();
     final betService = context.read<BetLifecycleService>();
     final betRepository = context.read<BetRepository>();
+    final userRepository = context.read<UserRepository>();
     
     return MaterialApp.router(
       title: 'BetPot',
@@ -119,6 +123,7 @@ class BetPotApp extends StatelessWidget {
         authService: authService,
         betService: betService,
         betRepository: betRepository,
+        userRepository: userRepository,
       ),
     );
   }

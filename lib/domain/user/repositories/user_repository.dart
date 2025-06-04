@@ -1,9 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/utils/error_handling.dart';
 import '../models/user.dart';
 import '../models/friend.dart';
 import '../../bet/models/bet.dart';
-import '../../bet/models/bet_visibility.dart' as visibility;
 
 /// Repository interface for user operations
 abstract class UserRepository {
@@ -49,6 +47,13 @@ abstract class UserRepository {
   /// Returns up to 20 matching users
   /// Case-insensitive search
   Future<List<User>> searchUsers(String query);
+
+  /// Update a user's last active time
+  /// 
+  /// Throws [AppError] if:
+  /// - User not found
+  /// - Not authorized to update this user
+  Future<void> updateLastActive(String userId);
 
   // Friend Operations
   /// Get a list of friends for the current user

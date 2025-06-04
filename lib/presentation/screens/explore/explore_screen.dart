@@ -23,17 +23,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Explore Bets'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: () {
-              // TODO: Navigate to create bet screen
-            },
-          ),
-        ],
-      ),
       body: StreamBuilder<List<Bet>>(
         stream: widget.betService.getPublicBets(),
         builder: (context, snapshot) {
@@ -73,12 +62,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
             },
           );
         },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          // TODO: Navigate to create bet screen
-        },
-        child: const Icon(Icons.add),
       ),
     );
   }

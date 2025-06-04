@@ -75,25 +75,25 @@
     "title": "Save $50 per week",
     "frequency": "weekly",
     "durationInWeeks": 7,
-    "category": "finance"
+    "category": "finances"
   },
   {
     "title": "Track all expenses",
     "frequency": "daily",
     "durationInWeeks": 4,
-    "category": "finance"
+    "category": "finances"
   },
   {
     "title": "No impulse purchases",
     "frequency": "daily",
     "durationInWeeks": 7,
-    "category": "finance"
+    "category": "finances"
   },
   {
     "title": "Invest $100",
     "frequency": "weekly",
     "durationInWeeks": 4,
-    "category": "finance"
+    "category": "finances"
   },
   {
     "title": "Write 500 words",
@@ -118,29 +118,5 @@
     "frequency": "daily",
     "durationInWeeks": 4,
     "category": "creativity"
-  },
-  {
-    "title": "Learn 10 new words",
-    "frequency": "daily",
-    "durationInWeeks": 7,
-    "category": "learning"
-  },
-  {
-    "title": "Watch an educational video",
-    "frequency": "daily",
-    "durationInWeeks": 4,
-    "category": "learning"
-  },
-  {
-    "title": "Read a book chapter",
-    "frequency": "daily",
-    "durationInWeeks": 7,
-    "category": "learning"
-  },
-  {
-    "title": "Practice a new language",
-    "frequency": "daily",
-    "durationInWeeks": 7,
-    "category": "learning"
   }
 ] 

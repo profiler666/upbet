@@ -24,30 +24,25 @@ class JoinBetScreen extends StatefulWidget {
 }
 
 class _JoinBetScreenState extends State<JoinBetScreen> {
-  final _codeController = TextEditingController();
+  String _code = '';
   bool _isProcessing = false;
   bool _isJoining = false;
   String? _error;
   Bet? _fetchedBet;
 
-  @override
-  void dispose() {
-    _codeController.dispose();
-    super.dispose();
-  }
-
   /// Validates the invite code and fetches bet details
-  Future<void> _validateCode(String code) async {
-    if (code.length < 15) return; // Minimum length for valid code
+  Future<void> _validateCode() async {
+    if (_code.length < 15) return; // Minimum length for valid code
 
     setState(() {
       _isProcessing = true;
       _error = null;
+      _fetchedBet = null; // Clear previous bet
     });
 
     try {
       // Get bet by code
-      final bet = await widget.lifecycleService.getBetByInviteCode(code);
+      final bet = await widget.lifecycleService.getBetByInviteCode(_code);
       if (bet == null) {
         setState(() {
           _error = 'Bet not found or invite code expired';
@@ -130,9 +125,6 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Join Bet'),
-      ),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -141,11 +133,17 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
             children: [
               // Code input
               CodeInput(
-                value: _codeController.text,
+                value: _code,
                 onChanged: (code) {
-                  _codeController.text = code;
-                  _validateCode(code);
+                  setState(() {
+                    _code = code;
+                    // Clear error when user starts typing
+                    if (_error != null) _error = null;
+                    // Clear fetched bet when code changes
+                    if (_fetchedBet != null) _fetchedBet = null;
+                  });
                 },
+                onValidate: _validateCode,
                 isProcessing: _isProcessing,
                 errorText: _error,
               ),

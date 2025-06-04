@@ -2,17 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:betpot/features/add_reward/data/add_reward_state.dart';
 import 'package:betpot/features/add_reward/presentation/widgets/reward_form.dart';
-import 'package:betpot/core/utils/error_handling.dart';
+import 'package:betpot/domain/bet/services/reward_service.dart';
+import 'package:betpot/domain/user/repositories/user_repository.dart';
 
 /// Screen for adding rewards to a bet
 class AddRewardScreen extends StatelessWidget {
   final String betId;
   final String userId;
+  final RewardService rewardService;
+  final UserRepository userRepository;
 
   const AddRewardScreen({
     super.key,
     required this.betId,
     required this.userId,
+    required this.rewardService,
+    required this.userRepository,
   });
 
   @override
@@ -63,6 +68,7 @@ class AddRewardScreen extends StatelessWidget {
                   reward.category,
                 );
                 if (state.error == null) {
+                  // Simply pop back to the reward list screen
                   Navigator.of(context).pop();
                 }
               },

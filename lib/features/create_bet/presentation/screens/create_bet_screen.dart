@@ -8,6 +8,8 @@ import 'package:betpot/features/create_bet/presentation/widgets/challenge_form.d
 import 'package:betpot/features/create_bet/presentation/widgets/reward_input.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/participant_selector.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/step_indicator.dart';
+import 'package:betpot/features/create_bet/presentation/widgets/invite_code_dialog.dart';
+import 'package:go_router/go_router.dart';
 
 /// Screen for creating a new bet
 class CreateBetScreen extends StatefulWidget {
@@ -31,11 +33,42 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
   @override
   void initState() {
     super.initState();
-    _state = CreateBetState();
+    _state = const CreateBetState();
   }
 
   void _handleStateChanged(CreateBetState newState) {
-    setState(() => _state = newState);
+    setState(() {
+      _state = newState;
+    });
+  }
+
+  void _nextStep() {
+    if (_currentStep < 2) {
+      setState(() {
+        _currentStep++;
+      });
+    }
+  }
+
+  void _previousStep() {
+    if (_currentStep > 0) {
+      setState(() {
+        _currentStep--;
+      });
+    }
+  }
+
+  bool _canProceedToNextStep() {
+    switch (_currentStep) {
+      case 0: // Challenge step
+        return _state.validateChallengeStep() == null;
+      case 1: // Reward step
+        return _state.validateRewardStep() == null;
+      case 2: // Participants step
+        return _state.validateParticipantStep() == null;
+      default:
+        return false;
+    }
   }
 
   Future<void> _handleCreate() async {
@@ -53,6 +86,21 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
       return;
     }
 
+    // Ensure required fields are not null
+    if (_state.challengeText == null ||
+        _state.category == null ||
+        _state.frequency == null ||
+        _state.durationInWeeks == null ||
+        _state.initialRewardTitle == null ||
+        _state.initialRewardCategory == null) {
+      setState(() {
+        _state = _state.copyWith(
+          error: 'Please fill in all required fields',
+        );
+      });
+      return;
+    }
+
     setState(() {
       _state = _state.copyWith(
         isLoading: true,
@@ -61,36 +109,56 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
     });
 
     try {
-      // Create the bet
+      // Create the bet and wait for it to be saved
       final bet = await widget.lifecycleService.createBet(
         creatorId: widget.userId,
-        challengeText: _state.challengeText,
+        challengeText: _state.challengeText!,
         category: _state.category! as bet_models.BetCategory,
         frequency: _state.frequency! as bet_models.BetFrequency,
         durationInWeeks: _state.durationInWeeks!,
-        visibility: _state.isInvite ? bet_models.BetVisibility.private : bet_models.BetVisibility.public,
-      );
-
-      // Add initial reward
-      await widget.lifecycleService.addReward(
-        bet.id,
-        widget.userId,
-        _state.initialRewardTitle,
-        _state.initialRewardDescription ?? '',
-        _state.initialRewardCategory!,
+        visibility: _state.visibility,
+        participantId: _state.isSelfBet ? widget.userId : null,
+        initialRewardTitle: _state.initialRewardTitle!,
+        initialRewardCategory: _state.initialRewardCategory!,
       );
 
       if (!mounted) return;
 
-      // Show success and pop back
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Bet created successfully!'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      Navigator.of(context).pop();
+      // For invite bets, show the invite code dialog
+      if (!_state.isSelfBet) {
+        // Show the invite code dialog and wait for it to be dismissed
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => InviteCodeDialog(
+            inviteCode: bet.inviteCode!,
+            onDismiss: () {
+              Navigator.of(context).pop(); // Close dialog
+            },
+          ),
+        );
+
+        // Only navigate after dialog is dismissed
+        if (mounted) {
+          context.go('/track');
+        }
+      } else {
+        // For self-bets, navigate directly to track screen
+        if (mounted) {
+          context.go('/track');
+          
+          // Show success message after navigation
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Bet created successfully!'),
+              behavior: SnackBarBehavior.floating,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      }
     } on AppError catch (e) {
+      if (!mounted) return;
       setState(() {
         _state = _state.copyWith(
           error: e.message,
@@ -98,6 +166,7 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
         );
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _state = _state.copyWith(
           error: 'An unexpected error occurred. Please try again.',
@@ -107,113 +176,102 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
     }
   }
 
-  void _handleNext() {
-    final error = _state.validateCurrentStep(_currentStep);
-    if (error != null) {
-      setState(() {
-        _state = _state.copyWith(error: error);
-      });
-      return;
-    }
-
-    if (_currentStep < 2) {
-      setState(() {
-        _currentStep++;
-        _state = _state.copyWith(error: null);
-      });
-    } else {
-      _handleCreate();
-    }
-  }
-
-  void _handleBack() {
-    if (_currentStep > 0) {
-      setState(() {
-        _currentStep--;
-        _state = _state.copyWith(error: null);
-      });
-    } else {
-      Navigator.of(context).pop();
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Create Bet'),
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: _state.isLoading ? null : () => Navigator.of(context).pop(),
+    // Get the current step title
+    String getStepTitle() {
+      switch (_currentStep) {
+        case 0:
+          return 'Create Challenge';
+        case 1:
+          return 'Add Reward';
+        case 2:
+          return 'Choose Participant';
+        default:
+          return 'Create Bet';
+      }
+    }
+
+    return Material(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(getStepTitle()),
+          leading: IconButton(
+            icon: const Icon(Icons.close),
+            onPressed: _state.isLoading ? null : () => Navigator.of(context).pop(),
+          ),
         ),
-      ),
-      body: Column(
-        children: [
-          // Step indicator
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: StepIndicator(
-              currentStep: _currentStep,
-              totalSteps: 3,
-              titles: const ['Challenge', 'Reward', 'Participant'],
-            ),
-          ),
-
-          // Error message
-          if (_state.error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                _state.error!,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ),
-
-          // Step content
-          Expanded(
-            child: IndexedStack(
-              index: _currentStep,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ChallengeForm(
-                  state: _state,
-                  onStateChanged: _handleStateChanged,
+                // Progress indicator
+                LinearProgressIndicator(
+                  value: (_currentStep + 1) / 3,
+                  backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
                 ),
-                RewardInput(
-                  state: _state,
-                  onStateChanged: _handleStateChanged,
+                const SizedBox(height: 16),
+                // Error message
+                if (_state.error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      _state.error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                // Step content
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: _currentStep == 0
+                        ? ChallengeForm(
+                            state: _state,
+                            onStateChanged: _handleStateChanged,
+                          )
+                        : _currentStep == 1
+                            ? RewardInput(
+                                state: _state,
+                                onStateChanged: _handleStateChanged,
+                              )
+                            : ParticipantSelector(
+                                state: _state,
+                                onStateChanged: _handleStateChanged,
+                              ),
+                  ),
                 ),
-                ParticipantSelector(
-                  state: _state,
-                  onStateChanged: _handleStateChanged,
+                // Navigation buttons
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (_currentStep > 0)
+                        OutlinedButton(
+                          onPressed: _state.isLoading ? null : _previousStep,
+                          child: const Text('Back'),
+                        ),
+                      if (_currentStep > 0)
+                        const SizedBox(width: 12),
+                      FilledButton(
+                        onPressed: _state.isLoading
+                            ? null
+                            : (_canProceedToNextStep()
+                                ? (_currentStep == 2 ? _handleCreate : _nextStep)
+                                : null),
+                        child: Text(_currentStep == 2 ? 'Create Bet' : 'Next'),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-
-          // Navigation buttons
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: _state.isLoading ? null : _handleBack,
-                  child: Text(_currentStep == 0 ? 'Cancel' : 'Back'),
-                ),
-                ElevatedButton(
-                  onPressed: _state.isLoading ? null : _handleNext,
-                  child: Text(_currentStep == 2 ? 'Create' : 'Next'),
-                ),
-              ],
-            ),
-          ),
-
-          // Loading indicator
-          if (_state.isLoading)
-            const LinearProgressIndicator(),
-        ],
+        ),
       ),
     );
   }

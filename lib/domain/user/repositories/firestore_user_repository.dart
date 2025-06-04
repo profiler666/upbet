@@ -400,19 +400,19 @@ class FirestoreUserRepository implements UserRepository {
 
       final participantSnapshot = await _firestore
           .collection('bets')
-          .where('participantIds', arrayContains: userId)
+          .where('participantId', isEqualTo: userId)
           .get();
 
       final publicSnapshot = await _firestore
           .collection('bets')
-          .where('visibility', isEqualTo: 'public')
+          .where('visibility', isEqualTo: BetVisibility.public.toString().split('.').last)
           .get();
 
       // Combine and deduplicate bets
       final allBets = {
-        ...creatorSnapshot.docs.map((doc) => Bet.fromFirestore(doc)!),
-        ...participantSnapshot.docs.map((doc) => Bet.fromFirestore(doc)!),
-        ...publicSnapshot.docs.map((doc) => Bet.fromFirestore(doc)!),
+        ...creatorSnapshot.docs.map((doc) => Bet.fromFirestore(doc)),
+        ...participantSnapshot.docs.map((doc) => Bet.fromFirestore(doc)),
+        ...publicSnapshot.docs.map((doc) => Bet.fromFirestore(doc)),
       };
 
       // Sort by creation date (newest first)
@@ -512,5 +512,33 @@ class FirestoreUserRepository implements UserRepository {
       return 'Username can only contain letters, numbers, and underscores';
     }
     return null;
+  }
+
+  @override
+  Future<void> updateLastActive(String userId) async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        throw AppError.permission('No user signed in');
+      }
+      if (currentUser.uid != userId) {
+        throw AppError.permission('Not authorized to update this user');
+      }
+
+      final userDoc = await _firestore.collection('users').doc(userId).get();
+      if (!userDoc.exists) {
+        throw AppError.notFound('User not found');
+      }
+
+      await _firestore.collection('users').doc(userId).update({
+        'lastActive': Timestamp.fromDate(DateTime.now()),
+      });
+    } catch (e) {
+      if (e is AppError) rethrow;
+      throw AppError.network(
+        'Failed to update last active time',
+        e,
+      );
+    }
   }
 } 

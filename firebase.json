@@ -1,1 +1,25 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"betpot-81530","appId":"1:163267121396:android:11c2f05c9014943acfcea1","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"betpot-81530","configurations":{"android":"1:163267121396:android:11c2f05c9014943acfcea1"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "betpot-81530",
+          "appId": "1:163267121396:android:11c2f05c9014943acfcea1",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "betpot-81530",
+          "configurations": {
+            "android": "1:163267121396:android:11c2f05c9014943acfcea1"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "indexes": "firestore.indexes.json",
+    "rules": "firestore.rules"
+  }
+}

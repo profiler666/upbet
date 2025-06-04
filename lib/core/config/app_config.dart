@@ -7,7 +7,10 @@ class AppConfig {
 
   // Environment
   static const bool isDevelopment = kDebugMode;
-  static const bool isProduction = false;
+  static const bool isProduction = !kDebugMode;
+
+  // Debug configuration - only active in debug mode
+  static const debug = DebugConfig._();
 
   // Firebase configuration
   static const String firebaseProjectId = String.fromEnvironment(
@@ -21,23 +24,13 @@ class AppConfig {
   static const int maxCachedBets = 50;
   static const Duration offlineQueueSyncInterval = Duration(minutes: 15);
 
-  // Bet validation constants
-  static const int minDurationWeeks = 1;
-  static const int maxDurationWeeks = 7;
-  static const int maxRewardsPerBet = 99;
-  static const int maxJokersPerBet = 3;
-  static const int minChallengeLength = 3;
-  static const int maxChallengeLength = 100;
-  static const int maxChallengeLines = 2;
+  // User validation constants
   static const int minUsernameLength = 3;
   static const int maxUsernameLength = 20;
-  static const int minRewardTitleLength = 3;
-  static const int maxRewardTitleLength = 100;
-  static const int maxRewardTitleLines = 2;
-  static const int inviteCodeExpiryHours = 48;
+  static const int minDisplayNameLength = 3;
+  static const int maxDisplayNameLength = 20;
 
   // Reward configuration
-  static const int maxInviteCodeLength = 15; // ADJECTIVE-NOUN-999 format
   static const int maxDisplayedRewards = 5;
 
   // Time window configuration
@@ -122,27 +115,6 @@ class AppConfig {
   static const String appVersion = '1.0.0';
   static const String appBuildNumber = '1';
 
-  /// Maximum duration of a bet in weeks
-  static const int maxBetDurationWeeks = 7;
-
-  /// Minimum duration of a bet in weeks
-  static const int minBetDurationWeeks = 1;
-
-  /// Maximum length of challenge text
-  static const int maxChallengeTextLength = 100;
-
-  /// Minimum length of challenge text
-  static const int minChallengeTextLength = 3;
-
-  /// Maximum number of lines in challenge text
-  static const int maxChallengeTextLines = 2;
-
-  /// Maximum length of display name
-  static const int maxDisplayNameLength = 20;
-
-  /// Minimum length of display name
-  static const int minDisplayNameLength = 3;
-
   /// Invite code expiry duration
   static const Duration inviteCodeExpiry = Duration(hours: 48);
 
@@ -158,14 +130,63 @@ class BetConfig {
   static const int minDurationWeeks = 1;
 
   /// Maximum duration in weeks
-  static const int maxDurationWeeks = 52;
+  static const int maxDurationWeeks = 7;
 
   /// Initial number of jokers
-  static const int initialJokerCount = 3;
+  static const int initialJokerCount = 0;
+
+  /// Maximum number of jokers per bet
+  static const int maxJokersPerBet = 3;
+
+  /// Maximum number of rewards per bet
+  static const int maxRewardsPerBet = 99;
+
+  /// Minimum length of challenge text
+  static const int minChallengeLength = 3;
+
+  /// Maximum length of challenge text
+  static const int maxChallengeLength = 100;
+
+  /// Maximum number of lines in challenge text
+  static const int maxChallengeLines = 2;
+
+  /// Minimum length of reward title
+  static const int minRewardTitleLength = 3;
+
+  /// Maximum length of reward title
+  static const int maxRewardTitleLength = 100;
+
+  /// Maximum number of lines in reward title
+  static const int maxRewardTitleLines = 2;
 
   /// Duration for invite codes
   static const Duration inviteCodeDuration = Duration(days: 7);
 
   /// Length of invite codes
   static const int inviteCodeLength = 6;
+}
+
+/// Debug-only configuration
+/// This class and all its members are completely removed in release builds
+/// due to the use of kDebugMode
+class DebugConfig {
+  const DebugConfig._();
+
+  /// Whether to use test mode (1-minute windows)
+  /// Only active in debug builds
+  bool get useTestMode => kDebugMode;
+
+  /// Get window duration for a frequency in test mode
+  /// Returns 1 minute for any frequency in test mode
+  /// Returns normal duration in release mode
+  Duration getWindowDuration(bool isDaily) => kDebugMode 
+    ? const Duration(minutes: 1)
+    : (isDaily ? const Duration(hours: 24) : const Duration(days: 7));
+
+  /// Get total windows for a bet in test mode
+  /// Returns days (as minutes) in test mode
+  /// Returns normal calculation in release mode
+  int getTotalWindows(int weeks, bool isDaily) => kDebugMode
+    ? weeks * 7  // Convert weeks to days (minutes)
+    : (isDaily ? weeks * 7 : weeks);
 } 

@@ -1,8 +1,10 @@
 /// Bet visibility enum
 enum BetVisibility {
+  /// Public bet (visible to all)
   public,
-  friends,
-  private
+
+  /// Private bet (visible only to creator/participant)
+  private,
 }
 
 /// Extension methods for BetVisibility

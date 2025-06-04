@@ -1,7 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/utils/validation.dart';
-import '../../../core/utils/error_handling.dart';
-import '../../../core/config/app_config.dart';
 
 /// Frequency of bet check-ins
 enum BetFrequency {
@@ -34,9 +32,6 @@ enum BetCategory {
 enum BetVisibility {
   /// Public bet (visible to all)
   public,
-
-  /// Friends only (visible to friends)
-  friends,
 
   /// Private bet (visible only to creator/participant)
   private,

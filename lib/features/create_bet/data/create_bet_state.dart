@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/services.dart';
 import '../../../core/utils/validation.dart';
-import '../../../core/utils/error_handling.dart';
 import '../../../domain/bet/models/bet.dart' as bet_models;
 import '../../../domain/bet/models/bet_category.dart';
 import '../../../domain/bet/models/bet_frequency.dart';
@@ -8,58 +9,64 @@ import '../../../domain/bet/models/reward_category.dart' as rc;
 
 /// State for the create bet feature
 class CreateBetState {
+  final String? challengeText;
+  final bet_models.BetCategory? category;
+  final bet_models.BetFrequency? frequency;
+  final int? durationInWeeks;
+  final String? initialRewardTitle;
+  final rc.RewardCategory? initialRewardCategory;
+  final bool isSelfBet;
   final bool isLoading;
   final String? error;
-  final String challengeText;
-  final BetCategory? category;
-  final BetFrequency? frequency;
-  final int? durationInWeeks;
-  final String initialRewardTitle;
-  final String? initialRewardDescription;
-  final rc.RewardCategory? initialRewardCategory;
-  final bool isInvite;
-  final bet_models.Bet? bet;
+  final bet_models.BetVisibility visibility;
+
+  // Default values
+  static const defaultChallengeText = "Do 10 push-ups";
+  static const defaultCategory = bet_models.BetCategory.routine;
+  static const defaultFrequency = bet_models.BetFrequency.daily;
+  static const defaultDurationInWeeks = 4;
+  static const defaultRewardTitle = "Day at the SPA";
+  static const defaultRewardCategory = rc.RewardCategory.selfCare;
+  static const defaultIsSelfBet = true;
+  static const defaultVisibility = bet_models.BetVisibility.public;
 
   const CreateBetState({
+    this.challengeText = defaultChallengeText,
+    this.category = defaultCategory,
+    this.frequency = defaultFrequency,
+    this.durationInWeeks = defaultDurationInWeeks,
+    this.initialRewardTitle = defaultRewardTitle,
+    this.initialRewardCategory = defaultRewardCategory,
+    this.isSelfBet = defaultIsSelfBet,
     this.isLoading = false,
     this.error,
-    this.challengeText = '',
-    this.category,
-    this.frequency,
-    this.durationInWeeks = 1,
-    this.initialRewardTitle = '',
-    this.initialRewardDescription,
-    this.initialRewardCategory,
-    this.isInvite = false,
-    this.bet,
+    this.visibility = defaultVisibility,
   });
 
   /// Create a copy of this state with some fields replaced
   CreateBetState copyWith({
-    bool? isLoading,
-    String? error,
     String? challengeText,
-    BetCategory? category,
-    BetFrequency? frequency,
+    bet_models.BetCategory? category,
+    bet_models.BetFrequency? frequency,
     int? durationInWeeks,
     String? initialRewardTitle,
-    String? initialRewardDescription,
     rc.RewardCategory? initialRewardCategory,
-    bool? isInvite,
-    bet_models.Bet? bet,
+    bool? isSelfBet,
+    bool? isLoading,
+    String? error,
+    bet_models.BetVisibility? visibility,
   }) {
     return CreateBetState(
-      isLoading: isLoading ?? this.isLoading,
-      error: error,
       challengeText: challengeText ?? this.challengeText,
       category: category ?? this.category,
       frequency: frequency ?? this.frequency,
       durationInWeeks: durationInWeeks ?? this.durationInWeeks,
       initialRewardTitle: initialRewardTitle ?? this.initialRewardTitle,
-      initialRewardDescription: initialRewardDescription ?? this.initialRewardDescription,
       initialRewardCategory: initialRewardCategory ?? this.initialRewardCategory,
-      isInvite: isInvite ?? this.isInvite,
-      bet: bet ?? this.bet,
+      isSelfBet: isSelfBet ?? this.isSelfBet,
+      isLoading: isLoading ?? this.isLoading,
+      error: error,
+      visibility: visibility ?? this.visibility,
     );
   }
 
@@ -103,9 +110,11 @@ class CreateBetState {
     return null;
   }
 
-  /// Validate the participant step
+  /// Validate the participant step (and visibility)
   String? validateParticipantStep() {
-    // Always valid since we have a default value (self-bet)
+    // Always valid for isSelfBet (default is true)
+    // Optionally, you can add a check for visibility if needed.
+    // (For example, if you want to enforce that a private bet is only for self, you can add a check here.)
     return null;
   }
 
@@ -120,6 +129,80 @@ class CreateBetState {
         return validateParticipantStep();
       default:
         return 'Invalid step index';
+    }
+  }
+
+  /// Helper to convert camelCase to snake_case
+  String _toSnakeCase(String input) {
+    return input.replaceAllMapped(
+      RegExp(r'([a-z0-9])([A-Z])'),
+      (Match m) => '${m[1]}_${m[2]}'
+    ).toLowerCase();
+  }
+
+  /// Randomize the challenge based on current category
+  Future<CreateBetState> randomizeChallenge() async {
+    try {
+      // Load challenge presets
+      final jsonString = await rootBundle.loadString('assets/data/challenge_presets.json');
+      final List<dynamic> presets = json.decode(jsonString);
+      // Convert enum name to snake_case for matching
+      final categoryKey = category != null ? _toSnakeCase(category!.name) : null;
+      // Filter presets by current category
+      final categoryPresets = presets.where((preset) => 
+        preset['category'] == categoryKey
+      ).toList();
+      if (categoryPresets.isEmpty) {
+        return copyWith(error: 'No presets found for this category');
+      }
+      // Pick random preset
+      final random = Random();
+      final preset = categoryPresets[random.nextInt(categoryPresets.length)];
+      return copyWith(
+        challengeText: preset['title'],
+        frequency: bet_models.BetFrequency.values.firstWhere(
+          (f) => f.name == preset['frequency'],
+          orElse: () => defaultFrequency,
+        ),
+        durationInWeeks: preset['durationInWeeks'],
+        error: null,
+      );
+    } catch (e) {
+      return copyWith(error: 'Failed to randomize challenge: $e');
+    }
+  }
+
+  /// Randomize the reward based on current category
+  Future<CreateBetState> randomizeReward() async {
+    try {
+      // Load reward presets
+      final jsonString = await rootBundle.loadString('assets/data/reward_presets.json');
+      final List<dynamic> presets = json.decode(jsonString);
+      
+      // Get category name in the format used in the JSON
+      final categoryKey = initialRewardCategory?.name;
+      if (categoryKey == null) {
+        return copyWith(error: 'Please select a reward category first');
+      }
+
+      // Filter presets by current category
+      final categoryPresets = presets.where((preset) => 
+        preset['category'] == categoryKey
+      ).toList();
+
+      if (categoryPresets.isEmpty) {
+        return copyWith(error: 'No presets found for this category');
+      }
+
+      // Pick random preset
+      final random = Random();
+      final preset = categoryPresets[random.nextInt(categoryPresets.length)];
+      return copyWith(
+        initialRewardTitle: preset['title'],
+        error: null,
+      );
+    } catch (e) {
+      return copyWith(error: 'Failed to randomize reward: $e');
     }
   }
 } 

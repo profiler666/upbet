@@ -29,11 +29,11 @@ class Validation {
     if (value == null || value.isEmpty) {
       return null; // Optional
     }
-    if (value.length < AppConfig.minUsernameLength) {
-      return 'Display name must be at least ${AppConfig.minUsernameLength} characters';
+    if (value.length < AppConfig.minDisplayNameLength) {
+      return 'Display name must be at least ${AppConfig.minDisplayNameLength} characters';
     }
-    if (value.length > AppConfig.maxUsernameLength) {
-      return 'Display name must be at most ${AppConfig.maxUsernameLength} characters';
+    if (value.length > AppConfig.maxDisplayNameLength) {
+      return 'Display name must be at most ${AppConfig.maxDisplayNameLength} characters';
     }
     if (!AppConfig.usernamePattern.hasMatch(value)) {
       return 'Display name can only contain letters, numbers, and underscores';
@@ -46,14 +46,14 @@ class Validation {
     if (value == null || value.isEmpty) {
       return 'Challenge text is required';
     }
-    if (value.length < AppConfig.minChallengeLength) {
-      return 'Challenge text must be at least ${AppConfig.minChallengeLength} characters';
+    if (value.length < BetConfig.minChallengeLength) {
+      return 'Challenge text must be at least ${BetConfig.minChallengeLength} characters';
     }
-    if (value.length > AppConfig.maxChallengeLength) {
-      return 'Challenge text must be at most ${AppConfig.maxChallengeLength} characters';
+    if (value.length > BetConfig.maxChallengeLength) {
+      return 'Challenge text must be at most ${BetConfig.maxChallengeLength} characters';
     }
-    if (value.split('\n').length > AppConfig.maxChallengeLines) {
-      return 'Challenge text must be at most ${AppConfig.maxChallengeLines} lines';
+    if (value.split('\n').length > BetConfig.maxChallengeLines) {
+      return 'Challenge text must be at most ${BetConfig.maxChallengeLines} lines';
     }
     return null;
   }
@@ -63,14 +63,14 @@ class Validation {
     if (value == null || value.isEmpty) {
       return 'Reward title is required';
     }
-    if (value.length < AppConfig.minRewardTitleLength) {
-      return 'Reward title must be at least ${AppConfig.minRewardTitleLength} characters';
+    if (value.length < BetConfig.minRewardTitleLength) {
+      return 'Reward title must be at least ${BetConfig.minRewardTitleLength} characters';
     }
-    if (value.length > AppConfig.maxRewardTitleLength) {
-      return 'Reward title must be at most ${AppConfig.maxRewardTitleLength} characters';
+    if (value.length > BetConfig.maxRewardTitleLength) {
+      return 'Reward title must be at most ${BetConfig.maxRewardTitleLength} characters';
     }
-    if (value.split('\n').length > AppConfig.maxRewardTitleLines) {
-      return 'Reward title must be at most ${AppConfig.maxRewardTitleLines} lines';
+    if (value.split('\n').length > BetConfig.maxRewardTitleLines) {
+      return 'Reward title must be at most ${BetConfig.maxRewardTitleLines} lines';
     }
     return null;
   }
@@ -104,11 +104,11 @@ class Validation {
     if (value == null) {
       return 'Duration is required';
     }
-    if (value < AppConfig.minDurationWeeks) {
-      return 'Duration must be at least ${AppConfig.minDurationWeeks} week';
+    if (value < BetConfig.minDurationWeeks) {
+      return 'Duration must be at least ${BetConfig.minDurationWeeks} week';
     }
-    if (value > AppConfig.maxDurationWeeks) {
-      return 'Duration must be at most ${AppConfig.maxDurationWeeks} weeks';
+    if (value > BetConfig.maxDurationWeeks) {
+      return 'Duration must be at most ${BetConfig.maxDurationWeeks} weeks';
     }
     return null;
   }
@@ -121,8 +121,8 @@ class Validation {
     if (value < 0) {
       return 'Reward count cannot be negative';
     }
-    if (value > AppConfig.maxRewardsPerBet) {
-      return 'Maximum number of rewards (${AppConfig.maxRewardsPerBet}) reached';
+    if (value > BetConfig.maxRewardsPerBet) {
+      return 'Maximum number of rewards (${BetConfig.maxRewardsPerBet}) reached';
     }
     return null;
   }
@@ -135,8 +135,8 @@ class Validation {
     if (value < 0) {
       return 'Joker count cannot be negative';
     }
-    if (value > AppConfig.maxJokersPerBet) {
-      return 'Maximum number of jokers (${AppConfig.maxJokersPerBet}) reached';
+    if (value > BetConfig.maxJokersPerBet) {
+      return 'Maximum number of jokers (${BetConfig.maxJokersPerBet}) reached';
     }
     return null;
   }

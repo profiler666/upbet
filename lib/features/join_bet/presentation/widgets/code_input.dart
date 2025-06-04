@@ -9,6 +9,9 @@ class CodeInput extends StatefulWidget {
   /// Called when the invite code changes
   final ValueChanged<String> onChanged;
   
+  /// Called when the validate button is pressed
+  final VoidCallback onValidate;
+  
   /// Whether the input is currently being validated
   final bool isProcessing;
   
@@ -19,6 +22,7 @@ class CodeInput extends StatefulWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    required this.onValidate,
     this.isProcessing = false,
     this.errorText,
   });
@@ -29,17 +33,25 @@ class CodeInput extends StatefulWidget {
 
 class _CodeInputState extends State<CodeInput> {
   late final TextEditingController _controller;
+  final _focusNode = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.value);
+    // Add listener to keep widget state in sync with controller
+    _controller.addListener(() {
+      if (_controller.text != widget.value) {
+        widget.onChanged(_controller.text);
+      }
+    });
   }
 
   @override
   void didUpdateWidget(CodeInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value) {
+    // Only update controller if the value actually changed
+    if (oldWidget.value != widget.value && _controller.text != widget.value) {
       _controller.text = widget.value;
     }
   }
@@ -47,45 +59,119 @@ class _CodeInputState extends State<CodeInput> {
   @override
   void dispose() {
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
+  }
+
+  Future<void> _handlePaste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text != null) {
+      // Clean the pasted text to only allow valid characters
+      final cleaned = data!.text!
+          .toUpperCase()
+          .replaceAll(RegExp(r'[^A-Z0-9-]'), '');
+      
+      // Format the code if it's in the right format
+      if (cleaned.length >= 15) {
+        final parts = cleaned.split('-');
+        if (parts.length >= 3) {
+          final formatted = '${parts[0]}-${parts[1]}-${parts[2].substring(0, 3)}';
+          _controller.text = formatted;
+          widget.onChanged(formatted);
+        }
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isValidLength = widget.value.length >= 15;
+
+    // Debug information
+    debugPrint('CodeInput - value: "${widget.value}", length: ${widget.value.length}, isValidLength: $isValidLength, isProcessing: ${widget.isProcessing}');
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Label
         Text(
           'Enter Invite Code',
-          style: Theme.of(context).textTheme.titleMedium,
+          style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
         
-        // Input field
+        // Input field with paste button
         TextFormField(
           controller: _controller,
-          onChanged: widget.onChanged,
+          focusNode: _focusNode,
           enabled: !widget.isProcessing,
           textCapitalization: TextCapitalization.characters,
           inputFormatters: [
-            // Format as ADJECTIVE-NOUN-999
+            // Only allow uppercase letters, numbers, and hyphens
             FilteringTextInputFormatter.allow(RegExp(r'[A-Z0-9-]')),
-            _InviteCodeFormatter(),
           ],
           decoration: InputDecoration(
             hintText: 'HAPPY-PANDA-123',
             errorText: widget.errorText,
-            suffixIcon: widget.isProcessing 
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+            suffixIcon: widget.isProcessing
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 )
-              : null,
+              : IconButton(
+                  icon: const Icon(Icons.paste_outlined),
+                  onPressed: _handlePaste,
+                  tooltip: 'Paste code',
+                ),
           ),
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          style: theme.textTheme.bodyLarge?.copyWith(
             letterSpacing: 1.2,
+          ),
+        ),
+        
+        const SizedBox(height: 16),
+        
+        // Debug text to show button state
+        Text(
+          'Button state: ${isValidLength ? "Valid length" : "Invalid length"}, ${widget.isProcessing ? "Processing" : "Not processing"}',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+        const SizedBox(height: 8),
+        
+        // Validate button in its own row
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: isValidLength && !widget.isProcessing 
+                ? () {
+                    debugPrint('CodeInput - Button pressed with code: "${widget.value}"');
+                    widget.onValidate();
+                  }
+                : null,
+            icon: const Icon(Icons.check),
+            label: Text(
+              isValidLength 
+                  ? 'Validate Code' 
+                  : 'Enter Valid Code (${widget.value.length}/15)',
+            ),
+            style: FilledButton.styleFrom(
+              // Make the button more obvious when tappable
+              backgroundColor: isValidLength && !widget.isProcessing
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.surfaceVariant,
+              foregroundColor: isValidLength && !widget.isProcessing
+                  ? theme.colorScheme.onPrimary
+                  : theme.colorScheme.onSurfaceVariant,
+              // Add padding to make the hit area larger
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
           ),
         ),
         
@@ -93,52 +179,13 @@ class _CodeInputState extends State<CodeInput> {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            'Enter the invite code you received (e.g. HAPPY-PANDA-123)',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            'Enter or paste the invite code you received (e.g. HAPPY-PANDA-123)',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A text input formatter that enforces the ADJECTIVE-NOUN-999 format
-class _InviteCodeFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    // If deleting, allow it
-    if (newValue.text.length < oldValue.text.length) {
-      return newValue;
-    }
-
-    final text = newValue.text.toUpperCase();
-    final buffer = StringBuffer();
-    
-    // Add each character with proper formatting
-    for (int i = 0; i < text.length; i++) {
-      // Add hyphen after first word (ADJECTIVE-)
-      if (i == 5 && text.length > 5) {
-        buffer.write('-');
-      }
-      // Add hyphen after second word (ADJECTIVE-NOUN-)
-      if (i == 10 && text.length > 10) {
-        buffer.write('-');
-      }
-      // Only allow 3 digits after second hyphen
-      if (i >= 12 && !RegExp(r'[0-9]').hasMatch(text[i])) {
-        continue;
-      }
-      buffer.write(text[i]);
-    }
-
-    return TextEditingValue(
-      text: buffer.toString(),
-      selection: TextSelection.collapsed(offset: buffer.length),
     );
   }
 } 

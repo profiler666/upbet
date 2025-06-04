@@ -17,11 +17,20 @@ abstract class BetRepository {
   /// Add a reward to a bet
   Future<void> addReward(String betId, Reward reward);
 
+  /// Add a check-in to a bet
+  Future<void> addCheckIn(String betId, CheckIn checkIn);
+
   /// Get rewards for a bet
   Stream<List<Reward>> getRewards(String betId);
 
   /// Get active bets for a user
   Stream<List<Bet>> getActiveBets(String userId);
+
+  /// Get completed bets for a user
+  Stream<List<Bet>> getCompletedBets(String userId);
+
+  /// Get failed bets for a user
+  Stream<List<Bet>> getFailedBets(String userId);
 
   /// Get public bets
   /// 

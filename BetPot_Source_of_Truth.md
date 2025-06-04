@@ -2,7 +2,7 @@
 
 ## App Overview
 
-**BetPot** is a social goal-setting app where users create challenges ("bets") for themselves or others. **Each bet can be set as public (visible to all), friends only (visible to friends), or private (visible only to the creator/participant).** Each bet has a pot of rewards. Progress is tracked through check-ins, and other users can boost motivation by adding rewards. If the challenge is completed, the participant wins the pot. (Rewards are symbolic in v1.0; TODO: implement notifications and reward redemption in a future version.)
+**BetPot** is a social goal-setting app where users create challenges ("bets") for themselves or others. **Each bet can be set as either public (visible to all) or private (visible only to the creator/participant).** Each bet has a pot of rewards. Progress is tracked through check-ins, and other users can boost motivation by adding rewards. If the challenge is completed, the participant wins the pot. (Rewards are symbolic in v1.0; TODO: implement notifications and reward redemption in a future version.)
 
 ---
 
@@ -64,6 +64,7 @@ lib/
 │   │           ├── challenge_form.dart
 │   │           ├── reward_input.dart
 │   │           ├── step_indicator.dart
+│   │           ├── invite_code_dialog.dart
 │   │           └── participant_selector.dart
 │   │
 │   ├── join_bet/         # Join with invite code
@@ -260,6 +261,7 @@ Features are composed in the UI to create complete user experiences:
         - Validation via `ValidationUtils.validateRewardTitle()`
      3. **Participant Step:**
         - Choose "Bet on myself" or "Invite a friend"
+        - Toggle bet visibility (public/private)
         - If inviting, generates invite code (ADJECTIVE-NOUN-999, 48h expiry)
         - Invite code stored in bet document with expiry
 
@@ -273,6 +275,7 @@ Features are composed in the UI to create complete user experiences:
        required int durationInWeeks,
        required String initialRewardTitle,
        required RewardCategory initialRewardCategory,
+       required BetVisibility visibility,
        String? participantId,
      }) async {
        // Validate inputs
@@ -281,7 +284,7 @@ Features are composed in the UI to create complete user experiences:
          category: category,
          frequency: frequency,
          durationInWeeks: durationInWeeks,
-         visibility: participantId == null ? BetVisibility.public : BetVisibility.private,
+         visibility: visibility,
        );
 
        // Calculate time windows in local time
@@ -309,7 +312,7 @@ Features are composed in the UI to create complete user experiences:
          frequency: frequency,
          durationInWeeks: durationInWeeks,
          status: participantId == null ? BetStatus.pending : BetStatus.active,
-         visibility: participantId == null ? BetVisibility.public : BetVisibility.private,
+         visibility: visibility,
          activatedAt: now,
          createdAt: now,
          streakCount: 0,
@@ -1368,77 +1371,112 @@ BetPot uses a streamlined deployment process for both Android and iOS platforms,
 
 ## Navigation (Updated)
 
-BetPot uses GoRouter for all navigation, with a persistent bottom navigation bar (tabs) implemented using a ShellRoute. This ensures that Explore, Track, Friends, and Profile tabs are always accessible and their state is preserved. All other routes (Create Bet, Join Bet, Bet Details, Rewards) are nested under the appropriate tab.
+BetPot uses GoRouter for all navigation, with a persistent bottom navigation bar (tabs) implemented using a ShellRoute. The app follows an anonymous-first authentication approach, where users are automatically signed in anonymously when they first open the app. The settings screen (accessible via the app bar) provides options for signing in with Google and managing the user's account.
 
 ### Main Navigation Structure
 
 - **ShellRoute** provides the bottom navigation bar and hosts the main tabs:
-  - `/` → Explore
-  - `/track` → Track
-  - `/friends` → Friends
-  - `/profile` → Profile
-- **Nested routes** for feature flows:
-  - `/create-bet` (under Explore)
-  - `/join-bet` (under Explore)
-  - `/bet/:id` (under Explore)
-    - `/bet/:id/rewards` (under Bet Details)
+  - `/` → Explore (home screen)
+  - `/track` → Track (active bets)
+  - `/join` → Join (join with invite code)
+  - `/friends` → Friends (social features)
+- **App Bar** provides global actions:
+  - Settings icon → Opens settings screen
+- **Floating Action Button (FAB)**
+  - Appears only on the Explore tab
+  - Positioned above bottom navigation bar
+  - Launches create bet flow
+  - Uses standard Material Design elevation
+  - Includes tooltip for accessibility
+  - Rationale: Explore tab is the natural place for bet creation as it's where users discover bets
 
-### Example (GoRouter ShellRoute)
-```dart
-final GoRouter appRouter = GoRouter(
-  routes: [
-    ShellRoute(
-      builder: (context, state, child) => MainShell(child: child),
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => const ExploreScreen(),
-          routes: [
-            GoRoute(
-              path: 'create-bet',
-              builder: (context, state) => const CreateBetScreen(),
-            ),
-            GoRoute(
-              path: 'join-bet',
-              builder: (context, state) => const JoinBetScreen(),
-            ),
-            GoRoute(
-              path: 'bet/:id',
-              builder: (context, state) => BetDetailsScreen(
-                betId: state.pathParameters['id']!,
-              ),
-              routes: [
-                GoRoute(
-                  path: 'rewards',
-                  builder: (context, state) => RewardsScreen(
-                    betId: state.pathParameters['id']!,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        GoRoute(
-          path: '/track',
-          builder: (context, state) => const TrackScreen(),
-        ),
-        GoRoute(
-          path: '/friends',
-          builder: (context, state) => const FriendsScreen(),
-        ),
-        GoRoute(
-          path: '/profile',
-          builder: (context, state) => const ProfileScreen(),
-        ),
-      ],
-    ),
-  ],
-);
-```
+### Friends Screen Functionality
 
-- The `MainShell` widget provides the bottom navigation bar and hosts the current tab's content.
-- Tab switching is handled by calling `GoRouter.of(context).go(tabPath)`.
-- All feature flows (create, join, bet details, rewards) are nested under the appropriate tab, preserving navigation stack and state.
+The Friends screen (`/friends`) is a view-only screen with specific limitations:
+
+**What it DOES:**
+- Shows your list of friends
+- For each friend, allows you to:
+  - View their profile
+  - See their bets (active/completed/failed)
+- Displays bet visibility:
+  - Public bets are visible to everyone
+  - Private bets are only visible to creator and participant
+
+**What it does NOT:**
+- No messaging functionality
+- No direct bet joining (joining is ONLY through invite codes)
+- No public bet discovery/joining
+- No bet creation
+
+**Bet Joining Rules:**
+- Bet joining is EXCLUSIVELY through invite codes
+- The Join tab (`/join`) is the only way to join bets
+- Public/private visibility only affects what you can see, not how you join
+- No "Join" buttons or direct joining from the Friends screen
+
+### Authentication Flow
+
+1. **Anonymous-First Authentication**
+   - Users are automatically signed in anonymously when they first open the app
+   - The `AuthWrapper` widget handles this in its `initState`:
+     ```dart
+     @override
+     void initState() {
+       super.initState();
+       _attemptAnonymousSignIn();
+     }
+
+     Future<void> _attemptAnonymousSignIn() async {
+       final authState = await authService.getAuthState();
+       if (!authState.isAuthenticated) {
+         await authService.signInAnonymously();
+       }
+     }
+     ```
+
+2. **Sign In Options**
+   - Available in the Settings screen
+   - For anonymous users:
+     - "Sign in with Google" option
+   - For signed-in users:
+     - "View Profile" option
+     - "Sign Out" option
+
+3. **Auth State Management**
+   - `AuthState` model tracks:
+     - Current user (Firebase User)
+     - Auth provider (anonymous, google)
+     - Authentication status
+     - Loading state
+     - Error state
+   - `AuthService` coordinates:
+     - Anonymous sign-in
+     - Google sign-in
+     - Sign out
+     - Profile management
+
+### Settings Screen
+
+The settings screen (`SettingsScreen`) provides a centralized location for account management and app configuration:
+
+1. **Account Section**
+   - For anonymous users:
+     - Sign in with Google option
+   - For signed-in users:
+     - View Profile option
+     - Sign Out option
+
+2. **App Settings Section**
+   - Notifications settings
+   - Theme settings (light/dark mode)
+
+3. **About Section**
+   - About BetPot
+   - Privacy Policy
+   - Terms of Service
+
+The settings screen is accessible via the app bar's settings icon and uses the `AuthWrapper` to ensure proper authentication state handling.
 
 This approach ensures deep linking, state preservation, and a modern, scalable navigation structure for BetPot.
 
@@ -1577,3 +1615,82 @@ The user domain manages user profiles and social features, serving as the single
    - Network errors for Firebase operations
    - Permission errors for unauthorized actions
    - State errors for invalid operations
+
+### Bet Visibility System
+
+The app uses a flexible visibility system for bets that adapts based on the bet type:
+
+1. **Self-Bets**
+   - **Public**
+     - Visible to all users
+     - Can be discovered in the Explore tab
+     - Can be joined by any user
+     - Show up in public feeds
+     - Can receive rewards from any user
+   - **Private**
+     - Only visible to the creator
+     - Not discoverable in public feeds
+     - Cannot be joined by others
+     - Only visible in creator's Track tab
+     - Can only receive rewards from creator
+
+2. **Invite Bets**
+   - **Public**
+     - Visible to all users
+     - Can be discovered in the Explore tab
+     - Can only be joined via invite code
+     - Show up in public feeds
+     - Can receive rewards from any user
+   - **Private**
+     - Only visible to creator and participant
+     - Not discoverable in public feeds
+     - Can only be joined via invite code
+     - Only visible to involved users in their Track tab
+     - Can only receive rewards from involved users
+
+Visibility Rules:
+- When creating a bet, users can toggle between public and private
+- Private bets are automatically created when using invite codes
+- Public bets can be discovered by anyone
+- Users can always see their own bets (both public and private)
+- The visibility setting cannot be changed after bet creation
+- For invite bets, private visibility ensures only the creator and participant can see the bet
+
+## UX Principles
+
+BetPot follows these core UX principles to ensure a clean, intuitive, and powerful user experience:
+
+1. **Progressive Disclosure**
+   - Show only essential information by default
+   - Use tooltips for additional context
+   - Reveal complex details only when relevant
+   - Keep the interface uncluttered while maintaining functionality
+   - Example: Participant selector shows main options with tooltips for details
+
+2. **Visual Hierarchy**
+   - Clear section titles with tooltips for context
+   - Card-based layout for distinct sections
+   - Visual feedback for selected options
+   - Icons to reinforce meaning
+   - Consistent spacing and typography
+   - Example: Create bet flow uses cards with clear titles and visual feedback
+
+3. **Minimal but Powerful**
+   - Focus on essential actions
+   - Provide clear, concise options
+   - Use visual feedback for selections
+   - Maintain a clean, uncluttered interface
+   - Example: Participant selector uses tappable cards with clear visual feedback
+
+4. **Contextual Information**
+   - Show relevant information based on user choices
+   - Use tooltips for additional context
+   - Provide clear, concise explanations
+   - Example: Visibility options show different messaging for self-bets vs invite bets
+
+5. **Consistent Design Language**
+   - Reusable components
+   - Material Design 3 color system
+   - Clear visual hierarchy
+   - Consistent spacing and typography
+   - Example: Shared option components (_ParticipantOption, _VisibilityOption)
