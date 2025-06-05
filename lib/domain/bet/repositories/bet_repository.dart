@@ -65,4 +65,9 @@ abstract class BetRepository {
   /// - Bet already joined
   /// - Network error
   Future<Bet> joinBet(String betId, String userId);
+
+  /// Force an immediate refresh of a bet in the stream
+  /// This is used to trigger immediate UI updates after operations
+  /// like check-ins or window transitions
+  Future<void> forceRefreshBet(Bet bet);
 } 

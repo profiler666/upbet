@@ -5,6 +5,7 @@ import '../../user/repositories/user_repository.dart';
 import '../models/auth_state.dart';
 import 'auth_repository.dart';
 import '../../../core/utils/error_handling.dart';
+import '../../../core/utils/anon_profile_picker.dart';
 
 /// Firebase implementation of AuthRepository
 class FirestoreAuthRepository implements AuthRepository {
@@ -149,12 +150,19 @@ class FirestoreAuthRepository implements AuthRepository {
       } else {
         // Create new profile
         final now = DateTime.now();
+        String? finalDisplayName = displayName;
+        String? finalAvatarUrl = photoUrl;
+        if (accountType == user.AccountType.guest) {
+          final anonProfile = await AnonProfilePicker.getRandomProfile();
+          finalDisplayName = anonProfile['displayName'];
+          finalAvatarUrl = anonProfile['avatarUrl'];
+        }
         final newUser = user.User(
           id: id,
           username: 'user_${id.substring(0, 8)}',
-          displayName: displayName,
-          photoUrl: photoUrl,
-          avatarUrl: photoUrl ?? 'https://ui-avatars.com/api/?name=User&background=random',
+          displayName: finalDisplayName,
+          photoUrl: finalAvatarUrl,
+          avatarUrl: finalAvatarUrl ?? 'https://ui-avatars.com/api/?name=User&background=random',
           accountType: accountType,
           friendCount: 0,
           createdAt: now,

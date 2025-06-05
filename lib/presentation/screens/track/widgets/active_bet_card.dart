@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/presentation/shared/cards.dart';
-import 'package:betpot/presentation/shared/buttons.dart';
 import 'package:betpot/core/utils/date_utils.dart' as date_utils;
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
@@ -11,9 +10,9 @@ import 'package:betpot/core/utils/error_handling.dart';
 import 'package:go_router/go_router.dart';
 
 /// A card widget for displaying an active bet with check-in controls
-class ActiveBetCard extends StatelessWidget {
+class ActiveBetCard extends StatefulWidget {
   final Bet bet;
-  final VoidCallback onCheckIn;
+  final Future<void> Function() onCheckIn;
   final VoidCallback onAddReward;
   final RewardService rewardService;
   final UserRepository userRepository;
@@ -26,6 +25,26 @@ class ActiveBetCard extends StatelessWidget {
     required this.rewardService,
     required this.userRepository,
   });
+
+  @override
+  State<ActiveBetCard> createState() => _ActiveBetCardState();
+}
+
+class _ActiveBetCardState extends State<ActiveBetCard> {
+  bool _isCheckingIn = false;
+
+  Future<void> _handleCheckIn() async {
+    if (_isCheckingIn) return;
+    
+    setState(() => _isCheckingIn = true);
+    try {
+      await widget.onCheckIn();
+    } finally {
+      if (mounted) {
+        setState(() => _isCheckingIn = false);
+      }
+    }
+  }
 
   void _showRewardList(BuildContext context) {
     showModalBottomSheet(
@@ -79,7 +98,7 @@ class ActiveBetCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '${bet.rewardCount} rewards',
+                          '${widget.bet.rewardCount} rewards',
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: Theme.of(context).colorScheme.onPrimaryContainer,
                           ),
@@ -92,7 +111,7 @@ class ActiveBetCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (bet.status == BetStatus.active) ...[
+                  if (widget.bet.status == BetStatus.active) ...[
                     const SizedBox(height: 8),
                     Text(
                       'Add rewards to motivate the participant!',
@@ -103,7 +122,7 @@ class ActiveBetCard extends StatelessWidget {
                   ] else ...[
                     const SizedBox(height: 8),
                     Text(
-                      bet.status == BetStatus.completed
+                      widget.bet.status == BetStatus.completed
                           ? 'This bet has been completed!'
                           : 'This bet has ended.',
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -120,12 +139,12 @@ class ActiveBetCard extends StatelessWidget {
               child: Stack(
                 children: [
                   RewardList(
-                    betId: bet.id,
-                    rewardService: rewardService,
-                    userRepository: userRepository,
+                    betId: widget.bet.id,
+                    rewardService: widget.rewardService,
+                    userRepository: widget.userRepository,
                     onAddReward: null, // We'll handle this separately
                   ),
-                  if (bet.status == BetStatus.active)
+                  if (widget.bet.status == BetStatus.active)
                     Positioned(
                       right: 16,
                       bottom: 16,
@@ -133,13 +152,13 @@ class ActiveBetCard extends StatelessWidget {
                         onPressed: () async {
                           try {
                             // Only validate that bet is active
-                            await rewardService.validateCanAddReward(bet.id);
+                            await widget.rewardService.validateCanAddReward(widget.bet.id);
                             
                             // Close modal and navigate to add reward
                             if (context.mounted) {
                               // Use GoRouter for consistent navigation
                               Navigator.pop(context);
-                              context.push('/bet/${bet.id}/rewards/add');
+                              context.push('/bet/${widget.bet.id}/rewards/add');
                             }
                           } catch (e) {
                             if (context.mounted) {
@@ -206,7 +225,7 @@ class ActiveBetCard extends StatelessWidget {
     
     if (isInWindow) {
       final now = DateTime.now();
-      final windowEnd = bet.windowEnd;
+      final windowEnd = widget.bet.windowEnd;
       final remaining = windowEnd.difference(now);
       
       // If less than 1 hour remaining, show warning color
@@ -227,7 +246,7 @@ class ActiveBetCard extends StatelessWidget {
     
     if (isInWindow) {
       final now = DateTime.now();
-      final windowEnd = bet.windowEnd;
+      final windowEnd = widget.bet.windowEnd;
       final remaining = windowEnd.difference(now);
       
       // If less than 1 hour remaining, show warning background
@@ -301,15 +320,14 @@ class ActiveBetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final isInWindow = now.isAfter(bet.windowStart) && now.isBefore(bet.windowEnd);
-    final hasCheckedIn = bet.lastCheckIn != null && 
-        bet.lastCheckIn!.isAfter(bet.windowStart) && 
-        bet.lastCheckIn!.isBefore(bet.windowEnd);
+    final isInWindow = now.isAfter(widget.bet.windowStart) && now.isBefore(widget.bet.windowEnd);
+    final hasCheckedIn = widget.bet.lastCheckIn != null && 
+        widget.bet.lastCheckIn!.isAfter(widget.bet.windowStart) && 
+        widget.bet.lastCheckIn!.isBefore(widget.bet.windowEnd);
     
     // Calculate progress
-    final totalWindows = bet.durationInWeeks * 
-        (bet.frequency == BetFrequency.daily ? 7 : 1);
-    final progress = bet.streakCount / totalWindows;
+    final totalWindows = widget.bet.durationInWeeks * 
+        (widget.bet.frequency == BetFrequency.daily ? 7 : 1);
 
     return BetPotCard(
       child: Column(
@@ -327,7 +345,7 @@ class ActiveBetCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
-                  _getCategoryIcon(bet.category),
+                  _getCategoryIcon(widget.bet.category),
                   color: theme.colorScheme.onSecondaryContainer,
                   size: 24,
                 ),
@@ -339,20 +357,20 @@ class ActiveBetCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bet.challengeText,
+                      widget.bet.challengeText,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${bet.category.name} • ${bet.frequency.name}',
+                      '${widget.bet.category.name} • ${widget.bet.frequency.name}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    if (_getStatusChip(context, bet) != null) ...[
-                      _getStatusChip(context, bet)!,
+                    if (_getStatusChip(context, widget.bet) != null) ...[
+                      _getStatusChip(context, widget.bet)!,
                     ],
                   ],
                 ),
@@ -369,7 +387,7 @@ class ActiveBetCard extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: LinearProgressIndicator(
-                  value: progress,
+                  value: widget.bet.completionCount / totalWindows,
                   backgroundColor: theme.colorScheme.surfaceContainerHighest,
                   minHeight: 8,
                 ),
@@ -380,13 +398,13 @@ class ActiveBetCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '${(progress * 100).toInt()}% Complete',
+                    '${((widget.bet.completionCount / totalWindows) * 100).toInt()}% Complete',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   Text(
-                    '${bet.streakCount}/$totalWindows ${bet.frequency == BetFrequency.daily ? 'days' : 'weeks'}',
+                    '${widget.bet.completionCount}/$totalWindows ${widget.bet.frequency == BetFrequency.daily ? 'days' : 'weeks'}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -402,7 +420,7 @@ class ActiveBetCard extends StatelessWidget {
             children: [
               _StatItem(
                 icon: Icons.local_fire_department,
-                value: bet.streakCount.toString(),
+                value: widget.bet.streakCount.toString(),
                 label: 'Streak',
                 color: theme.colorScheme.error,
               ),
@@ -414,7 +432,7 @@ class ActiveBetCard extends StatelessWidget {
                   children: [
                     _StatItem(
                       icon: Icons.card_giftcard,
-                      value: bet.rewardCount.toString(),
+                      value: widget.bet.rewardCount.toString(),
                       label: 'Rewards',
                       color: theme.colorScheme.primary,
                     ),
@@ -430,7 +448,7 @@ class ActiveBetCard extends StatelessWidget {
               const SizedBox(width: 16),
               _StatItem(
                 icon: Icons.auto_awesome,
-                value: bet.jokerCount.toString(),
+                value: widget.bet.jokerCount.toString(),
                 label: 'Jokers',
                 color: theme.colorScheme.tertiary,
               ),
@@ -485,8 +503,8 @@ class ActiveBetCard extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 28),
                     child: Text(
                       isInWindow
-                          ? _getTimeRemainingMessage(bet.windowEnd)
-                          : 'Opens at ${date_utils.DateUtils.formatForDisplay(bet.windowStart)}',
+                          ? _getTimeRemainingMessage(widget.bet.windowEnd)
+                          : 'Opens at ${date_utils.DateUtils.formatForDisplay(widget.bet.windowStart)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -498,7 +516,7 @@ class ActiveBetCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.only(left: 28),
                     child: Text(
-                      'Next window opens at ${date_utils.DateUtils.formatForDisplay(bet.windowEnd)}',
+                      'Next window opens at ${date_utils.DateUtils.formatForDisplay(widget.bet.windowEnd)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -511,15 +529,24 @@ class ActiveBetCard extends StatelessWidget {
           const SizedBox(height: 16),
 
           // Only show action buttons for active bets
-          if (bet.status == BetStatus.active) ...[
+          if (widget.bet.status == BetStatus.active) ...[
             // Action buttons
             Row(
               children: [
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: isInWindow && !hasCheckedIn ? onCheckIn : null,
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('Check In'),
+                    onPressed: (isInWindow && !hasCheckedIn && !_isCheckingIn) ? _handleCheckIn : null,
+                    icon: _isCheckingIn 
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                            ),
+                          )
+                        : const Icon(Icons.check_circle_outline),
+                    label: Text(_isCheckingIn ? 'Checking In...' : 'Check In'),
                     style: FilledButton.styleFrom(
                       backgroundColor: theme.colorScheme.primary,
                       foregroundColor: theme.colorScheme.onPrimary,
@@ -528,7 +555,7 @@ class ActiveBetCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  onPressed: onAddReward,
+                  onPressed: widget.onAddReward,
                   icon: const Icon(Icons.card_giftcard),
                   tooltip: 'Add Reward',
                   style: IconButton.styleFrom(

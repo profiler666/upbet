@@ -1,0 +1,11 @@
+{
+  "displayNames": [
+    "Jeff", "Bob", "Kimberly", "Ramón"
+  ],
+  "avatars": [
+    "assets/images/avatars/jeff.png",
+    "assets/images/avatars/bob.png",
+    "assets/images/avatars/kimberly.png",
+    "assets/images/avatars/ramon.png"
+  ]
+} 

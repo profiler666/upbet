@@ -1,24 +1,19 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
-import 'package:betpot/domain/bet/repositories/firestore_bet_repository.dart';
 import 'package:betpot/features/check_in/data/check_in_state.dart';
 import 'package:betpot/features/check_in/presentation/widgets/check_in_button.dart';
-import 'package:betpot/core/utils/date_utils.dart' as app_date_utils;
 
 /// Screen for managing bet check-ins
 class CheckInScreen extends StatefulWidget {
   final BetLifecycleService lifecycleService;
-  final FirestoreBetRepository betRepository;
   final Bet bet;
   final String userId;
 
   const CheckInScreen({
     super.key,
     required this.lifecycleService,
-    required this.betRepository,
     required this.bet,
     required this.userId,
   });
@@ -35,14 +30,19 @@ class _CheckInScreenState extends State<CheckInScreen> {
   void initState() {
     super.initState();
     _state = CheckInState(
-      lastCheckIn: null,
-      streakCount: widget.bet.streakCount,
-      jokerCount: widget.bet.jokerCount,
+      bet: widget.bet,
+      isWindowExpired: false,
+      isWithinWindow: false,
       windowStart: widget.bet.windowStart,
       windowEnd: widget.bet.windowEnd,
+      nextWindowStart: widget.bet.nextWindowStart,
       status: widget.bet.status,
+      streakCount: widget.bet.streakCount,
+      jokerCount: widget.bet.jokerCount,
+      completionCount: widget.bet.completionCount,
+      completedAt: widget.bet.completedAt,
+      failedAt: widget.bet.failedAt,
     );
-    _loadCheckInData();
     _subscribeToBetUpdates();
   }
 
@@ -58,39 +58,23 @@ class _CheckInScreenState extends State<CheckInScreen> {
         .listen((updatedBet) {
       if (updatedBet != null && mounted) {
         setState(() {
-          _state = _state.copyWith(
-            streakCount: updatedBet.streakCount,
-            jokerCount: updatedBet.jokerCount,
+          _state = CheckInState(
+            bet: updatedBet,
+            isWindowExpired: _state.isWindowExpired,
+            isWithinWindow: _state.isWithinWindow,
             windowStart: updatedBet.windowStart,
             windowEnd: updatedBet.windowEnd,
+            nextWindowStart: updatedBet.nextWindowStart,
             status: updatedBet.status,
+            streakCount: updatedBet.streakCount,
+            jokerCount: updatedBet.jokerCount,
+            completionCount: updatedBet.completionCount,
+            completedAt: updatedBet.completedAt,
+            failedAt: updatedBet.failedAt,
           );
         });
       }
     });
-  }
-
-  Future<void> _loadCheckInData() async {
-    try {
-      final lastCheckIn = await widget.betRepository.getLatestCheckIn(widget.bet.id);
-      if (!mounted) return;
-      
-      setState(() {
-        _state = _state.copyWith(
-          lastCheckIn: lastCheckIn,
-          isLoading: false,
-        );
-      });
-    } catch (e) {
-      if (!mounted) return;
-      
-      setState(() {
-        _state = _state.copyWith(
-          error: e.toString(),
-          isLoading: false,
-        );
-      });
-    }
   }
 
   Future<void> _handleCheckIn({required bool useJoker}) async {
@@ -125,40 +109,29 @@ class _CheckInScreenState extends State<CheckInScreen> {
     });
 
     try {
-      final checkIn = await widget.lifecycleService.performCheckIn(
+      await widget.lifecycleService.performCheckIn(
         widget.bet.id,
         widget.userId,
       );
 
       if (!mounted) return;
 
-      setState(() {
-        _state = _state.copyWith(
-          lastCheckIn: checkIn,
-          isLoading: false,
-        );
-      });
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Row(
             children: [
               Icon(
-                checkIn.usedJoker ? Icons.star : Icons.check_circle,
+                Icons.check_circle,
                 color: Colors.white,
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  checkIn.usedJoker
-                      ? 'Check-in successful using a joker!'
-                      : 'Check-in successful! 🔥',
-                ),
+                child: Text('Check-in successful! 🔥'),
               ),
             ],
           ),
           backgroundColor: Colors.green,
-          duration: const Duration(seconds: 2),
+          duration: Duration(seconds: 2),
         ),
       );
     } catch (e) {
@@ -300,34 +273,6 @@ class _CheckInScreenState extends State<CheckInScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  if (_state.lastCheckIn != null) ...[
-                    Text(
-                      'Last Check-in',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Card(
-                      child: ListTile(
-                        leading: Icon(
-                          _state.lastCheckIn!.usedJoker
-                              ? Icons.star
-                              : Icons.check_circle,
-                          color: _state.lastCheckIn!.usedJoker
-                              ? Colors.amber
-                              : Colors.green,
-                        ),
-                        title: Text(
-                          _state.lastCheckIn!.usedJoker
-                              ? 'Used Joker'
-                              : 'Regular Check-in',
-                        ),
-                        subtitle: Text(
-                          app_date_utils.DateUtils.formatForDisplay(_state.lastCheckIn!.timestamp),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
                   if (_state.isActive)
                     CheckInButton(
                       onCheckIn: _handleCheckIn,

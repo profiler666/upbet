@@ -96,6 +96,9 @@ class Bet {
   /// Current streak count
   final int streakCount;
 
+  /// Number of successful check-ins (excluding jokers)
+  final int completionCount;
+
   /// Number of jokers remaining
   final int jokerCount;
 
@@ -139,6 +142,7 @@ class Bet {
     this.completedAt,
     this.failedAt,
     required this.streakCount,
+    required this.completionCount,
     required this.jokerCount,
     this.lastCheckIn,
     required this.rewardCount,
@@ -176,6 +180,7 @@ class Bet {
       completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
       failedAt: (data['failedAt'] as Timestamp?)?.toDate(),
       streakCount: data['streakCount'] as int? ?? 0,
+      completionCount: data['completionCount'] as int? ?? 0,
       jokerCount: data['jokerCount'] as int? ?? 0,
       lastCheckIn: (data['lastCheckIn'] as Timestamp?)?.toDate(),
       rewardCount: data['rewardCount'] as int? ?? 0,
@@ -204,6 +209,7 @@ class Bet {
       if (completedAt != null) 'completedAt': Timestamp.fromDate(completedAt!),
       if (failedAt != null) 'failedAt': Timestamp.fromDate(failedAt!),
       'streakCount': streakCount,
+      'completionCount': completionCount,
       'jokerCount': jokerCount,
       if (lastCheckIn != null) 'lastCheckIn': Timestamp.fromDate(lastCheckIn!),
       'rewardCount': rewardCount,
@@ -232,6 +238,7 @@ class Bet {
     DateTime? completedAt,
     DateTime? failedAt,
     int? streakCount,
+    int? completionCount,
     int? jokerCount,
     DateTime? lastCheckIn,
     int? rewardCount,
@@ -257,6 +264,7 @@ class Bet {
       completedAt: completedAt ?? this.completedAt,
       failedAt: failedAt ?? this.failedAt,
       streakCount: streakCount ?? this.streakCount,
+      completionCount: completionCount ?? this.completionCount,
       jokerCount: jokerCount ?? this.jokerCount,
       lastCheckIn: lastCheckIn ?? this.lastCheckIn,
       rewardCount: rewardCount ?? this.rewardCount,
@@ -311,6 +319,7 @@ class Bet {
           completedAt == other.completedAt &&
           failedAt == other.failedAt &&
           streakCount == other.streakCount &&
+          completionCount == other.completionCount &&
           jokerCount == other.jokerCount &&
           lastCheckIn == other.lastCheckIn &&
           rewardCount == other.rewardCount &&
@@ -337,6 +346,7 @@ class Bet {
       completedAt.hashCode ^
       failedAt.hashCode ^
       streakCount.hashCode ^
+      completionCount.hashCode ^
       jokerCount.hashCode ^
       lastCheckIn.hashCode ^
       rewardCount.hashCode ^

@@ -171,8 +171,9 @@ class BetLifecycleService {
       activatedAt: now,
       createdAt: now,
       streakCount: 0,
-      jokerCount: 0, // Start with 0 jokers
-      rewardCount: 1, // Start with 1 reward
+      completionCount: 0,  // Start with 0 completed check-ins
+      jokerCount: 0,
+      rewardCount: 1,
       isJoined: participantId != null,
       windowStart: windowStart,
       windowEnd: windowEnd,
@@ -225,7 +226,7 @@ class BetLifecycleService {
   /// Check if a window has expired and handle accordingly
   /// Returns true if the bet was updated (joker used or failed)
   Future<bool> _handleExpiredWindow(Bet bet) async {
-    final now = DateTime.now();
+    final now = DateTime.now().toUtc();
     
     // If window hasn't ended yet, nothing to do
     if (now.isBefore(bet.windowEnd)) {
@@ -254,10 +255,25 @@ class BetLifecycleService {
       return true;
     }
 
-    // Use a joker for the missed window
+    // Calculate next window
+    final windowDuration = _getWindowDuration(bet.frequency);
+    final nextWindowEnd = date_utils.DateUtils.calculateWindowEnd(
+      bet.nextWindowStart,
+      windowDuration
+    );
+    final nextNextWindowStart = date_utils.DateUtils.calculateNextWindowStart(
+      nextWindowEnd,
+      windowDuration
+    );
+
+    // Use a joker for the missed window and update window times
+    // Reset streak but keep completion count the same
     final updatedBet = bet.copyWith(
       jokerCount: bet.jokerCount - 1,
-      streakCount: 0, // Reset streak when using a joker
+      streakCount: 0,  // Reset streak when using joker
+      windowStart: bet.nextWindowStart,
+      windowEnd: nextWindowEnd,
+      nextWindowStart: nextNextWindowStart,
     );
     await _repository.updateBet(updatedBet);
     return true;
@@ -277,7 +293,8 @@ class BetLifecycleService {
     // Get total windows based on frequency and test mode
     final totalWindows = _getTotalWindows(bet);
 
-    if (bet.streakCount >= totalWindows) {
+    // Check completion based on actual completed check-ins, not streak
+    if (bet.completionCount >= totalWindows) {
       return bet.copyWith(
         status: BetStatus.completed,
         completedAt: DateTime.now(),
@@ -364,8 +381,10 @@ class BetLifecycleService {
       windowDuration
     );
 
-    // Calculate new streak and joker count
+    // Calculate new streak and completion counts
+    // Streak resets to 0 if using joker, completion only increases on successful check-ins
     final newStreakCount = isWithinWindow ? bet.streakCount + 1 : 0;
+    final newCompletionCount = isWithinWindow ? bet.completionCount + 1 : bet.completionCount;
     final jokersToAward = isWithinWindow ? _getJokersToAward(newStreakCount) : 0;
     final newJokerCount = isWithinWindow 
         ? min(3, bet.jokerCount + jokersToAward)  // Cap at 3 jokers
@@ -375,6 +394,7 @@ class BetLifecycleService {
     final updatedBet = bet.copyWith(
       lastCheckIn: now,
       streakCount: newStreakCount,
+      completionCount: newCompletionCount,
       jokerCount: newJokerCount,
       windowStart: bet.nextWindowStart,
       windowEnd: nextWindowEnd,
@@ -398,7 +418,6 @@ class BetLifecycleService {
   /// Throws [AppError] if:
   /// - Bet not found
   /// - Bet not active
-  /// - User is participant
   /// - Network error
   Future<Reward> addReward(
     String betId,
@@ -419,9 +438,6 @@ class BetLifecycleService {
     }
     if (bet.status != BetStatus.active) {
       throw AppError.state('Can only add rewards to active bets');
-    }
-    if (bet.participantId == userId) {
-      throw AppError.permission('Participants cannot add rewards to their own bets');
     }
 
     // Create reward
@@ -459,74 +475,108 @@ class BetLifecycleService {
   }
 
   /// Get a stream of active bets with real-time window updates
-  /// This stream will update:
-  /// - When bet data changes (check-ins, jokers, etc.)
-  /// - When check-in windows open/close
-  /// - When windows expire (missed check-ins)
-  /// - When bet completion conditions are met
   Stream<List<Bet>> getActiveBetsWithWindowUpdates(String userId) {
     // Get the base stream of active bets
     final betStream = _repository.getActiveBets(userId);
     
     // Create a stream controller for window updates
     final controller = StreamController<List<Bet>>();
-    
-    // Set up a timer to check window transitions every minute
-    Timer? windowCheckTimer;
     List<Bet>? currentBets;
+    Timer? windowCheckTimer;
+
+    // Function to handle window transitions
+    Future<void> handleWindowTransition(List<Bet> bets) async {
+      if (bets.isEmpty) return;
+      
+      final now = DateTime.now().toUtc();
+      bool needsUpdate = false;
+      
+      // Process all active bets
+      for (final bet in bets.where((bet) => bet.status == BetStatus.active)) {
+        // Check for bet completion
+        final totalWindows = _getTotalWindows(bet);
+        if (bet.completionCount >= totalWindows) {
+          final completedBet = bet.copyWith(
+            status: BetStatus.completed,
+            completedAt: now,
+          );
+          await _repository.updateBet(completedBet);
+          needsUpdate = true;
+          continue;
+        }
+        
+        // Check for expired window
+        if (now.isAfter(bet.windowEnd)) {
+          final wasUpdated = await _handleExpiredWindow(bet);
+          if (wasUpdated) {
+            needsUpdate = true;
+          }
+        }
+      }
+      
+      // If any bet was updated, refresh the list
+      if (needsUpdate) {
+        final updatedBets = await _repository.getActiveBets(userId).first;
+        currentBets = updatedBets;
+        controller.add(updatedBets);
+      }
+    }
+
+    // Function to set up local window check timer
+    void setupWindowCheckTimer(List<Bet> bets) {
+      // Cancel any existing timer
+      windowCheckTimer?.cancel();
+      
+      // Find the next window transition time
+      DateTime? nextTransition;
+      for (final bet in bets) {
+        if (bet.status != BetStatus.active) continue;
+        
+        // Check window end time
+        if (bet.windowEnd.isAfter(DateTime.now().toUtc())) {
+          if (nextTransition == null || bet.windowEnd.isBefore(nextTransition)) {
+            nextTransition = bet.windowEnd;
+          }
+        }
+        
+        // Check next window start time
+        if (bet.nextWindowStart.isAfter(DateTime.now().toUtc())) {
+          if (nextTransition == null || bet.nextWindowStart.isBefore(nextTransition)) {
+            nextTransition = bet.nextWindowStart;
+          }
+        }
+      }
+      
+      if (nextTransition == null) return;
+      
+      // Calculate time until next check
+      final now = DateTime.now().toUtc();
+      final timeUntilNext = nextTransition.difference(now);
+      
+      // Set up timer to check windows
+      // Check every 10 seconds if we're within 1 minute of a transition
+      // Otherwise check every minute
+      final checkInterval = timeUntilNext.inSeconds <= 60 
+          ? const Duration(seconds: 10)
+          : const Duration(minutes: 1);
+      
+      windowCheckTimer = Timer.periodic(checkInterval, (timer) async {
+        if (currentBets != null) {
+          await handleWindowTransition(currentBets!);
+          
+          // Update next check time
+          setupWindowCheckTimer(currentBets!);
+        }
+      });
+    }
     
     // Listen to the base bet stream
     final subscription = betStream.listen((bets) {
       currentBets = bets;
       controller.add(bets);
       
-      // Start/restart the window check timer
-      windowCheckTimer?.cancel();
-      windowCheckTimer = Timer.periodic(const Duration(minutes: 1), (timer) async {
-        if (currentBets == null) return;
-        
-        // Check if any bets need updates
-        final now = DateTime.now();
-        bool needsUpdate = false;
-        
-        for (final bet in currentBets!) {
-          if (bet.status != BetStatus.active) continue;
-          
-          // Check for bet completion
-          final totalWindows = _getTotalWindows(bet);
-          if (bet.streakCount >= totalWindows) {
-            final completedBet = bet.copyWith(
-              status: BetStatus.completed,
-              completedAt: now,
-            );
-            await _repository.updateBet(completedBet);
-            needsUpdate = true;
-            continue;
-          }
-          
-          // Check for expired windows
-          if (now.isAfter(bet.windowEnd)) {
-            final wasUpdated = await _handleExpiredWindow(bet);
-            if (wasUpdated) {
-              needsUpdate = true;
-            }
-          }
-          // Check for upcoming window transitions (within 1 minute)
-          else {
-            final timeToNextWindow = bet.windowEnd.difference(now);
-            if (timeToNextWindow.inMinutes <= 1 && timeToNextWindow.inMinutes >= 0) {
-              needsUpdate = true;
-            }
-          }
-        }
-        
-        // If any bet needs an update, refresh the list
-        if (needsUpdate) {
-          final updatedBets = await _repository.getActiveBets(userId).first;
-          currentBets = updatedBets;
-          controller.add(updatedBets);
-        }
-      });
+      // Set up window check timer
+      setupWindowCheckTimer(bets);
     });
     
     // Clean up when the stream is cancelled
@@ -582,10 +632,8 @@ class BetLifecycleService {
       }
 
       // Check if user has already joined
-      if (bet.participantId != null) {
-        throw AppError.state('Bet is already joined');
-      }
-
+      throw AppError.state('Bet is already joined');
+    
       // Join bet
       final updatedBet = await _repository.joinBet(bet.id, currentUser.uid);
 

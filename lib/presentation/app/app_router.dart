@@ -120,58 +120,27 @@ class _MainShellState extends State<MainShell> {
           return 0; // fallback to Explore tab
         }(),
         onDestinationSelected: _onTabTapped,
-        destinations: const [
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+        destinations: [
           NavigationDestination(
-            icon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.explore_outlined, size: 24),
-            ),
-            selectedIcon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.explore, size: 24),
-            ),
-            label: '',
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Explore',
           ),
           NavigationDestination(
-            icon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.track_changes_outlined, size: 24),
-            ),
-            selectedIcon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.track_changes, size: 24),
-            ),
-            label: '',
+            icon: Icon(Icons.track_changes_outlined),
+            selectedIcon: Icon(Icons.track_changes),
+            label: 'Track',
           ),
           NavigationDestination(
-            icon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.add_circle_outline, size: 24),
-            ),
-            selectedIcon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.add_circle, size: 24),
-            ),
-            label: '',
+            icon: Icon(Icons.add_circle_outline),
+            selectedIcon: Icon(Icons.add_circle),
+            label: 'Join',
           ),
           NavigationDestination(
-            icon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.people_outline, size: 24),
-            ),
-            selectedIcon: SizedBox(
-              height: 24,
-              width: 24,
-              child: Icon(Icons.people, size: 24),
-            ),
-            label: '',
+            icon: Icon(Icons.people_outline),
+            selectedIcon: Icon(Icons.people),
+            label: 'Friends',
           ),
         ],
       ),

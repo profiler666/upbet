@@ -407,10 +407,8 @@ class FirestoreBetRepository implements BetRepository {
       if (bet.status != BetStatus.active) {
         throw AppError.state('Bet is not active');
       }
-      if (bet.participantId != null) {
-        throw AppError.state('Bet is already joined');
-      }
-
+      throw AppError.state('Bet is already joined');
+    
       // Update bet
       final updatedBet = bet.copyWith(
         participantId: userId,
@@ -429,6 +427,18 @@ class FirestoreBetRepository implements BetRepository {
         'Failed to join bet',
         e,
       );
+    }
+  }
+
+  @override
+  Future<void> forceRefreshBet(Bet bet) async {
+    try {
+      // Update the bet document with the same data to trigger a stream update
+      await _firestore.collection(_collection).doc(bet.id).update(bet.toFirestore());
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      throw AppError.network('Failed to refresh bet', e);
     }
   }
 } 

@@ -485,19 +485,23 @@ Features are composed in the UI to create complete user experiences:
          windowEnd: bet.windowEnd,
        );
 
-       // Calculate next window
-       // For daily bets, next window starts at midnight of the next day
-       final nextWindowStart = DateTime(bet.windowEnd.year, bet.windowEnd.month, bet.windowEnd.day);
-       final nextWindowEnd = nextWindowStart.add(const Duration(days: 1));
+       // Calculate new streak and completion counts
+       // Streak resets to 0 if using joker, completion only increases on successful check-ins
+       final newStreakCount = isWithinWindow ? bet.streakCount + 1 : 0;
+       final newCompletionCount = isWithinWindow ? bet.completionCount + 1 : bet.completionCount;
+       final jokersToAward = isWithinWindow ? _getJokersToAward(newStreakCount) : 0;
+       final newJokerCount = isWithinWindow 
+           ? min(3, bet.jokerCount + jokersToAward)  // Cap at 3 jokers
+           : bet.jokerCount;  // Joker was already used if needed
 
        // Update bet
        final updatedBet = bet.copyWith(
          lastCheckIn: now,
-         streakCount: isWithinWindow ? bet.streakCount + 1 : 0,
-         jokerCount: isWithinWindow ? bet.jokerCount : bet.jokerCount - 1,
-         windowStart: nextWindowStart,
-         windowEnd: nextWindowEnd,
-         nextWindowStart: nextWindowEnd,
+         streakCount: newStreakCount,
+         completionCount: newCompletionCount,
+         jokerCount: newJokerCount,
+         windowStart: bet.windowStart,
+         windowEnd: bet.windowEnd,
        );
 
        // Check if bet is complete or failed
@@ -508,6 +512,36 @@ Features are composed in the UI to create complete user experiences:
        return checkIn;
      }
      ```
+
+   - **Joker System:**
+     - Jokers are a safety net that prevents bet failure but don't count towards completion
+     - When a joker is used:
+       - Streak resets to 0 (to maintain motivation to not miss check-ins)
+       - Completion count stays the same (jokers don't count as successful check-ins)
+       - Joker count decreases by 1
+     - Example: For a 14-day challenge:
+       - Each successful check-in counts as 1/14 completed
+       - Using a joker saves you from failing but doesn't count as 1/14 completed
+       - You still need to do all 14 days to complete the challenge
+       - The streak is purely motivational and resets when you use a joker
+
+   - **Completion vs Streak:**
+     - `completionCount`: Tracks actual successful check-ins (excluding jokers)
+     - `streakCount`: Motivational counter that resets to 0 when using a joker
+     - Bet completion is determined by `completionCount >= totalWindows`
+     - Streak is used for:
+       - Visual feedback (🔥 counter)
+       - Joker awards (1 joker every 7 successful check-ins)
+       - Motivation to maintain consistency
+
+   - **Window Handling:**
+     - When a window expires:
+       - If no check-in and no jokers: Bet fails
+       - If no check-in but has jokers: Uses joker, resets streak, keeps completion count
+       - If check-in within window: Increases both streak and completion count
+     - Jokers can only be used for missed windows
+     - Maximum of 3 jokers at any time
+     - Jokers are awarded every 7 successful check-ins
 
    - Batch Operations
      ```dart
@@ -538,7 +572,11 @@ Features are composed in the UI to create complete user experiences:
    - Category selection
    - Uses `BetLifecycleService` for rewards
    - Real-time reward list updates
-   - Participant validation
+   - Any user (including the participant) can add rewards to active bets
+   - Rewards can be added by:
+     - The bet creator
+     - The bet participant
+     - Other users (for public bets)
    - Offline queue support
 
 5. **View Progress Feature**

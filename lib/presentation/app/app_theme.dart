@@ -8,24 +8,43 @@ class AppColors {
   static const Color input = Color(0xFFF1F3F6); // Slightly darker gray
   static const Color onBackground = Color(0xFF222B45); // Dark text
   static const Color error = Color(0xFFFF5A5F); // Red
+  static const Color onBackgroundMuted = Color(0x99222B45); // Dark text with 60% opacity
+  static const Color whiteMuted = Color(0x99FFFFFF); // White with 60% opacity
 }
 
 class AppTheme {
+  static MaterialStateProperty<IconThemeData> _getLightIconTheme() {
+    return MaterialStateProperty.resolveWith((states) {
+      if (states.contains(MaterialState.selected)) {
+        return const IconThemeData(color: AppColors.primary);
+      }
+      return const IconThemeData(color: AppColors.onBackgroundMuted);
+    });
+  }
+
+  static MaterialStateProperty<IconThemeData> _getDarkIconTheme() {
+    return MaterialStateProperty.resolveWith((states) {
+      if (states.contains(MaterialState.selected)) {
+        return const IconThemeData(color: AppColors.primary);
+      }
+      return const IconThemeData(color: AppColors.whiteMuted);
+    });
+  }
+
   static final ThemeData lightTheme = ThemeData(
     useMaterial3: true,
-    colorScheme: ColorScheme.light(
+    colorScheme: const ColorScheme.light(
       primary: AppColors.primary,
       secondary: AppColors.secondary,
-      background: AppColors.background,
       surface: AppColors.card,
       error: AppColors.error,
-      onBackground: AppColors.onBackground,
+      onSurface: AppColors.onBackground,
     ),
     scaffoldBackgroundColor: AppColors.background,
-    cardTheme: CardThemeData(
+    cardTheme: const CardThemeData(
       color: AppColors.card,
       elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -40,7 +59,8 @@ class AppTheme {
       backgroundColor: AppColors.card,
       elevation: 0,
       labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-      indicatorColor: AppColors.primary.withOpacity(0.1),
+      indicatorColor: AppColors.primary.withOpacity(0.12),
+      iconTheme: _getLightIconTheme(),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: AppColors.card,
@@ -57,19 +77,18 @@ class AppTheme {
 
   static final ThemeData darkTheme = ThemeData(
     useMaterial3: true,
-    colorScheme: ColorScheme.dark(
+    colorScheme: const ColorScheme.dark(
       primary: AppColors.primary,
       secondary: AppColors.secondary,
-      background: const Color(0xFF1A1A1A),
-      surface: const Color(0xFF2C2C2C),
+      surface: Color(0xFF2C2C2C),
       error: AppColors.error,
-      onBackground: Colors.white,
+      onSurface: Colors.white,
     ),
     scaffoldBackgroundColor: const Color(0xFF1A1A1A),
-    cardTheme: CardThemeData(
-      color: const Color(0xFF2C2C2C),
+    cardTheme: const CardThemeData(
+      color: Color(0xFF2C2C2C),
       elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -84,7 +103,8 @@ class AppTheme {
       backgroundColor: const Color(0xFF2C2C2C),
       elevation: 0,
       labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-      indicatorColor: AppColors.primary.withOpacity(0.1),
+      indicatorColor: AppColors.primary.withOpacity(0.12),
+      iconTheme: _getDarkIconTheme(),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Color(0xFF2C2C2C),

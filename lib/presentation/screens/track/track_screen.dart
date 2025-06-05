@@ -5,7 +5,6 @@ import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/presentation/screens/track/widgets/active_bet_card.dart';
 import 'package:betpot/presentation/shared/common.dart';
-import 'package:betpot/core/utils/error_handling.dart';
 
 /// Screen for tracking bets and performing check-ins
 class TrackScreen extends StatefulWidget {
@@ -211,6 +210,7 @@ class _TrackScreenState extends State<TrackScreen> {
                                 ),
                               );
                             }
+                            rethrow;
                           }
                         },
                         onAddReward: () {
