@@ -40,7 +40,11 @@ abstract class BetRepository {
   /// Get a bet by invite code
   /// 
   /// Returns null if no bet is found with the given code or if the code has expired
-  Future<Bet?> getBetByInviteCode(String code);
+  /// Throws AppError.permission if the current user is the creator of the bet and allowCreatorJoin is false
+  Future<Bet?> getBetByInviteCode(String code, {
+    required String currentUserId,
+    bool allowCreatorJoin = false,
+  });
 
   /// Get the latest check-in for a bet
   /// 

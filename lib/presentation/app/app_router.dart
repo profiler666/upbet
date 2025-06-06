@@ -52,6 +52,33 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   static const _tabs = ['/','/track','/join','/friends'];
 
+  @override
+  void initState() {
+    super.initState();
+    // Set initial index based on current path
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateIndexFromRoute();
+    });
+  }
+
+  void _updateIndexFromRoute() {
+    final currentPath = GoRouterState.of(context).uri.path;
+    // Find the matching tab by checking if the current path starts with any tab path
+    for (var i = 0; i < _tabs.length; i++) {
+      if (currentPath == _tabs[i] || 
+          (currentPath.startsWith(_tabs[i]) && _tabs[i] != '/') ||
+          (currentPath.startsWith('/bet/') && i == 0) || // Bet details belong to Explore
+          (currentPath.startsWith('/friends/') && i == 3)) { // Friend profiles belong to Friends
+        if (_currentIndex != i) {
+          setState(() {
+            _currentIndex = i;
+          });
+        }
+        break;
+      }
+    }
+  }
+
   void _onTabTapped(int index) {
     if (_currentIndex != index) {
       setState(() {
@@ -67,6 +94,12 @@ class _MainShellState extends State<MainShell> {
 
   void _createBet() {
     context.push('/create-bet');
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateIndexFromRoute();
   }
 
   @override
@@ -109,19 +142,10 @@ class _MainShellState extends State<MainShell> {
       ) : null,
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: NavigationBar(
-        selectedIndex: () {
-          final currentPath = GoRouterState.of(context).uri.path;
-          // Handle nested routes by checking if the path starts with a tab route
-          for (var i = 0; i < _tabs.length; i++) {
-            if (currentPath.startsWith(_tabs[i])) {
-              return i;
-            }
-          }
-          return 0; // fallback to Explore tab
-        }(),
+        selectedIndex: _currentIndex,
         onDestinationSelected: _onTabTapped,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        destinations: [
+        destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
@@ -167,11 +191,13 @@ class AuthWrapper extends StatefulWidget {
 
 class _AuthWrapperState extends State<AuthWrapper> {
   late Future<AuthState> _authStateFuture;
+  late Future<bool> _userProfileFuture;
 
   @override
   void initState() {
     super.initState();
     _authStateFuture = _initializeAuth();
+    _userProfileFuture = _ensureUserProfile();
   }
 
   Future<AuthState> _initializeAuth() async {
@@ -183,9 +209,25 @@ class _AuthWrapperState extends State<AuthWrapper> {
     return authState;
   }
 
+  Future<bool> _ensureUserProfile() async {
+    final authState = await _authStateFuture;
+    if (!authState.isAuthenticated) return false;
+    final userProfile = await widget.authService.getCurrentUserProfile();
+    if (userProfile != null) return true;
+    // Try to create the user profile now
+    try {
+      await widget.authService.signInAnonymously(); // This will create the profile if missing
+      final newProfile = await widget.authService.getCurrentUserProfile();
+      return newProfile != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _retrySignIn() async {
     setState(() {
       _authStateFuture = _initializeAuth();
+      _userProfileFuture = _ensureUserProfile();
     });
   }
 
@@ -193,8 +235,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Widget build(BuildContext context) {
     return FutureBuilder<AuthState>(
       future: _authStateFuture,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
+      builder: (context, authSnapshot) {
+        if (authSnapshot.hasError) {
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -202,7 +244,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
                 const Icon(Icons.error_outline, color: Colors.red, size: 48),
                 const SizedBox(height: 16),
                 Text(
-                  'Error: ${snapshot.error}',
+                  'Error: ${authSnapshot.error}',
                   style: const TextStyle(color: Colors.red),
                   textAlign: TextAlign.center,
                 ),
@@ -216,7 +258,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           );
         }
 
-        if (!snapshot.hasData) {
+        if (!authSnapshot.hasData) {
           return const Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -229,7 +271,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
           );
         }
 
-        final authState = snapshot.data!;
+        final authState = authSnapshot.data!;
         if (!authState.isAuthenticated) {
           // If we get here, it means sign in failed
           return Center(
@@ -253,7 +295,47 @@ class _AuthWrapperState extends State<AuthWrapper> {
           );
         }
 
-        return widget.authenticatedBuilder(authState.firebaseUser!.uid);
+        // Now check for user profile
+        return FutureBuilder<bool>(
+          future: _userProfileFuture,
+          builder: (context, userProfileSnapshot) {
+            if (userProfileSnapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Setting up your profile...'),
+                  ],
+                ),
+              );
+            }
+            if (userProfileSnapshot.hasError || !userProfileSnapshot.hasData || userProfileSnapshot.data == false) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Failed to set up your profile',
+                      style: TextStyle(color: Colors.red),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _retrySignIn,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              );
+            }
+            // Profile exists, proceed
+            return widget.authenticatedBuilder(authState.firebaseUser!.uid);
+          },
+        );
       },
     );
   }

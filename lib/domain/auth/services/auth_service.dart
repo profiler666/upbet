@@ -3,6 +3,7 @@ import '../models/auth_state.dart';
 import '../repositories/auth_repository.dart';
 import '../../user/repositories/user_repository.dart';
 import '../../user/models/user.dart' as user;
+import '../../../user/services/anon_profile_picker.dart';
 
 /// Authentication service that coordinates between auth and user domains
 class AuthService {
@@ -22,13 +23,28 @@ class AuthService {
   Future<AuthState> signInAnonymously() async {
     final authState = await _authRepository.signInAnonymously();
     if (authState.isAuthenticated) {
-      // Profile creation is handled by FirestoreAuthRepository
-      // We just need to ensure it exists
-      final userProfile = await _userRepository.getUser(authState.firebaseUser!.uid);
+      var userProfile = await _userRepository.getUser(authState.firebaseUser!.uid);
       if (userProfile == null) {
-        throw AppError.state(
-          'User profile not created during anonymous sign in',
-        );
+        // Try to create the user profile now
+        try {
+          final now = DateTime.now();
+          final anonProfile = await AnonProfilePicker.getRandomProfile();
+          final newUser = user.User(
+            id: authState.firebaseUser!.uid,
+            username: 'user_${authState.firebaseUser!.uid.substring(0, 8)}',
+            displayName: anonProfile['displayName'],
+            photoUrl: anonProfile['avatarUrl'],
+            avatarUrl: anonProfile['avatarUrl'] ?? 'https://ui-avatars.com/api/?name=User&background=random',
+            accountType: user.AccountType.guest,
+            friendCount: 0,
+            createdAt: now,
+            lastActive: now,
+          );
+          await _userRepository.createUser(newUser);
+          userProfile = newUser;
+        } catch (e) {
+          throw AppError.state('Failed to create user profile after anonymous sign in: $e');
+        }
       }
       // Update last active time
       await _userRepository.updateLastActive(authState.firebaseUser!.uid);
@@ -40,13 +56,28 @@ class AuthService {
   Future<AuthState> signInWithGoogle() async {
     final authState = await _authRepository.signInWithGoogle();
     if (authState.isAuthenticated) {
-      // Profile creation/update is handled by FirestoreAuthRepository
-      // We just need to ensure it exists
-      final userProfile = await _userRepository.getUser(authState.firebaseUser!.uid);
+      var userProfile = await _userRepository.getUser(authState.firebaseUser!.uid);
       if (userProfile == null) {
-        throw AppError.state(
-          'User profile not created during Google sign in',
-        );
+        // Try to create the user profile now
+        try {
+          final now = DateTime.now();
+          final firebaseUser = authState.firebaseUser!;
+          final newUser = user.User(
+            id: firebaseUser.uid,
+            username: 'user_${firebaseUser.uid.substring(0, 8)}',
+            displayName: firebaseUser.displayName ?? 'User',
+            photoUrl: firebaseUser.photoURL,
+            avatarUrl: firebaseUser.photoURL ?? 'https://ui-avatars.com/api/?name=User&background=random',
+            accountType: user.AccountType.google,
+            friendCount: 0,
+            createdAt: now,
+            lastActive: now,
+          );
+          await _userRepository.createUser(newUser);
+          userProfile = newUser;
+        } catch (e) {
+          throw AppError.state('Failed to create user profile after Google sign in: $e');
+        }
       }
       // Update last active time
       await _userRepository.updateLastActive(authState.firebaseUser!.uid);

@@ -87,21 +87,50 @@ class FirestoreBetRepository implements BetRepository {
 
   /// Get a bet by invite code
   @override
-  Future<Bet?> getBetByInviteCode(String code) async {
+  Future<Bet?> getBetByInviteCode(String code, {
+    required String currentUserId,
+    bool allowCreatorJoin = false,  // New parameter to allow creator to join
+  }) async {
     try {
-      final snapshot = await _firestore
-          .collection(_collection)
-          .where('inviteCode', isEqualTo: code)
-          .where('inviteCodeExpiry', isGreaterThan: Timestamp.now())
-          .limit(1)
+      // First check if the invite code exists and is valid
+      final inviteCodeDoc = await _firestore
+          .collection('invite_codes')
+          .doc(code)
           .get();
+
+      if (!inviteCodeDoc.exists) {
+        throw AppError.notFound('Invite code not found. Please check the code and try again.');
+      }
+
+      final inviteCode = InviteCode.fromFirestore(inviteCodeDoc);
       
-      if (snapshot.docs.isEmpty) return null;
-      return Bet.fromFirestore(snapshot.docs.first);
+      // Check if invite code is expired
+      if (inviteCode.isExpired) {
+        throw AppError.state('Invite code has expired. Please request a new one.');
+      }
+
+      // Get the bet using the betId from the invite code
+      final bet = await getBet(inviteCode.betId);
+      
+      if (bet == null) {
+        throw AppError.notFound('Bet not found. The bet may have been deleted.');
+      }
+
+      // Verify the bet hasn't been joined yet
+      if (bet.isJoined) {
+        throw AppError.state('This bet has already been joined.');
+      }
+
+      // Only check creator if allowCreatorJoin is false
+      if (!allowCreatorJoin && bet.creatorId == currentUserId) {
+        throw AppError.permission('You cannot join a bet you created. Invite codes are for other participants only.');
+      }
+
+      return bet;
     } on AppError {
       rethrow;
     } catch (e) {
-      throw AppError.network('Failed to get bet by invite code', e);
+      throw AppError.network('Failed to get bet by invite code. Please try again.', e);
     }
   }
 

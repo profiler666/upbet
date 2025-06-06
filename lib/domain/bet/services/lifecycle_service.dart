@@ -332,20 +332,25 @@ class BetLifecycleService {
       throw AppError.permission('Only the participant can check in');
     }
 
-    // First check if current window has expired
-    final wasUpdated = await _handleExpiredWindow(bet);
-    if (wasUpdated) {
-      // Get the updated bet after joker was used or bet failed
-      final updatedBet = await _repository.getBet(betId);
-      if (updatedBet == null || updatedBet.status != BetStatus.active) {
-        throw AppError.state('Bet is no longer active');
-      }
-    }
-
     // Use UTC for consistent time comparison
     final now = DateTime.now().toUtc();
     final isWithinWindow = now.isAfter(bet.windowStart) && 
                           now.isBefore(bet.windowEnd);
+
+    // Silently ignore check-in attempts outside window
+    if (!isWithinWindow) {
+      // Return the latest check-in if it exists, otherwise return null
+      return (await _repository.getLatestCheckIn(betId)) ?? 
+        CheckIn(
+          id: const Uuid().v4(),
+          betId: betId,
+          userId: userId,
+          timestamp: now,
+          status: CheckInStatus.joker, // This won't be saved since we return early
+          windowStart: bet.windowStart,
+          windowEnd: bet.windowEnd,
+        );
+    }
 
     // Check if there's already a check-in for this window
     final latestCheckIn = await _repository.getLatestCheckIn(betId);
@@ -356,13 +361,13 @@ class BetLifecycleService {
       return latestCheckIn;
     }
 
-    // Create check-in
+    // Create check-in (we know we're within window here)
     final checkIn = CheckIn(
       id: const Uuid().v4(),
       betId: betId,
       userId: userId,
       timestamp: now,
-      status: isWithinWindow ? CheckInStatus.success : CheckInStatus.joker,
+      status: CheckInStatus.success,
       windowStart: bet.windowStart,
       windowEnd: bet.windowEnd,
     );
@@ -382,13 +387,10 @@ class BetLifecycleService {
     );
 
     // Calculate new streak and completion counts
-    // Streak resets to 0 if using joker, completion only increases on successful check-ins
-    final newStreakCount = isWithinWindow ? bet.streakCount + 1 : 0;
-    final newCompletionCount = isWithinWindow ? bet.completionCount + 1 : bet.completionCount;
-    final jokersToAward = isWithinWindow ? _getJokersToAward(newStreakCount) : 0;
-    final newJokerCount = isWithinWindow 
-        ? min(3, bet.jokerCount + jokersToAward)  // Cap at 3 jokers
-        : bet.jokerCount;  // Joker was already used if needed
+    final newStreakCount = bet.streakCount + 1;
+    final newCompletionCount = bet.completionCount + 1;
+    final jokersToAward = _getJokersToAward(newStreakCount);
+    final newJokerCount = min(3, bet.jokerCount + jokersToAward);  // Cap at 3 jokers
 
     // Update bet
     final updatedBet = bet.copyWith(
@@ -401,7 +403,7 @@ class BetLifecycleService {
       nextWindowStart: nextNextWindowStart,
     );
 
-    // Check if bet is complete or failed
+    // Check if bet is complete
     final finalBet = _updateBetStatus(updatedBet);
 
     // Save updates
@@ -538,13 +540,6 @@ class BetLifecycleService {
             nextTransition = bet.windowEnd;
           }
         }
-        
-        // Check next window start time
-        if (bet.nextWindowStart.isAfter(DateTime.now().toUtc())) {
-          if (nextTransition == null || bet.nextWindowStart.isBefore(nextTransition)) {
-            nextTransition = bet.nextWindowStart;
-          }
-        }
       }
       
       if (nextTransition == null) return;
@@ -608,12 +603,21 @@ class BetLifecycleService {
   /// Get a bet by invite code
   /// 
   /// Returns null if no bet is found with the given code or if the code has expired
-  Future<Bet?> getBetByInviteCode(String code) async {
-    return _repository.getBetByInviteCode(code);
+  /// Throws AppError.permission if the current user is the creator of the bet and allowCreatorJoin is false
+  Future<Bet?> getBetByInviteCode(String code, {bool allowCreatorJoin = false}) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      throw AppError.permission('No user signed in');
+    }
+    return _repository.getBetByInviteCode(
+      code, 
+      currentUserId: currentUser.uid,
+      allowCreatorJoin: allowCreatorJoin,
+    );
   }
 
   /// Join a bet using its invite code
-  Future<Bet> joinBet(String inviteCode) async {
+  Future<Bet> joinBet(String inviteCode, {bool allowCreatorJoin = false}) async {
     try {
       final currentUser = _auth.currentUser;
       if (currentUser == null) {
@@ -621,7 +625,11 @@ class BetLifecycleService {
       }
 
       // Get bet by invite code
-      final bet = await _repository.getBetByInviteCode(inviteCode);
+      final bet = await _repository.getBetByInviteCode(
+        inviteCode, 
+        currentUserId: currentUser.uid,
+        allowCreatorJoin: allowCreatorJoin,
+      );
       if (bet == null) {
         throw AppError.notFound('Bet not found');
       }
@@ -632,20 +640,23 @@ class BetLifecycleService {
       }
 
       // Check if user has already joined
-      throw AppError.state('Bet is already joined');
+      if (bet.isJoined) {
+        throw AppError.state('Bet is already joined');
+      }
     
       // Join bet
       final updatedBet = await _repository.joinBet(bet.id, currentUser.uid);
 
-      // Create friendship between bet creator and participant
-      await _userRepository.createFriendship(bet.creatorId, currentUser.uid);
+      // Only create friendship if creator and participant are different users
+      if (bet.creatorId != currentUser.uid) {
+        await _userRepository.createFriendship(bet.creatorId, currentUser.uid);
+      }
 
       return updatedBet;
+    } on AppError {
+      rethrow;
     } catch (e) {
-      throw AppError.network(
-        'Failed to join bet',
-        e,
-      );
+      throw AppError.network('Failed to join bet', e);
     }
   }
 

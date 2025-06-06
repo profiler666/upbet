@@ -15,121 +15,51 @@ class ParticipantSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Main bet type card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Title with info tooltip
-                  Row(
-                    children: [
-                      Text(
-                        'Who is this challenge for?',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: 'Choose whether this is a personal challenge or one you want to invite others to join',
-                        child: Icon(
-                          Icons.info_outline,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Personal bet option
-                  _BetTypeOption(
-                    title: 'Personal Challenge',
-                    subtitle: 'Create a challenge for yourself',
-                    icon: Icons.person,
-                    isSelected: state.isSelfBet,
-                    onTap: () => onStateChanged(state.copyWith(isSelfBet: true)),
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Invite bet option
-                  _BetTypeOption(
-                    title: 'Challenge Someone',
-                    subtitle: 'Create a challenge and invite someone to join',
-                    icon: Icons.person_add,
-                    isSelected: !state.isSelfBet,
-                    onTap: () => onStateChanged(state.copyWith(isSelfBet: false)),
-                  ),
-                ],
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Simple segmented control for bet type
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
           ),
-
-          // Info card (shown for invite bets)
-          if (!state.isSelfBet) ...[
-            const SizedBox(height: 16),
-            Card(
-              color: Theme.of(context).colorScheme.surfaceVariant,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'How it works',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'When you create this bet:\n'
-                      '• An invite code will be generated\n'
-                      '• The code expires in 48 hours\n'
-                      '• Share it with friends to let them join\n'
-                      '• ${state.visibility == bet_models.BetVisibility.public ? "Anyone can discover this bet and add rewards to the pot, but only invited participants can join" : "Only you and the participant can see this bet and add rewards"}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+          child: Row(
+            children: [
+              Expanded(
+                child: _BetTypeSegment(
+                  title: 'Personal',
+                  icon: Icons.person_outline,
+                  isSelected: state.isSelfBet,
+                  onTap: () => onStateChanged(state.copyWith(isSelfBet: true)),
                 ),
               ),
-            ),
-          ],
-        ],
-      ),
+              Expanded(
+                child: _BetTypeSegment(
+                  title: 'Invite',
+                  icon: Icons.person_add_outlined,
+                  isSelected: !state.isSelfBet,
+                  onTap: () => onStateChanged(state.copyWith(isSelfBet: false)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// A selectable option for bet type choice
-class _BetTypeOption extends StatelessWidget {
+/// A segment in the bet type selector
+class _BetTypeSegment extends StatelessWidget {
   final String title;
-  final String subtitle;
   final IconData icon;
   final bool isSelected;
   final VoidCallback onTap;
 
-  const _BetTypeOption({
+  const _BetTypeSegment({
     required this.title,
-    required this.subtitle,
     required this.icon,
     required this.isSelected,
     required this.onTap,
@@ -137,56 +67,37 @@ class _BetTypeOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: isSelected
+          ? Theme.of(context).colorScheme.primaryContainer
+          : Colors.transparent,
       borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: isSelected
-                ? Theme.of(context).colorScheme.primary
-                : Theme.of(context).colorScheme.outline.withOpacity(0.5),
-            width: 2,
-          ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              icon,
-              color: isSelected
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: isSelected
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelected)
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
               Icon(
-                Icons.check_circle,
-                color: Theme.of(context).colorScheme.primary,
+                icon,
+                size: 20,
+                color: isSelected
+                    ? Theme.of(context).colorScheme.onPrimaryContainer
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-          ],
+              const SizedBox(width: 8),
+              Text(
+                title,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: isSelected
+                      ? Theme.of(context).colorScheme.onPrimaryContainer
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

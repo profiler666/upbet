@@ -40,11 +40,17 @@ class FriendService {
   /// Throws [AppError] if:
   /// - Either user is not authenticated
   /// - Users are already friends
+  /// - Users are the same person (self-friendship)
   /// - Network error occurs
   Future<Friend> createFriendship(String userId1, String userId2) async {
     final currentUser = _auth.currentUser;
     if (currentUser == null) {
       throw AppError.permission('User not authenticated');
+    }
+
+    // Prevent self-friendships
+    if (userId1 == userId2) {
+      throw AppError.validation('Cannot create friendship with yourself');
     }
 
     // Only allow creating friendships if the current user is one of the users

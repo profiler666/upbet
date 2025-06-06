@@ -116,9 +116,7 @@ class BetPotApp extends StatelessWidget {
     
     return MaterialApp.router(
       title: 'BetPot',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      theme: AppTheme.theme,
       routerConfig: createAppRouter(
         authService: authService,
         betService: betService,

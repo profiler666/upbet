@@ -6,6 +6,8 @@ import '../../../domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/presentation/screens/friends/widgets/friend_bet_list.dart';
+import 'package:betpot/presentation/shared/common.dart';
+import 'package:go_router/go_router.dart';
 
 class FriendsScreen extends StatefulWidget {
   final String userId;
@@ -23,10 +25,9 @@ class FriendsScreen extends StatefulWidget {
   State<FriendsScreen> createState() => _FriendsScreenState();
 }
 
-class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProviderStateMixin {
+class _FriendsScreenState extends State<FriendsScreen> {
   late final BetLifecycleService _betService;
   final _searchController = TextEditingController();
-  late TabController _tabController;
   User? _selectedFriend;
   List<User> _friends = [];
   bool _isSearching = false;
@@ -38,40 +39,38 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
       repository: widget.betRepository,
       userRepository: widget.userRepository,
     );
-    _tabController = TabController(length: 3, vsync: this);
     _loadFriends();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
   Future<void> _loadFriends() async {
     try {
-      // Get friend relationships
       final friendRelations = await widget.userRepository.getFriends();
-      
-      // Get user IDs from friend relationships
       final userIds = friendRelations.map((friend) {
-        // If current user is requester, get addressee ID, and vice versa
         return friend.userId1 == widget.userId 
             ? friend.userId2 
             : friend.userId1;
       }).toList();
 
-      // Fetch user profiles
       final users = await widget.userRepository.getUsers(userIds);
-      
-      // Sort by last active (most recent first)
       users.sort((a, b) => (b.lastActive ?? b.createdAt)
           .compareTo(a.lastActive ?? a.createdAt));
       
       setState(() => _friends = users);
     } catch (e) {
-      // Handle error
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading friends: $e'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
     }
   }
 
@@ -102,19 +101,10 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
     }).toList();
   }
 
-  Future<User?> _getOtherUser(Friend friend) async {
-    // Get the other user's ID (the one that's not the current user)
-    final otherUserId = friend.userId1 == widget.userId 
-        ? friend.userId2 
-        : friend.userId1;
-
-    // Get user details
-    final users = await widget.userRepository.getUsers([otherUserId]);
-    return users.isNotEmpty ? users.first : null;
-  }
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     if (_selectedFriend != null) {
       return Scaffold(
         appBar: AppBar(
@@ -122,49 +112,75 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
             icon: const Icon(Icons.arrow_back),
             onPressed: _onBackPressed,
           ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          title: Row(
             children: [
-              Text(
-                _selectedFriend!.displayName ?? '',
-                style: Theme.of(context).textTheme.titleMedium,
+              CircleAvatar(
+                radius: 16,
+                backgroundImage: _selectedFriend!.photoUrl != null
+                    ? NetworkImage(_selectedFriend!.photoUrl!)
+                    : null,
+                child: _selectedFriend!.photoUrl == null && 
+                       _selectedFriend!.displayName?.isNotEmpty == true
+                    ? Text(_selectedFriend!.displayName![0].toUpperCase())
+                    : null,
               ),
-              Text(
-                '@${_selectedFriend!.username}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.secondary,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _selectedFriend!.displayName ?? '',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    Text(
+                      '@${_selectedFriend!.username}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          bottom: TabBar(
-            controller: _tabController,
-            tabs: const [
-              Tab(text: 'Active'),
-              Tab(text: 'Completed'),
-              Tab(text: 'Failed'),
+        ),
+        body: DefaultTabController(
+          length: 3,
+          child: Column(
+            children: [
+              TabBar(
+                tabs: const [
+                  Tab(text: 'Active'),
+                  Tab(text: 'Completed'),
+                  Tab(text: 'Failed'),
+                ],
+                labelColor: theme.colorScheme.primary,
+                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    FriendBetList(
+                      userId: _selectedFriend!.id,
+                      betRepository: widget.betRepository,
+                      status: BetStatus.active,
+                    ),
+                    FriendBetList(
+                      userId: _selectedFriend!.id,
+                      betRepository: widget.betRepository,
+                      status: BetStatus.completed,
+                    ),
+                    FriendBetList(
+                      userId: _selectedFriend!.id,
+                      betRepository: widget.betRepository,
+                      status: BetStatus.failed,
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            FriendBetList(
-              userId: _selectedFriend!.id,
-              betRepository: widget.betRepository,
-              status: BetStatus.active,
-            ),
-            FriendBetList(
-              userId: _selectedFriend!.id,
-              betRepository: widget.betRepository,
-              status: BetStatus.completed,
-            ),
-            FriendBetList(
-              userId: _selectedFriend!.id,
-              betRepository: widget.betRepository,
-              status: BetStatus.failed,
-            ),
-          ],
         ),
       );
     }
@@ -213,13 +229,15 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
           children: [
             Icon(
               Icons.search_off,
-              size: 64,
-              color: Theme.of(context).colorScheme.secondary,
+              size: 48,
+              color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
             ),
             const SizedBox(height: 16),
             Text(
               'No friends found',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
@@ -241,19 +259,14 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
           children: [
             Icon(
               Icons.people_outline,
-              size: 64,
-              color: Theme.of(context).colorScheme.secondary,
+              size: 48,
+              color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
             ),
             const SizedBox(height: 16),
             Text(
               'No friends yet',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Add friends to see their bets',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.secondary,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -301,11 +314,10 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
                       friend.displayName ?? '',
                       style: theme.textTheme.titleMedium,
                     ),
-                    const SizedBox(height: 4),
                     Text(
                       '@${friend.username}',
                       style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.secondary,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -317,15 +329,14 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
                 Text(
                   _getLastActiveText(friend.lastActive!),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.secondary,
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
               const SizedBox(width: 8),
-              // Chevron
               Icon(
                 Icons.chevron_right,
-                color: colorScheme.secondary,
+                color: colorScheme.onSurfaceVariant,
               ),
             ],
           ),
@@ -338,14 +349,24 @@ class _FriendsScreenState extends State<FriendsScreen> with SingleTickerProvider
     final now = DateTime.now();
     final difference = now.difference(lastActive);
 
-    if (difference.inMinutes < 60) {
-      return '${difference.inMinutes}m ago';
-    } else if (difference.inHours < 24) {
+    if (difference.inDays == 0) {
+      if (difference.inHours == 0) {
+        if (difference.inMinutes == 0) {
+          return 'Just now';
+        }
+        return '${difference.inMinutes}m ago';
+      }
       return '${difference.inHours}h ago';
-    } else if (difference.inDays < 7) {
-      return '${difference.inDays}d ago';
-    } else {
-      return '${(difference.inDays / 7).floor()}w ago';
     }
+
+    if (difference.inDays < 7) {
+      return '${difference.inDays}d ago';
+    }
+
+    if (lastActive.year == now.year) {
+      return '${lastActive.month}/${lastActive.day}';
+    }
+
+    return '${lastActive.year}/${lastActive.month}/${lastActive.day}';
   }
 } 

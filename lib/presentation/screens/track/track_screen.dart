@@ -5,6 +5,7 @@ import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/presentation/screens/track/widgets/active_bet_card.dart';
 import 'package:betpot/presentation/shared/common.dart';
+import 'package:go_router/go_router.dart';
 
 /// Screen for tracking bets and performing check-ins
 class TrackScreen extends StatefulWidget {
@@ -54,21 +55,23 @@ class _TrackScreenState extends State<TrackScreen> {
     }
   }
 
-  String _getEmptyStateDescription() {
+  IconData _getEmptyStateIcon() {
     switch (_selectedFilter) {
       case BetStatus.active:
-        return 'Create a new bet to start tracking your progress';
+        return Icons.emoji_events_outlined;
       case BetStatus.completed:
-        return 'Complete your active bets to see them here';
+        return Icons.emoji_events;
       case BetStatus.failed:
-        return 'Keep trying! You can always start a new bet';
+        return Icons.sentiment_dissatisfied_outlined;
       default:
-        return 'Create a new bet to start tracking your progress';
+        return Icons.emoji_events_outlined;
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     return Scaffold(
       body: Column(
         children: [
@@ -122,14 +125,25 @@ class _TrackScreenState extends State<TrackScreen> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
-                          'Error: ${snapshot.error}',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          textAlign: TextAlign.center,
+                        Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: theme.colorScheme.error,
                         ),
                         const SizedBox(height: 16),
+                        Text(
+                          'Error loading bets',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          snapshot.error.toString(),
+                          style: theme.textTheme.bodyMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 24),
                         FilledButton.icon(
                           onPressed: () {
                             // The stream will automatically retry
@@ -155,31 +169,21 @@ class _TrackScreenState extends State<TrackScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          _selectedFilter == BetStatus.completed 
-                              ? Icons.emoji_events
-                              : (_selectedFilter == BetStatus.failed 
-                                  ? Icons.sentiment_dissatisfied
-                                  : Icons.emoji_events),
-                          size: 64,
-                          color: Theme.of(context).colorScheme.primary,
+                          _getEmptyStateIcon(),
+                          size: 48,
+                          color: theme.colorScheme.primary.withOpacity(0.5),
                         ),
                         const SizedBox(height: 16),
                         Text(
                           _getEmptyStateMessage(),
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _getEmptyStateDescription(),
-                          style: Theme.of(context).textTheme.bodyLarge,
-                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                         if (_selectedFilter == BetStatus.active) ...[
                           const SizedBox(height: 24),
                           FilledButton.icon(
-                            onPressed: () {
-                              Navigator.pushNamed(context, '/create-bet');
-                            },
+                            onPressed: () => context.push('/create-bet'),
                             icon: const Icon(Icons.add),
                             label: const Text('Create Bet'),
                           ),
@@ -206,7 +210,7 @@ class _TrackScreenState extends State<TrackScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(e.toString()),
-                                  backgroundColor: Theme.of(context).colorScheme.error,
+                                  backgroundColor: theme.colorScheme.error,
                                 ),
                               );
                             }
@@ -214,11 +218,7 @@ class _TrackScreenState extends State<TrackScreen> {
                           }
                         },
                         onAddReward: () {
-                          Navigator.pushNamed(
-                            context,
-                            '/add-reward',
-                            arguments: bet.id,
-                          );
+                          context.push('/bet/${bet.id}/rewards/add');
                         },
                         rewardService: widget.rewardService,
                         userRepository: widget.userRepository,

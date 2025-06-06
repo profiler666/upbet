@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
-import 'package:betpot/domain/bet/models/bet.dart' as bet_models;
-import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/core/utils/error_handling.dart';
 import 'package:betpot/features/create_bet/data/create_bet_state.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/challenge_form.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/reward_input.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/participant_selector.dart';
-import 'package:betpot/features/create_bet/presentation/widgets/step_indicator.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/invite_code_dialog.dart';
 import 'package:go_router/go_router.dart';
 
@@ -203,73 +200,98 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
           ),
         ),
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Progress indicator
-                LinearProgressIndicator(
-                  value: (_currentStep + 1) / 3,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                ),
-                const SizedBox(height: 16),
-                // Error message
-                if (_state.error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    child: Text(
-                      _state.error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Minimal progress indicator
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Row(
+                  children: List.generate(3, (index) {
+                    final isActive = index == _currentStep;
+                    final isPast = index < _currentStep;
+                    return Expanded(
+                      child: Container(
+                        height: 2,
+                        margin: EdgeInsets.only(
+                          right: index < 2 ? 4 : 0,
+                          left: index > 0 ? 4 : 0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: isActive
+                              ? Theme.of(context).colorScheme.primary
+                              : isPast
+                                  ? Theme.of(context).colorScheme.primary.withOpacity(0.5)
+                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
                       ),
+                    );
+                  }),
+                ),
+              ),
+              const SizedBox(height: 16),
+              // Error message
+              if (_state.error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    _state.error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-                // Step content
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: _currentStep == 0
-                        ? ChallengeForm(
+                ),
+              // Step content
+              Expanded(
+                child: _currentStep == 0
+                    ? ChallengeForm(
+                        state: _state,
+                        onStateChanged: _handleStateChanged,
+                      )
+                    : _currentStep == 1
+                        ? RewardInput(
                             state: _state,
                             onStateChanged: _handleStateChanged,
                           )
-                        : _currentStep == 1
-                            ? RewardInput(
-                                state: _state,
-                                onStateChanged: _handleStateChanged,
-                              )
-                            : ParticipantSelector(
-                                state: _state,
-                                onStateChanged: _handleStateChanged,
-                              ),
+                        : ParticipantSelector(
+                            state: _state,
+                            onStateChanged: _handleStateChanged,
+                          ),
+              ),
+              // Navigation buttons
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surface,
+                  border: Border(
+                    top: BorderSide(
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
                   ),
                 ),
-                // Navigation buttons
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (_currentStep > 0)
-                        OutlinedButton(
-                          onPressed: _state.isLoading ? null : _previousStep,
-                          child: const Text('Back'),
-                        ),
-                      if (_currentStep > 0)
-                        const SizedBox(width: 12),
-                      FilledButton(
-                        onPressed: _state.isLoading
-                            ? null
-                            : (_canProceedToNextStep()
-                                ? (_currentStep == 2 ? _handleCreate : _nextStep)
-                                : null),
-                        child: Text(_currentStep == 2 ? 'Create Bet' : 'Next'),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (_currentStep > 0)
+                      OutlinedButton(
+                        onPressed: _state.isLoading ? null : _previousStep,
+                        child: const Text('Back'),
                       ),
-                    ],
-                  ),
+                    if (_currentStep > 0)
+                      const SizedBox(width: 12),
+                    FilledButton(
+                      onPressed: _state.isLoading
+                          ? null
+                          : (_canProceedToNextStep()
+                              ? (_currentStep == 2 ? _handleCreate : _nextStep)
+                              : null),
+                      child: Text(_currentStep == 2 ? 'Create Bet' : 'Next'),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -1,11 +1,24 @@
 {
   "displayNames": [
-    "Jeff", "Bob", "Kimberly", "Ramón"
+    "Cheddar", "Domino", "Pickles", "Skippy", "Muffin", 
+    "Waffles", "Pancake", "Binkly", "Nacho", "Gizmo",
+    "Biscuit", "Pebbles", "Wiggles"
   ],
   "avatars": [
-    "assets/images/avatars/jeff.png",
-    "assets/images/avatars/bob.png",
-    "assets/images/avatars/kimberly.png",
-    "assets/images/avatars/ramon.png"
+    "assets/images/avatars/cheddar.png",
+    "assets/images/avatars/domino.png",
+    "assets/images/avatars/pickles.png",
+    "assets/images/avatars/skippy.png",
+    "assets/images/avatars/muffin.png",
+
+    "assets/images/avatars/waffles.png",
+    "assets/images/avatars/pancake.png",
+    "assets/images/avatars/binkly.png",
+    "assets/images/avatars/nacho.png",
+    "assets/images/avatars/gizmo.png",
+    
+    "assets/images/avatars/biscuit.png",
+    "assets/images/avatars/pebbles.png",
+    "assets/images/avatars/wiggles.png"
   ]
 } 
