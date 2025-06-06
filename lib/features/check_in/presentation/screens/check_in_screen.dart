@@ -4,23 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
-import 'package:betpot/features/check_in/data/check_in_state.dart';
+import 'package:betpot/features/check_in/presentation/state/check_in_state.dart';
 import 'package:betpot/features/check_in/presentation/widgets/check_in_button.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
+import 'package:betpot/core/utils/error_handling.dart';
 
 /// Screen for managing bet check-ins
 class CheckInScreen extends StatefulWidget {
   final BetLifecycleService lifecycleService;
-  final BetRepository repository;
+  final String betId;
   final Bet bet;
   final String userId;
+  final Function(CheckInState)? onStateChanged;
 
   const CheckInScreen({
     super.key,
     required this.lifecycleService,
-    required this.repository,
+    required this.betId,
     required this.bet,
     required this.userId,
+    this.onStateChanged,
   });
 
   @override
@@ -30,25 +33,40 @@ class CheckInScreen extends StatefulWidget {
 class _CheckInScreenState extends State<CheckInScreen> {
   late CheckInState _state;
   StreamSubscription<Bet?>? _betSubscription;
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     _state = CheckInState(
-      bet: widget.bet,
-      isWindowExpired: false,
-      isWithinWindow: false,
-      windowStart: widget.bet.windowStart,
-      windowEnd: widget.bet.windowEnd,
-      nextWindowStart: widget.bet.nextWindowStart,
-      status: widget.bet.status,
+      isLoading: false,
+      isWithinWindow: _isWithinWindow(),
+      windowStartTime: widget.bet.windowStart,
+      windowEndTime: widget.bet.windowEnd,
+      completionRatio: widget.bet.completionCount / _getTotalWindows(widget.bet),
       streakCount: widget.bet.streakCount,
       jokerCount: widget.bet.jokerCount,
-      completionCount: widget.bet.completionCount,
-      completedAt: widget.bet.completedAt,
-      failedAt: widget.bet.failedAt,
+      lastCheckInTime: widget.bet.lastCheckIn,
+      hasCheckedInToday: _hasCheckedInToday(),
     );
-    _subscribeToBetUpdates();
+
+    // Listen to bet updates
+    _betSubscription = widget.lifecycleService.getBetStream(widget.betId).listen((bet) {
+      if (bet != null) {
+        setState(() {
+          _state = _state.copyWith(
+            isWithinWindow: _isWithinWindow(),
+            windowStartTime: bet.windowStart,
+            windowEndTime: bet.windowEnd,
+            completionRatio: bet.completionCount / _getTotalWindows(bet),
+            streakCount: bet.streakCount,
+            jokerCount: bet.jokerCount,
+            lastCheckInTime: bet.lastCheckIn,
+            hasCheckedInToday: _hasCheckedInToday(),
+          );
+        });
+      }
+    });
   }
 
   @override
@@ -57,148 +75,102 @@ class _CheckInScreenState extends State<CheckInScreen> {
     super.dispose();
   }
 
-  void _subscribeToBetUpdates() {
-    _betSubscription = widget.lifecycleService
-        .getBetStream(widget.bet.id)
-        .listen((updatedBet) {
-      if (updatedBet != null && mounted) {
-        setState(() {
-          _state = CheckInState(
-            bet: updatedBet,
-            isWindowExpired: _state.isWindowExpired,
-            isWithinWindow: _state.isWithinWindow,
-            windowStart: updatedBet.windowStart,
-            windowEnd: updatedBet.windowEnd,
-            nextWindowStart: updatedBet.nextWindowStart,
-            status: updatedBet.status,
-            streakCount: updatedBet.streakCount,
-            jokerCount: updatedBet.jokerCount,
-            completionCount: updatedBet.completionCount,
-            completedAt: updatedBet.completedAt,
-            failedAt: updatedBet.failedAt,
-          );
-        });
-      }
-    });
+  bool _isWithinWindow() {
+    final now = DateTime.now().toUtc();
+    return now.isAfter(widget.bet.windowStart) && 
+           now.isBefore(widget.bet.windowEnd);
+  }
+
+  bool _hasCheckedInToday() {
+    if (widget.bet.lastCheckIn == null) return false;
+    final now = DateTime.now().toUtc();
+    return widget.bet.lastCheckIn!.isAfter(widget.bet.windowStart) && 
+           widget.bet.lastCheckIn!.isBefore(widget.bet.windowEnd);
   }
 
   Future<void> _handleCheckIn({required bool useJoker}) async {
-    // Prevent multiple check-in attempts while loading
-    if (_state.isLoading) return;
+    if (_isLoading) return; // Prevent multiple check-ins while loading
 
-    if (useJoker) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Use Joker?'),
-          content: const Text(
-            'Using a joker will reset your streak but allow you to check in outside the time window. Are you sure?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Use Joker'),
-            ),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
-    }
-
-    // Set loading state immediately
-    setState(() {
-      _state = _state.copyWith(
-        isLoading: true,
-        error: null,
-      );
-    });
+    setState(() => _isLoading = true);
 
     try {
+      // Optimistically update UI
+      final optimisticState = _state.copyWith(
+        isLoading: true,
+        lastCheckInTime: DateTime.now().toUtc(),
+        hasCheckedInToday: true, // Optimistically set to true
+      );
+      widget.onStateChanged?.call(optimisticState);
+
+      // Perform check-in
       final checkIn = await widget.lifecycleService.performCheckIn(
-        widget.bet.id,
+        widget.betId,
         widget.userId,
       );
 
-      if (!mounted) return;
+      // Get updated bet state
+      final updatedBet = await widget.lifecycleService.repository.getBet(widget.betId);
+      if (updatedBet == null) {
+        throw AppError.notFound('Bet not found after check-in');
+      }
 
-      // Get the latest check-in to compare
-      final latestCheckIn = await widget.repository.getLatestCheckIn(widget.bet.id);
-      final isDuplicate = latestCheckIn != null && 
-          latestCheckIn.timestamp.isAfter(_state.windowStart) && 
-          latestCheckIn.timestamp.isBefore(_state.windowEnd);
+      // Update UI with actual result
+      final newState = _state.copyWith(
+        isLoading: false,
+        completionRatio: updatedBet.completionCount / _getTotalWindows(updatedBet),
+        streakCount: updatedBet.streakCount,
+        jokerCount: updatedBet.jokerCount,
+        lastCheckInTime: updatedBet.lastCheckIn,
+        hasCheckedInToday: checkIn.isSuccessful,
+      );
+      widget.onStateChanged?.call(newState);
 
-      // Update state to reflect the check-in
-      setState(() {
-        _state = _state.copyWith(
-          isLoading: false,
-          // If the check-in was successful, update window status
-          isWithinWindow: checkIn.status == CheckInStatus.success,
-          // If we got a duplicate check-in, show error
-          error: isDuplicate ? 'You have already checked in for this window' : null,
-        );
-      });
-
-      // Show error message if it was a duplicate check-in
-      if (isDuplicate) {
+      // Show success feedback
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('You have already checked in for this window'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text(checkIn.isSuccessful 
+              ? 'Check-in successful! Keep up the good work! 🎉'
+              : 'Check-in recorded with joker. Stay on track! 🎯'),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
     } catch (e) {
-      if (!mounted) return;
-      
-      setState(() {
-        _state = _state.copyWith(
-          isLoading: false,
-          error: e.toString(),
-        );
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          duration: const Duration(seconds: 2),
-        ),
+      // Revert optimistic update on error
+      final errorState = _state.copyWith(
+        isLoading: false,
+        error: e.toString(),
       );
+      widget.onStateChanged?.call(errorState);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Check-in failed: ${e.toString()}'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'Retry',
+              onPressed: () => _handleCheckIn(useJoker: false),
+              textColor: Theme.of(context).colorScheme.onError,
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
-  Widget _buildStatCard({
-    required IconData icon,
-    required String label,
-    required String value,
-    required Color color,
-  }) {
-    return Card(
-      color: color.withOpacity(0.1),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          children: [
-            Icon(icon, color: color),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
+  int _getTotalWindows(Bet bet) {
+    return bet.frequency == BetFrequency.daily 
+      ? bet.durationInWeeks * 7 
+      : bet.durationInWeeks;
   }
 
   @override
@@ -207,111 +179,112 @@ class _CheckInScreenState extends State<CheckInScreen> {
       appBar: AppBar(
         title: const Text('Check In'),
       ),
-      body: _state.isLoading
+      body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.bet.challengeText,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildStatCard(
-                                  icon: Icons.local_fire_department,
-                                  label: 'Streak',
-                                  value: '${_state.streakCount}',
-                                  color: Colors.orange,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: _buildStatCard(
-                                  icon: Icons.star,
-                                  label: 'Jokers',
-                                  value: '${_state.jokerCount}',
-                                  color: Colors.amber,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_state.isCompleted || _state.hasFailed) ...[
-                            const SizedBox(height: 16),
-                            Card(
-                              color: _state.isCompleted
-                                  ? Colors.green.withOpacity(0.1)
-                                  : Colors.red.withOpacity(0.1),
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      _state.isCompleted
-                                          ? Icons.emoji_events
-                                          : Icons.warning,
-                                      color: _state.isCompleted
-                                          ? Colors.green
-                                          : Colors.red,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        _state.isCompleted
-                                            ? 'Challenge completed! 🎉'
-                                            : 'Challenge failed 😔',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              color: _state.isCompleted
-                                                  ? Colors.green
-                                                  : Colors.red,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                  // Challenge text
+                  Text(
+                    widget.bet.challengeText,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-                  if (_state.isActive)
-                    CheckInButton(
-                      onCheckIn: _handleCheckIn,
-                      canUseJoker: _state.jokerCount > 0,
-                      isWithinWindow: _state.isWithinWindow,
-                      timeUntilWindow: _state.timeUntilWindow,
-                      timeRemaining: _state.timeRemaining,
-                      windowDescription: _state.windowDescription,
-                      isLoading: _state.isLoading,
+
+                  // Progress section
+                  _buildStatCard(
+                    title: 'Progress',
+                    child: Column(
+                      children: [
+                        LinearProgressIndicator(
+                          value: _state.completionRatio,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${(_state.completionRatio * 100).round()}% Complete',
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Stats section
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildStatCard(
+                          title: 'Streak',
+                          child: Text(
+                            '${_state.streakCount} days',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildStatCard(
+                          title: 'Jokers',
+                          child: Text(
+                            '${_state.jokerCount} left',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Check-in button
+                  CheckInButton(
+                    isWithinWindow: _state.isWithinWindow,
+                    isLoading: _isLoading,
+                    onCheckIn: _handleCheckIn,
+                    timeUntilWindow: _state.timeRemaining,
+                    timeRemaining: _state.timeRemaining,
+                    windowDescription: _state.windowDescription,
+                  ),
                   if (_state.error != null) ...[
                     const SizedBox(height: 16),
                     Text(
                       _state.error!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildStatCard({
+    required String title,
+    required Widget child,
+  }) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            child,
+          ],
+        ),
+      ),
     );
   }
 } 

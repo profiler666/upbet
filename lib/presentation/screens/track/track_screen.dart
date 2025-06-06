@@ -202,9 +202,9 @@ class _TrackScreenState extends State<TrackScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: ActiveBetCard(
                         bet: bet,
-                        onCheckIn: () async {
+                        onCheckIn: (String betId) async {
                           try {
-                            await widget.betService.performCheckIn(bet.id, widget.userId);
+                            await widget.betService.performCheckIn(betId, widget.userId);
                           } catch (e) {
                             if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(

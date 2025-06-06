@@ -13,7 +13,7 @@ import 'dart:math';
 /// A card widget for displaying an active bet with check-in controls
 class ActiveBetCard extends StatefulWidget {
   final Bet bet;
-  final Future<void> Function() onCheckIn;
+  final Future<void> Function(String) onCheckIn;
   final VoidCallback onAddReward;
   final RewardService rewardService;
   final UserRepository userRepository;
@@ -59,34 +59,33 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
       return;
     }
 
+    // Immediately update UI state
     setState(() {
       _isCheckingIn = true;
       _error = null;
+      _optimisticBet = _calculateOptimisticUpdate(_currentBet);
     });
 
     try {
-      final optimisticBet = _calculateOptimisticUpdate(_currentBet);
-      setState(() {
-        _optimisticBet = optimisticBet;
-      });
-
-      await widget.onCheckIn();
+      await widget.onCheckIn(_currentBet.id);
     } catch (e) {
-      setState(() {
-        _optimisticBet = null;
-        _error = e.toString();
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
+      if (mounted) {
+        setState(() {
+          _optimisticBet = null;
+          _error = e.toString();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
           _isCheckingIn = false;
-          _optimisticBet = null;
+          // Don't reset _optimisticBet here as it will be updated by the stream
         });
       }
     }
@@ -141,6 +140,28 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     return 'Less than a minute left';
   }
 
+  String _getWindowStatusMessage(bool isInWindow, DateTime windowStart, DateTime windowEnd) {
+    final now = DateTime.now();
+    if (isInWindow) {
+      return _getTimeRemainingMessage(windowEnd);
+    } else {
+      // For closed window, show when it reopens
+      final timeUntilStart = windowStart.difference(now);
+      if (timeUntilStart.inDays > 0) {
+        final hours = timeUntilStart.inHours.remainder(24);
+        if (hours > 0) return 'Opens in ${timeUntilStart.inDays}d ${hours}h';
+        return 'Opens in ${timeUntilStart.inDays}d';
+      }
+      if (timeUntilStart.inHours > 0) {
+        final minutes = timeUntilStart.inMinutes.remainder(60);
+        if (minutes > 0) return 'Opens in ${timeUntilStart.inHours}h ${minutes}m';
+        return 'Opens in ${timeUntilStart.inHours}h';
+      }
+      if (timeUntilStart.inMinutes > 0) return 'Opens in ${timeUntilStart.inMinutes}m';
+      return 'Opens soon';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -152,247 +173,195 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     final totalWindows = _currentBet.durationInWeeks * 
         (_currentBet.frequency == BetFrequency.daily ? 7 : 1);
     final progress = _currentBet.completionCount / totalWindows;
+    
+    // DESIGN NOTE: Bet status (active/failed/completed) is not shown in the card
+    // because it's already implied by the track screen's current filter.
+    // The track screen shows bets in separate tabs (Active, Completed, Failed),
+    // so showing the status in the card would be redundant.
+    // This helps maintain a cleaner, more focused UI.
+
+    // Debug prints
+    print('Bet Progress Debug:');
+    print('  Bet ID: ${_currentBet.id}');
+    print('  Frequency: ${_currentBet.frequency}');
+    print('  Duration (weeks): ${_currentBet.durationInWeeks}');
+    print('  Total Windows: $totalWindows');
+    print('  Completion Count: ${_currentBet.completionCount}');
+    print('  Progress: $progress');
+
+    // Calculate if button should be enabled
+    final canCheckIn = isInWindow && !hasCheckedIn && !_isCheckingIn;
 
     return Card(
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // First row: Category and Info icon
+            // Top Row: Category and Info Button
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Category pill
+                // Category Pill
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceVariant,
+                    color: theme.colorScheme.primaryContainer.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text(
-                    _currentBet.category.name.toUpperCase(),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _getCategoryIcon(_currentBet.category),
+                        size: 16,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _currentBet.category.name.toUpperCase(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                // Info icon
+                // Info Button
                 IconButton(
                   icon: const Icon(Icons.info_outline),
-                  onPressed: () => _showBetDetails(context),
-                  tooltip: 'View bet details',
-                  visualDensity: VisualDensity.compact,
+                  onPressed: () {
+                    // TODO: Navigate to bet progress screen
+                  },
+                  tooltip: 'View bet progress',
+                  style: IconButton.styleFrom(
+                    foregroundColor: theme.colorScheme.primary,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            // Second row: Title
+            const SizedBox(height: 12),
+
+            // Challenge Title
             Text(
               _currentBet.challengeText,
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w600,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 16),
-            // Progress section
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+
+            // Progress Bar
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Stats Row: Completion Ratio, Streak, Jokers
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Progress Bar
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    backgroundColor: theme.colorScheme.surfaceVariant,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      _optimisticBet != null 
-                          ? theme.colorScheme.primary.withOpacity(0.7)
-                          : theme.colorScheme.primary,
-                    ),
-                    minHeight: 8,
+                // Completion Ratio
+                Text(
+                  '$_currentBet.completionCount/$totalWindows days',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 12),
-                // Progress Stats Row with optimistic updates
-                Row(
-                  children: [
-                    // Progress Ratio
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceVariant,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '${_currentBet.completionCount}/$totalWindows ${_currentBet.frequency == BetFrequency.daily ? 'days' : 'weeks'}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Streak Counter with optimistic update
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer.withOpacity(0.7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.local_fire_department,
-                            size: 16,
-                            color: theme.colorScheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${_currentBet.streakCount}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: theme.colorScheme.onErrorContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    // Joker Counter with optimistic update
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.secondaryContainer.withOpacity(0.7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.casino_outlined,
-                            size: 16,
-                            color: theme.colorScheme.onSecondaryContainer,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${_currentBet.jokerCount}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: theme.colorScheme.onSecondaryContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                // Streak Counter
+                _StatPill(
+                  icon: '🔥',
+                  label: '${_currentBet.streakCount}',
+                  tooltip: 'Current streak',
+                ),
+                // Joker Counter
+                _StatPill(
+                  icon: '🃏',
+                  label: '${_currentBet.jokerCount}',
+                  tooltip: 'Available jokers',
                 ),
               ],
             ),
             const SizedBox(height: 16),
 
-            // Check-in Section with optimistic updates
+            // Reward Actions Row
+            Row(
+              children: [
+                _ActionButton(
+                  icon: Icons.card_giftcard,
+                  label: 'View Rewards (${_currentBet.rewardCount})',
+                  onTap: () {
+                    // TODO: Navigate to rewards list
+                  },
+                  tooltip: 'View ${_currentBet.rewardCount} rewards',
+                ),
+                const SizedBox(width: 8),
+                _ActionButton(
+                  icon: Icons.add,
+                  label: 'Add Reward',
+                  onTap: () {
+                    // TODO: Open add reward dialog
+                  },
+                  tooltip: 'Add reward',
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Check-in Button (only for active bets)
             if (_currentBet.status == BetStatus.active) ...[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Check-in Button - Using elevated button for primary action
-                  ElevatedButton.icon(
-                    onPressed: (isInWindow && !hasCheckedIn && !_isCheckingIn) ? _handleCheckIn : null,
-                    icon: _isCheckingIn 
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                theme.colorScheme.onPrimary,
-                              ),
-                            ),
-                          )
-                        : const Icon(Icons.check_circle_outline),
-                    label: Text(_isCheckingIn ? 'Checking In...' : 'Check In'),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: _error != null 
-                          ? theme.colorScheme.errorContainer
-                          : _optimisticBet != null 
-                              ? theme.colorScheme.primary.withOpacity(0.7)
-                              : theme.colorScheme.primary,
-                      foregroundColor: _error != null 
-                          ? theme.colorScheme.onErrorContainer
-                          : theme.colorScheme.onPrimary,
-                      elevation: 2,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      _error!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.error,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  // Check-in Window Info
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: theme.colorScheme.outlineVariant,
-                        width: 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.access_time,
-                              size: 16,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Check-in Window',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Closes in ${_getTimeRemainingMessage(_currentBet.windowEnd)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+              SizedBox(
+                width: double.infinity,
+                height: 40,
+                child: FilledButton.icon(
+                  onPressed: _isCheckingIn ? null : () => _handleCheckIn(),
+                  icon: _isCheckingIn 
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Next window opens at ${TimeOfDay.fromDateTime(_currentBet.windowStart).format(context)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
+                        )
+                      : const Icon(Icons.check_circle_outline, size: 20),
+                  label: Text(
+                    _isCheckingIn ? 'Checking in...' : 'Check in',
+                    style: const TextStyle(fontSize: 16),
                   ),
-                ],
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isInWindow 
+                        ? theme.colorScheme.primary 
+                        : theme.colorScheme.error,
+                    foregroundColor: theme.colorScheme.onPrimary,
+                  ),
+                ),
               ),
+              const SizedBox(height: 8),
             ],
+
+            // Window Status Message
+            Center(
+              child: Text(
+                _getWindowStatusMessage(isInWindow, _currentBet.windowStart, _currentBet.windowEnd),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -401,16 +370,140 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
 
   IconData _getCategoryIcon(BetCategory category) {
     switch (category) {
-      case BetCategory.routine: return Icons.repeat;
-      case BetCategory.nutrition: return Icons.restaurant;
-      case BetCategory.wellness: return Icons.favorite;
-      case BetCategory.finances: return Icons.attach_money;
-      case BetCategory.creativity: return Icons.palette;
-      default: return Icons.help_outline;
+      case BetCategory.routine:
+        return Icons.repeat;
+      case BetCategory.nutrition:
+        return Icons.restaurant;
+      case BetCategory.wellness:
+        return Icons.favorite;
+      case BetCategory.finances:
+        return Icons.attach_money;
+      case BetCategory.creativity:
+        return Icons.palette;
+      default:
+        return Icons.help_outline;
     }
   }
 
   void _showBetDetails(BuildContext context) {
     // Implement the logic to show bet details
+  }
+
+  void _showRewardList(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.9,
+        expand: false,
+        builder: (context, scrollController) => RewardList(
+          betId: _currentBet.id,
+          rewardService: widget.rewardService,
+          userRepository: widget.userRepository,
+        ),
+      ),
+    );
+  }
+}
+
+// Purpose: Consistent styling for action buttons
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final String tooltip;
+
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Purpose: Consistent styling for stat pills
+class _StatPill extends StatelessWidget {
+  final String icon;
+  final String label;
+  final String tooltip;
+
+  const _StatPill({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: Colors.transparent,
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 16)),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 } 

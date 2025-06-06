@@ -482,4 +482,64 @@ class FirestoreBetRepository implements BetRepository {
             .map((doc) => Bet.fromFirestore(doc))
             .toList());
   }
+
+  @override
+  Future<T> runTransaction<T>(Future<T> Function(BetTransaction transaction) action) async {
+    return _firestore.runTransaction((firestoreTransaction) async {
+      final transaction = _FirestoreBetTransaction(firestoreTransaction, _firestore.collection(_collection), _firestore.collection(_checkInsCollection));
+      return action(transaction);
+    });
+  }
+}
+
+class _FirestoreBetTransaction implements BetTransaction {
+  final Transaction _transaction;
+  final CollectionReference<Map<String, dynamic>> _bets;
+  final CollectionReference<Map<String, dynamic>> _checkIns;
+
+  _FirestoreBetTransaction(
+    this._transaction,
+    this._bets,
+    this._checkIns,
+  );
+
+  @override
+  Future<Bet?> getBet(String betId) async {
+    final doc = await _transaction.get(_bets.doc(betId));
+    if (!doc.exists) return null;
+    return Bet.fromFirestore(doc);
+  }
+
+  @override
+  Future<CheckIn?> getLatestCheckIn(String betId) async {
+    // Get the latest check-in document ID first
+    final querySnapshot = await _checkIns
+      .where('betId', isEqualTo: betId)
+      .orderBy('timestamp', descending: true)
+      .limit(1)
+      .get();
+    
+    if (querySnapshot.docs.isEmpty) return null;
+    
+    // Then get the document within the transaction
+    final doc = await _transaction.get(_checkIns.doc(querySnapshot.docs.first.id));
+    if (!doc.exists) return null;
+    return CheckIn.fromFirestore(doc);
+  }
+
+  @override
+  Future<void> addCheckIn(String betId, CheckIn checkIn) async {
+    await _transaction.set(
+      _checkIns.doc(checkIn.id),
+      checkIn.toFirestore(),
+    );
+  }
+
+  @override
+  Future<void> updateBet(Bet bet) async {
+    await _transaction.update(
+      _bets.doc(bet.id),
+      bet.toFirestore(),
+    );
+  }
 } 

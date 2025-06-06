@@ -21,9 +21,9 @@ class CheckInFeature {
   /// Create a check-in screen for a bet
   Widget createScreen(Bet bet) {
     return CheckInScreen(
+      betId: bet.id,
       bet: bet,
       lifecycleService: _lifecycleService,
-      repository: _repository,
       userId: _userId,
     );
   }

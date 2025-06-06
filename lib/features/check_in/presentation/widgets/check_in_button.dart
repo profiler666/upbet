@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:betpot/features/check_in/data/check_in_state.dart';
 
 /// Button for checking in to a bet within its time window
 class CheckInButton extends StatelessWidget {
   final Function({required bool useJoker}) onCheckIn;
-  final bool canUseJoker;
   final bool isWithinWindow;
   final Duration timeUntilWindow;
   final Duration timeRemaining;
@@ -14,7 +12,6 @@ class CheckInButton extends StatelessWidget {
   const CheckInButton({
     super.key,
     required this.onCheckIn,
-    required this.canUseJoker,
     required this.isWithinWindow,
     required this.timeUntilWindow,
     required this.timeRemaining,
@@ -25,7 +22,6 @@ class CheckInButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Window status card
         Card(
@@ -60,7 +56,7 @@ class CheckInButton extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Regular check-in button
+        // Check-in button
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
@@ -84,35 +80,6 @@ class CheckInButton extends StatelessWidget {
             ),
           ),
         ),
-
-        // Joker button (if available)
-        if (canUseJoker && !isWithinWindow) ...[
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed: isLoading ? null : () => onCheckIn(useJoker: true),
-              icon: const Icon(Icons.star, color: Colors.amber),
-              label: const Text(
-                'Use Joker to Check In',
-                style: TextStyle(fontSize: 16),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.amber,
-                side: const BorderSide(color: Colors.amber),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Using a joker will reset your streak but allow you to check in outside the time window.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Colors.grey[600],
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
       ],
     );
   }

@@ -77,4 +77,22 @@ abstract class BetRepository {
 
   /// Get a stream of all active bets for a user
   Stream<List<Bet>> getActiveBetsStream(String userId);
+
+  /// Run a transaction for atomic updates
+  Future<T> runTransaction<T>(Future<T> Function(BetTransaction transaction) action);
+}
+
+/// Interface for bet transactions
+abstract class BetTransaction {
+  /// Get a bet within the transaction
+  Future<Bet?> getBet(String betId);
+  
+  /// Get the latest check-in within the transaction
+  Future<CheckIn?> getLatestCheckIn(String betId);
+  
+  /// Add a check-in within the transaction
+  Future<void> addCheckIn(String betId, CheckIn checkIn);
+  
+  /// Update a bet within the transaction
+  Future<void> updateBet(Bet bet);
 } 
