@@ -74,4 +74,7 @@ abstract class BetRepository {
   /// This is used to trigger immediate UI updates after operations
   /// like check-ins or window transitions
   Future<void> forceRefreshBet(Bet bet);
+
+  /// Get a stream of all active bets for a user
+  Stream<List<Bet>> getActiveBetsStream(String userId);
 } 

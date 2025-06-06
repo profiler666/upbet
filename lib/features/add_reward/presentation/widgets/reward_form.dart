@@ -32,14 +32,12 @@ class RewardForm extends StatefulWidget {
 class _RewardFormState extends State<RewardForm> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
-  final _descriptionController = TextEditingController();
   category.RewardCategory _category = category.RewardCategory.selfCare;
   String? _error;
 
   @override
   void dispose() {
     _titleController.dispose();
-    _descriptionController.dispose();
     super.dispose();
   }
 
@@ -83,7 +81,7 @@ class _RewardFormState extends State<RewardForm> {
         betId: widget.betId,
         userId: widget.userId,
         title: _titleController.text,
-        description: _descriptionController.text,
+        description: '', // Empty description
         category: _category,
         createdAt: DateTime.now(),
       );
@@ -130,25 +128,6 @@ class _RewardFormState extends State<RewardForm> {
                 tooltip: 'Randomize reward',
               ),
             ],
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _descriptionController,
-            decoration: const InputDecoration(
-              labelText: 'Description',
-              hintText: 'Describe the reward in detail...',
-              border: OutlineInputBorder(),
-            ),
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Description is required';
-              }
-              if (value.length > 500) {
-                return 'Description cannot exceed 500 characters';
-              }
-              return null;
-            },
-            maxLines: 3,
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<category.RewardCategory>(

@@ -17,12 +17,13 @@ import '../../domain/auth/models/auth_state.dart';
 import '../../domain/user/repositories/user_repository.dart';
 import 'package:provider/provider.dart';
 import 'package:betpot/features/add_reward/data/add_reward_state.dart';
+import 'app_theme.dart';  // Add this import for AppColors
 
 // Navigation helper methods
 extension NavigationHelper on BuildContext {
   void navigateToCreateBet() => push('/create-bet');
   void navigateToJoinBet() => go('/join');
-  void navigateToBetDetails(String betId) => push('/bet/$betId');
+  void navigateToBetDetails(String betId, {bool isOwnBet = false}) => push('/bet/$betId', extra: {'isOwnBet': isOwnBet});
   void navigateToAddReward(String betId) => push('/bet/$betId/rewards');
   void navigateToFriendProfile(String userId) => push('/friends/$userId');
   void navigateToSettings() => push('/settings');
@@ -147,8 +148,8 @@ class _MainShellState extends State<MainShell> {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
+            icon: Icon(Icons.explore_outlined),
+            selectedIcon: Icon(Icons.explore),
             label: 'Explore',
           ),
           NavigationDestination(
@@ -157,8 +158,8 @@ class _MainShellState extends State<MainShell> {
             label: 'Track',
           ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle_outline),
-            selectedIcon: Icon(Icons.add_circle),
+            icon: Icon(Icons.door_front_door_outlined),
+            selectedIcon: Icon(Icons.door_front_door),
             label: 'Join',
           ),
           NavigationDestination(
@@ -244,7 +245,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
                 const Icon(Icons.error_outline, color: Colors.red, size: 48),
                 const SizedBox(height: 16),
                 Text(
-                  'Error: ${authSnapshot.error}',
+                  'Error: ${authSnapshot.error}',
                   style: const TextStyle(color: Colors.red),
                   textAlign: TextAlign.center,
                 ),
@@ -265,7 +266,13 @@ class _AuthWrapperState extends State<AuthWrapper> {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 16),
-                Text('Setting up your account...'),
+                Text(
+                  'Loading...',
+                  style: TextStyle(
+                    color: Color(0x99222B45),  // AppColors.onBackgroundMuted value
+                    fontSize: 16,
+                  ),
+                ),
               ],
             ),
           );
@@ -273,7 +280,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
         final authState = authSnapshot.data!;
         if (!authState.isAuthenticated) {
-          // If we get here, it means sign in failed
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -306,7 +312,13 @@ class _AuthWrapperState extends State<AuthWrapper> {
                   children: [
                     CircularProgressIndicator(),
                     SizedBox(height: 16),
-                    Text('Setting up your profile...'),
+                    Text(
+                      'Loading...',
+                      style: TextStyle(
+                        color: Color(0x99222B45),  // AppColors.onBackgroundMuted value
+                        fontSize: 16,
+                      ),
+                    ),
                   ],
                 ),
               );
@@ -380,6 +392,7 @@ GoRouter createAppRouter({
                   authenticatedBuilder: (userId) => ViewProgressScreen(
                     betId: state.pathParameters['id']!,
                     repository: betRepository,
+                    isOwnBet: (state.extra as Map<String, dynamic>?)?['isOwnBet'] ?? false,
                   ),
                 ),
                 routes: [
@@ -461,6 +474,7 @@ GoRouter createAppRouter({
                   authenticatedBuilder: (userId) => ViewProgressScreen(
                     betId: state.pathParameters['friendId']!,
                     repository: betRepository,
+                    isOwnBet: false,  // Always false for friend's bets
                   ),
                 ),
               ),

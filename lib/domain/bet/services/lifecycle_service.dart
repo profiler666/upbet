@@ -266,14 +266,28 @@ class BetLifecycleService {
       windowDuration
     );
 
+    // Create a check-in record for the joker usage
+    final checkIn = CheckIn(
+      id: const Uuid().v4(),
+      betId: bet.id,
+      userId: bet.participantId,
+      timestamp: now,
+      status: CheckInStatus.joker,
+      windowStart: bet.windowStart,
+      windowEnd: bet.windowEnd,
+    );
+
+    // Save check-in to repository
+    await _repository.addCheckIn(bet.id, checkIn);
+
     // Use a joker for the missed window and update window times
-    // Reset streak but keep completion count the same
     final updatedBet = bet.copyWith(
       jokerCount: bet.jokerCount - 1,
       streakCount: 0,  // Reset streak when using joker
       windowStart: bet.nextWindowStart,
       windowEnd: nextWindowEnd,
       nextWindowStart: nextNextWindowStart,
+      lastCheckIn: now,  // Update last check-in time
     );
     await _repository.updateBet(updatedBet);
     return true;
@@ -466,7 +480,19 @@ class BetLifecycleService {
   /// 
   /// Returns a stream that emits the bet whenever it is updated
   Stream<Bet?> getBetStream(String betId) {
-    return _repository.getBetStream(betId);
+    return _repository.getBetStream(betId).asyncMap((bet) async {
+      if (bet == null || bet.status != BetStatus.active) {
+        return bet;
+      }
+
+      // Check window expiration for active bets
+      final wasUpdated = await _handleExpiredWindow(bet);
+      if (wasUpdated) {
+        // Get the updated bet after window expiration handling
+        return await _repository.getBet(betId);
+      }
+      return bet;
+    });
   }
 
   /// Get a stream of public bets
@@ -598,6 +624,27 @@ class BetLifecycleService {
     
     // Now yield the stream of updated bets
     yield* _repository.getActiveBets(userId);
+  }
+
+  /// Get a stream of all active bets for a user
+  Stream<List<Bet>> getActiveBetsStream(String userId) {
+    return _repository.getActiveBetsStream(userId).asyncMap((bets) async {
+      final updatedBets = <Bet>[];
+      for (final bet in bets) {
+        // Check window expiration for each active bet
+        final wasUpdated = await _handleExpiredWindow(bet);
+        if (wasUpdated) {
+          // Get the updated bet after window expiration handling
+          final updatedBet = await _repository.getBet(bet.id);
+          if (updatedBet != null) {
+            updatedBets.add(updatedBet);
+          }
+        } else {
+          updatedBets.add(bet);
+        }
+      }
+      return updatedBets;
+    });
   }
 
   /// Get a bet by invite code

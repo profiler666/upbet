@@ -14,7 +14,6 @@ class RewardList extends StatelessWidget {
   final String betId;
   final RewardService _rewardService;
   final UserRepository _userRepository;
-  final VoidCallback? onAddReward;
   final bool isCompact;
 
   const RewardList({
@@ -22,7 +21,6 @@ class RewardList extends StatelessWidget {
     required this.betId,
     required RewardService rewardService,
     required UserRepository userRepository,
-    this.onAddReward,
     this.isCompact = false,
   })  : _rewardService = rewardService,
         _userRepository = userRepository;
@@ -71,10 +69,7 @@ class RewardList extends StatelessWidget {
         final rewards = snapshot.data!;
         
         if (rewards.isEmpty) {
-          return _EmptyRewardList(
-            onAddReward: onAddReward,
-            isCompact: isCompact,
-          );
+          return _EmptyRewardList(isCompact: isCompact);
         }
 
         return ListView.separated(
@@ -90,7 +85,6 @@ class RewardList extends StatelessWidget {
             final reward = rewards[index];
             return _RewardListItem(
               reward: reward,
-              onAddReward: onAddReward,
               isCompact: isCompact,
             );
           },
@@ -101,11 +95,9 @@ class RewardList extends StatelessWidget {
 }
 
 class _EmptyRewardList extends StatelessWidget {
-  final VoidCallback? onAddReward;
   final bool isCompact;
 
   const _EmptyRewardList({
-    required this.onAddReward,
     required this.isCompact,
   });
 
@@ -130,20 +122,6 @@ class _EmptyRewardList extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (onAddReward != null) ...[
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: onAddReward,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.add, size: 18),
-                    const SizedBox(width: 8),
-                    const Text('Add Reward'),
-                  ],
-                ),
-              ),
-            ],
           ],
         ),
       );
@@ -171,20 +149,6 @@ class _EmptyRewardList extends StatelessWidget {
             ),
             textAlign: TextAlign.center,
           ),
-          if (onAddReward != null) ...[
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: onAddReward,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.add),
-                  const SizedBox(width: 8),
-                  const Text('Add First Reward'),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -193,12 +157,10 @@ class _EmptyRewardList extends StatelessWidget {
 
 class _RewardListItem extends StatelessWidget {
   final Reward reward;
-  final VoidCallback? onAddReward;
   final bool isCompact;
 
   const _RewardListItem({
     required this.reward,
-    required this.onAddReward,
     required this.isCompact,
   });
 
@@ -208,50 +170,40 @@ class _RewardListItem extends StatelessWidget {
     final userRepository = (context.findAncestorWidgetOfExactType<RewardList>() as RewardList)._userRepository;
 
     if (isCompact) {
-      return InkWell(
-        onTap: onAddReward,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                _getCategoryIcon(reward.category),
-                size: 20,
-                color: _getCategoryColor(reward.category, theme),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      reward.title,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _getCategoryIcon(reward.category),
+              size: 20,
+              color: _getCategoryColor(reward.category, theme),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    reward.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w500,
                     ),
-                    Text(
-                      reward.category.name,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  ),
+                  Text(
+                    reward.category.name,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              if (onAddReward != null)
-                Icon(
-                  Icons.add_circle_outline,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
@@ -325,27 +277,6 @@ class _RewardListItem extends StatelessWidget {
               ),
             ],
           ),
-          if (onAddReward != null) ...[
-            const SizedBox(height: 12),
-            const Divider(),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FilledButton(
-                  onPressed: onAddReward,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.add, size: 18),
-                      const SizedBox(width: 8),
-                      const Text('Add Reward'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

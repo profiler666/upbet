@@ -470,4 +470,16 @@ class FirestoreBetRepository implements BetRepository {
       throw AppError.network('Failed to refresh bet', e);
     }
   }
+
+  @override
+  Stream<List<Bet>> getActiveBetsStream(String userId) {
+    return _firestore
+        .collection(_collection)
+        .where('participantId', isEqualTo: userId)
+        .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => Bet.fromFirestore(doc))
+            .toList());
+  }
 } 

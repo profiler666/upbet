@@ -34,7 +34,6 @@ class RewardListScreen extends StatelessWidget {
         betId: betId,
         rewardService: rewardService,
         userRepository: userRepository,
-        onAddReward: () => context.push('/bet/$betId/rewards/add'),
       ),
     );
   }

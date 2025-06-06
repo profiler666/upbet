@@ -1,19 +1,24 @@
 import 'dart:async';
+import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
+import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
 import 'package:betpot/features/check_in/data/check_in_state.dart';
 import 'package:betpot/features/check_in/presentation/widgets/check_in_button.dart';
+import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 
 /// Screen for managing bet check-ins
 class CheckInScreen extends StatefulWidget {
   final BetLifecycleService lifecycleService;
+  final BetRepository repository;
   final Bet bet;
   final String userId;
 
   const CheckInScreen({
     super.key,
     required this.lifecycleService,
+    required this.repository,
     required this.bet,
     required this.userId,
   });
@@ -78,6 +83,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
   }
 
   Future<void> _handleCheckIn({required bool useJoker}) async {
+    // Prevent multiple check-in attempts while loading
+    if (_state.isLoading) return;
+
     if (useJoker) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -101,6 +109,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
       if (confirmed != true) return;
     }
 
+    // Set loading state immediately
     setState(() {
       _state = _state.copyWith(
         isLoading: true,
@@ -109,45 +118,53 @@ class _CheckInScreenState extends State<CheckInScreen> {
     });
 
     try {
-      await widget.lifecycleService.performCheckIn(
+      final checkIn = await widget.lifecycleService.performCheckIn(
         widget.bet.id,
         widget.userId,
       );
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Row(
-            children: [
-              Icon(
-                Icons.check_circle,
-                color: Colors.white,
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text('Check-in successful! 🔥'),
-              ),
-            ],
-          ),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
+      // Get the latest check-in to compare
+      final latestCheckIn = await widget.repository.getLatestCheckIn(widget.bet.id);
+      final isDuplicate = latestCheckIn != null && 
+          latestCheckIn.timestamp.isAfter(_state.windowStart) && 
+          latestCheckIn.timestamp.isBefore(_state.windowEnd);
 
+      // Update state to reflect the check-in
       setState(() {
         _state = _state.copyWith(
-          error: e.toString(),
           isLoading: false,
+          // If the check-in was successful, update window status
+          isWithinWindow: checkIn.status == CheckInStatus.success,
+          // If we got a duplicate check-in, show error
+          error: isDuplicate ? 'You have already checked in for this window' : null,
+        );
+      });
+
+      // Show error message if it was a duplicate check-in
+      if (isDuplicate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('You have already checked in for this window'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      
+      setState(() {
+        _state = _state.copyWith(
+          isLoading: false,
+          error: e.toString(),
         );
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(e.toString()),
-          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
         ),
       );
     }
