@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Button for checking in to a bet within its time window
 class CheckInButton extends StatelessWidget {
-  final Function({required bool useJoker}) onCheckIn;
+  final VoidCallback onCheckIn;  // Simplified to just a callback
   final bool isWithinWindow;
   final Duration timeUntilWindow;
   final Duration timeRemaining;
@@ -60,9 +60,7 @@ class CheckInButton extends StatelessWidget {
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: isWithinWindow && !isLoading
-                ? () => onCheckIn(useJoker: false)
-                : null,
+            onPressed: isWithinWindow && !isLoading ? onCheckIn : null,
             icon: Icon(
               isWithinWindow ? Icons.check_circle : Icons.schedule,
               color: Colors.white,

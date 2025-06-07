@@ -88,8 +88,8 @@ class _CheckInScreenState extends State<CheckInScreen> {
            widget.bet.lastCheckIn!.isBefore(widget.bet.windowEnd);
   }
 
-  Future<void> _handleCheckIn({required bool useJoker}) async {
-    if (_isLoading) return; // Prevent multiple check-ins while loading
+  Future<void> _handleCheckIn() async {
+    if (_isLoading) return;
 
     setState(() => _isLoading = true);
 
@@ -98,7 +98,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
       final optimisticState = _state.copyWith(
         isLoading: true,
         lastCheckInTime: DateTime.now().toUtc(),
-        hasCheckedInToday: true, // Optimistically set to true
+        hasCheckedInToday: true,
       );
       widget.onStateChanged?.call(optimisticState);
 
@@ -108,20 +108,11 @@ class _CheckInScreenState extends State<CheckInScreen> {
         widget.userId,
       );
 
-      // Get updated bet state
-      final updatedBet = await widget.lifecycleService.repository.getBet(widget.betId);
-      if (updatedBet == null) {
-        throw AppError.notFound('Bet not found after check-in');
-      }
-
       // Update UI with actual result
       final newState = _state.copyWith(
         isLoading: false,
-        completionRatio: updatedBet.completionCount / _getTotalWindows(updatedBet),
-        streakCount: updatedBet.streakCount,
-        jokerCount: updatedBet.jokerCount,
-        lastCheckInTime: updatedBet.lastCheckIn,
-        hasCheckedInToday: checkIn.isSuccessful,
+        lastCheckInTime: checkIn.timestamp,
+        hasCheckedInToday: true,
       );
       widget.onStateChanged?.call(newState);
 
@@ -129,34 +120,67 @@ class _CheckInScreenState extends State<CheckInScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(checkIn.isSuccessful 
-              ? 'Check-in successful! Keep up the good work! 🎉'
-              : 'Check-in recorded with joker. Stay on track! 🎯'),
-            duration: const Duration(seconds: 2),
+            content: const Text('Check-in successful! Keep up the good work! 🎉'),
+            duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       }
-    } catch (e) {
-      // Revert optimistic update on error
+    } on AppError catch (e) {
+      // Handle specific error types
+      String errorMessage;
+      switch (e.type) {
+        case ErrorType.network:
+          errorMessage = 'Network error. Please check your connection and try again.';
+          break;
+        case ErrorType.state:
+          errorMessage = 'Cannot check in: ${e.message}';
+          break;
+        case ErrorType.permission:
+          errorMessage = 'You do not have permission to check in to this bet.';
+          break;
+        default:
+          errorMessage = 'Check-in failed: ${e.message}';
+      }
+
+      // Revert optimistic update
       final errorState = _state.copyWith(
         isLoading: false,
-        error: e.toString(),
+        error: errorMessage,
       );
       widget.onStateChanged?.call(errorState);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Check-in failed: ${e.toString()}'),
+            content: Text(errorMessage),
             backgroundColor: Theme.of(context).colorScheme.error,
-            duration: const Duration(seconds: 3),
+            duration: const Duration(seconds: 4),
             behavior: SnackBarBehavior.floating,
-            action: SnackBarAction(
+            action: e.type == ErrorType.network ? SnackBarAction(
               label: 'Retry',
-              onPressed: () => _handleCheckIn(useJoker: false),
+              onPressed: _handleCheckIn,
               textColor: Theme.of(context).colorScheme.onError,
-            ),
+            ) : null,
+          ),
+        );
+      }
+    } catch (e) {
+      // Handle unexpected errors
+      final errorState = _state.copyWith(
+        isLoading: false,
+        error: 'An unexpected error occurred. Please try again.',
+      );
+      widget.onStateChanged?.call(errorState);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('An unexpected error occurred. Please try again.'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            duration: const Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -244,12 +268,12 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
                   // Check-in button
                   CheckInButton(
-                    isWithinWindow: _state.isWithinWindow,
-                    isLoading: _isLoading,
                     onCheckIn: _handleCheckIn,
+                    isWithinWindow: _state.isWithinWindow,
                     timeUntilWindow: _state.timeRemaining,
                     timeRemaining: _state.timeRemaining,
                     windowDescription: _state.windowDescription,
+                    isLoading: _isLoading,
                   ),
                   if (_state.error != null) ...[
                     const SizedBox(height: 16),

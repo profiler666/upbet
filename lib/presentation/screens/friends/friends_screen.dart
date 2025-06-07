@@ -3,11 +3,8 @@ import '../../../domain/user/models/user.dart';
 import '../../../domain/user/models/friend.dart';
 import '../../../domain/user/repositories/user_repository.dart';
 import '../../../domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/services/lifecycle_service.dart';
-import 'package:betpot/domain/bet/repositories/bet_repository.dart';
-import 'package:betpot/presentation/screens/friends/widgets/friend_bet_list.dart';
+import '../../../domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/presentation/shared/common.dart';
-import 'package:go_router/go_router.dart';
 
 class FriendsScreen extends StatefulWidget {
   final String userId;
@@ -26,19 +23,15 @@ class FriendsScreen extends StatefulWidget {
 }
 
 class _FriendsScreenState extends State<FriendsScreen> {
-  late final BetLifecycleService _betService;
   final _searchController = TextEditingController();
   User? _selectedFriend;
   List<User> _friends = [];
   bool _isSearching = false;
+  Map<String, List<Bet>> _friendBets = {};
 
   @override
   void initState() {
     super.initState();
-    _betService = BetLifecycleService(
-      repository: widget.betRepository,
-      userRepository: widget.userRepository,
-    );
     _loadFriends();
   }
 
@@ -74,6 +67,22 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
   }
 
+  Future<void> _loadFriendBets(String friendId) async {
+    try {
+      final bets = await widget.userRepository.getUserBets(friendId);
+      setState(() => _friendBets[friendId] = bets);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading bets: $e'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    }
+  }
+
   void _onSearchChanged(String query) {
     setState(() => _isSearching = query.isNotEmpty);
   }
@@ -84,6 +93,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
       _searchController.clear();
       _isSearching = false;
     });
+    _loadFriendBets(friend.id);
   }
 
   void _onBackPressed() {
@@ -106,6 +116,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
     final theme = Theme.of(context);
     
     if (_selectedFriend != null) {
+      final friendBets = _friendBets[_selectedFriend!.id] ?? [];
+      
       return Scaffold(
         appBar: AppBar(
           leading: IconButton(
@@ -155,27 +167,13 @@ class _FriendsScreenState extends State<FriendsScreen> {
                   Tab(text: 'Completed'),
                   Tab(text: 'Failed'),
                 ],
-                labelColor: theme.colorScheme.primary,
-                unselectedLabelColor: theme.colorScheme.onSurfaceVariant,
               ),
               Expanded(
                 child: TabBarView(
                   children: [
-                    FriendBetList(
-                      userId: _selectedFriend!.id,
-                      betRepository: widget.betRepository,
-                      status: BetStatus.active,
-                    ),
-                    FriendBetList(
-                      userId: _selectedFriend!.id,
-                      betRepository: widget.betRepository,
-                      status: BetStatus.completed,
-                    ),
-                    FriendBetList(
-                      userId: _selectedFriend!.id,
-                      betRepository: widget.betRepository,
-                      status: BetStatus.failed,
-                    ),
+                    _buildBetList(friendBets.where((b) => b.status == BetStatus.active).toList()),
+                    _buildBetList(friendBets.where((b) => b.status == BetStatus.completed).toList()),
+                    _buildBetList(friendBets.where((b) => b.status == BetStatus.failed).toList()),
                   ],
                 ),
               ),
@@ -186,6 +184,9 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
 
     return Scaffold(
+      appBar: AppBar(
+        title: const Text('Friends'),
+      ),
       body: Column(
         children: [
           // Search bar
@@ -216,6 +217,78 @@ class _FriendsScreenState extends State<FriendsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildBetList(List<Bet> bets) {
+    if (bets.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.emoji_events_outlined,
+              size: 48,
+              color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No bets found',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: bets.length,
+      itemBuilder: (context, index) {
+        final bet = bets[index];
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bet.challengeText,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.local_fire_department,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${bet.streakCount} day streak',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(width: 16),
+                    Icon(
+                      Icons.card_giftcard,
+                      size: 16,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${bet.rewardCount} rewards',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -349,24 +422,14 @@ class _FriendsScreenState extends State<FriendsScreen> {
     final now = DateTime.now();
     final difference = now.difference(lastActive);
 
-    if (difference.inDays == 0) {
-      if (difference.inHours == 0) {
-        if (difference.inMinutes == 0) {
-          return 'Just now';
-        }
-        return '${difference.inMinutes}m ago';
-      }
-      return '${difference.inHours}h ago';
-    }
-
-    if (difference.inDays < 7) {
+    if (difference.inDays > 0) {
       return '${difference.inDays}d ago';
+    } else if (difference.inHours > 0) {
+      return '${difference.inHours}h ago';
+    } else if (difference.inMinutes > 0) {
+      return '${difference.inMinutes}m ago';
+    } else {
+      return 'Just now';
     }
-
-    if (lastActive.year == now.year) {
-      return '${lastActive.month}/${lastActive.day}';
-    }
-
-    return '${lastActive.year}/${lastActive.month}/${lastActive.day}';
   }
 } 

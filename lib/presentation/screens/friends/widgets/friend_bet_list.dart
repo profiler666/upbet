@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
+import 'package:betpot/domain/bet/services/lifecycle_service.dart';
 import 'package:betpot/presentation/shared/cards.dart';
 import 'package:betpot/presentation/shared/common.dart';
 
 class FriendBetList extends StatefulWidget {
   final String userId;
+  final String friendId;
+  final String friendName;
+  final String? friendAvatarUrl;
   final BetRepository betRepository;
+  final BetLifecycleService betService;
   final BetStatus status;
 
   const FriendBetList({
     super.key,
     required this.userId,
+    required this.friendId,
+    required this.friendName,
+    this.friendAvatarUrl,
     required this.betRepository,
+    required this.betService,
     required this.status,
   });
 
@@ -24,14 +34,14 @@ class _FriendBetListState extends State<FriendBetList> {
   Stream<List<Bet>> _getBetsStream() {
     switch (widget.status) {
       case BetStatus.active:
-        return widget.betRepository.getActiveBets(widget.userId);
+        return widget.betRepository.getActiveBets(widget.friendId);
       case BetStatus.completed:
         return Stream.fromFuture(
-          (widget.betRepository as dynamic).getCompletedBets(widget.userId),
+          (widget.betRepository as dynamic).getCompletedBets(widget.friendId),
         );
       case BetStatus.failed:
         return Stream.fromFuture(
-          (widget.betRepository as dynamic).getFailedBets(widget.userId),
+          (widget.betRepository as dynamic).getFailedBets(widget.friendId),
         );
       default:
         return Stream.value([]);
@@ -77,27 +87,26 @@ class _FriendBetListState extends State<FriendBetList> {
         }
 
         if (!snapshot.hasData) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
+          return const LoadingIndicator(message: 'Loading bets...');
         }
 
         final bets = snapshot.data!;
-
         if (bets.isEmpty) {
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  _getStatusIcon(widget.status),
-                  size: 64,
-                  color: Theme.of(context).colorScheme.secondary,
+                  Icons.emoji_events_outlined,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  _getEmptyMessage(widget.status),
-                  style: Theme.of(context).textTheme.titleMedium,
+                  'No ${widget.status.name.toLowerCase()} bets',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -113,41 +122,27 @@ class _FriendBetListState extends State<FriendBetList> {
               bet: bet,
               onTap: () {
                 // Navigate to bet details
-                Navigator.pushNamed(
-                  context,
-                  '/bet/${bet.id}',
-                );
+                context.push('/bet/${bet.id}');
               },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.emoji_events_outlined,
+                    size: 16,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${bet.rewardCount} rewards',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
             );
           },
         );
       },
     );
-  }
-
-  IconData _getStatusIcon(BetStatus status) {
-    switch (status) {
-      case BetStatus.active:
-        return Icons.timer_outlined;
-      case BetStatus.completed:
-        return Icons.check_circle_outline;
-      case BetStatus.failed:
-        return Icons.cancel_outlined;
-      default:
-        return Icons.help_outline;
-    }
-  }
-
-  String _getEmptyMessage(BetStatus status) {
-    switch (status) {
-      case BetStatus.active:
-        return 'No active bets';
-      case BetStatus.completed:
-        return 'No completed bets';
-      case BetStatus.failed:
-        return 'No failed bets';
-      default:
-        return 'No bets';
-    }
   }
 } 

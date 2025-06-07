@@ -356,4 +356,14 @@ class Bet {
       nextWindowStart.hashCode ^
       inviteCode.hashCode ^
       inviteCodeExpiry.hashCode;
+
+  /// Get the total number of windows for this bet
+  int get totalWindows {
+    switch (frequency) {
+      case BetFrequency.daily:
+        return durationInWeeks * 7;  // 7 days per week
+      case BetFrequency.weekly:
+        return durationInWeeks;  // 1 window per week
+    }
+  }
 } 

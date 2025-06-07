@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../screens/explore/explore_screen.dart';
 import '../screens/track/track_screen.dart';
 import '../screens/friends/friends_screen.dart';
+import '../screens/friends/friend_profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../../features/create_bet/presentation/screens/create_bet_screen.dart';
 import '../../features/join_bet/presentation/screens/join_bet_screen.dart';
@@ -15,20 +16,34 @@ import '../../domain/bet/repositories/bet_repository.dart';
 import '../../domain/auth/services/auth_service.dart';
 import '../../domain/auth/models/auth_state.dart';
 import '../../domain/user/repositories/user_repository.dart';
-import 'package:provider/provider.dart';
+import 'package:provider/provider.dart' as provider;
 import 'package:betpot/features/add_reward/data/add_reward_state.dart';
+import 'package:betpot/presentation/shared/common.dart';
 import 'app_theme.dart';  // Add this import for AppColors
 
-// Navigation helper methods
+/// Navigation helper methods for consistent navigation throughout the app
 extension NavigationHelper on BuildContext {
-  void navigateToCreateBet() => push('/create-bet');
-  void navigateToJoinBet() => go('/join');
-  void navigateToBetDetails(String betId, {bool isOwnBet = false}) => push('/bet/$betId', extra: {'isOwnBet': isOwnBet});
-  void navigateToAddReward(String betId) => push('/bet/$betId/rewards');
-  void navigateToFriendProfile(String userId) => push('/friends/$userId');
-  void navigateToSettings() => push('/settings');
+  // Main tab navigation
+  void goToExplore() => go('/');
+  void goToTrack() => go('/track');
+  void goToJoin() => go('/join');
+  void goToFriends() => go('/friends');
+  
+  // Bet navigation
+  void goToBetDetails(String betId, {bool isOwnBet = false}) => 
+      push('/bet/$betId', extra: {'isOwnBet': isOwnBet});
+  void goToBetRewards(String betId) => push('/bet/$betId/rewards');
+  void goToAddReward(String betId) => push('/bet/$betId/rewards/add');
+  
+  // Friend navigation
+  void goToFriendProfile(String friendId) => push('/friends/$friendId');
+  
+  // Settings and creation
+  void goToSettings() => push('/settings');
+  void goToCreateBet() => push('/create-bet');
 }
 
+/// Shell route that provides the bottom navigation bar and app bar
 class MainShell extends StatefulWidget {
   final Widget child;
   final AuthService authService;
@@ -51,50 +66,52 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
-  static const _tabs = ['/','/track','/join','/friends'];
+  
+  // Define tab paths and their corresponding indices
+  static const _tabs = [
+    _Tab(path: '/', label: 'Explore', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
+    _Tab(path: '/track', label: 'Track', icon: Icons.track_changes_outlined, selectedIcon: Icons.track_changes),
+    _Tab(path: '/join', label: 'Join', icon: Icons.door_front_door_outlined, selectedIcon: Icons.door_front_door),
+    _Tab(path: '/friends', label: 'Friends', icon: Icons.people_outline, selectedIcon: Icons.people),
+  ];
 
   @override
   void initState() {
     super.initState();
-    // Set initial index based on current path
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _updateIndexFromRoute();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateIndexFromRoute());
   }
 
   void _updateIndexFromRoute() {
     final currentPath = GoRouterState.of(context).uri.path;
-    // Find the matching tab by checking if the current path starts with any tab path
     for (var i = 0; i < _tabs.length; i++) {
-      if (currentPath == _tabs[i] || 
-          (currentPath.startsWith(_tabs[i]) && _tabs[i] != '/') ||
-          (currentPath.startsWith('/bet/') && i == 0) || // Bet details belong to Explore
-          (currentPath.startsWith('/friends/') && i == 3)) { // Friend profiles belong to Friends
+      final tab = _tabs[i];
+      if (_isPathInTab(currentPath, tab.path)) {
         if (_currentIndex != i) {
-          setState(() {
-            _currentIndex = i;
-          });
+          setState(() => _currentIndex = i);
         }
         break;
       }
     }
   }
 
+  bool _isPathInTab(String currentPath, String tabPath) {
+    if (currentPath == tabPath) return true;
+    if (tabPath == '/') {
+      // Root tab includes bet details
+      return currentPath.startsWith('/bet/');
+    }
+    if (tabPath == '/friends') {
+      // Friends tab includes friend profiles
+      return currentPath.startsWith('/friends/');
+    }
+    return currentPath.startsWith(tabPath) && tabPath != '/';
+  }
+
   void _onTabTapped(int index) {
     if (_currentIndex != index) {
-      setState(() {
-        _currentIndex = index;
-      });
-      context.go(_tabs[index]);
+      setState(() => _currentIndex = index);
+      context.go(_tabs[index].path);
     }
-  }
-
-  void _openSettings() {
-    context.push('/settings');
-  }
-
-  void _createBet() {
-    context.push('/create-bet');
   }
 
   @override
@@ -105,38 +122,29 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    // Get the current path and check if we're in a nested route
     final currentPath = GoRouterState.of(context).uri.path;
     final isNestedRoute = currentPath != '/' && 
-                         !_tabs.contains(currentPath) && 
+                         !_tabs.any((tab) => tab.path == currentPath) && 
                          !currentPath.startsWith('/settings') &&
                          !currentPath.startsWith('/create-bet');
 
-    // Only show FAB on the Explore tab and when not in a nested route
+    // Show FAB only on Explore tab and when not in a nested route
     final showFab = _currentIndex == 0 && !isNestedRoute;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(() {
-          switch (_currentIndex) {
-            case 0: return "Explore";
-            case 1: return "Track";
-            case 2: return "Join";
-            case 3: return "Friends";
-            default: return "";
-          }
-        }()),
+        title: Text(_tabs[_currentIndex].label),
         actions: [
           IconButton(
             icon: const Icon(Icons.settings),
-            onPressed: _openSettings,
+            onPressed: () => context.goToSettings(),
             tooltip: 'Settings',
           ),
         ],
       ),
       body: widget.child,
       floatingActionButton: showFab ? FloatingActionButton(
-        onPressed: _createBet,
+        onPressed: () => context.goToCreateBet(),
         tooltip: 'Create a new bet',
         elevation: 4,
         child: const Icon(Icons.add),
@@ -146,31 +154,29 @@ class _MainShellState extends State<MainShell> {
         selectedIndex: _currentIndex,
         onDestinationSelected: _onTabTapped,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore),
-            label: 'Explore',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.track_changes_outlined),
-            selectedIcon: Icon(Icons.track_changes),
-            label: 'Track',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.door_front_door_outlined),
-            selectedIcon: Icon(Icons.door_front_door),
-            label: 'Join',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.people_outline),
-            selectedIcon: Icon(Icons.people),
-            label: 'Friends',
-          ),
-        ],
+        destinations: _tabs.map((tab) => NavigationDestination(
+          icon: Icon(tab.icon),
+          selectedIcon: Icon(tab.selectedIcon),
+          label: tab.label,
+        )).toList(),
       ),
     );
   }
+}
+
+/// Tab configuration for the main navigation
+class _Tab {
+  final String path;
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+
+  const _Tab({
+    required this.path,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+  });
 }
 
 /// A widget that handles authentication state and shows appropriate UI
@@ -191,186 +197,94 @@ class AuthWrapper extends StatefulWidget {
 }
 
 class _AuthWrapperState extends State<AuthWrapper> {
-  late Future<AuthState> _authStateFuture;
-  late Future<bool> _userProfileFuture;
+  // Initialize with a Future that will be updated
+  late Future<AuthState> _authStateFuture = widget.authService.getAuthState();
 
   @override
   void initState() {
     super.initState();
-    _authStateFuture = _initializeAuth();
-    _userProfileFuture = _ensureUserProfile();
+    _initializeAuth();
   }
 
-  Future<AuthState> _initializeAuth() async {
+  Future<void> _initializeAuth() async {
+    // First check current auth state
     final authState = await widget.authService.getAuthState();
+    
+    // If not authenticated, try anonymous sign-in
     if (!authState.isAuthenticated) {
-      // Only attempt anonymous sign in if not already authenticated
-      return await widget.authService.signInAnonymously();
+      try {
+        await widget.authService.signInAnonymously();
+      } catch (e) {
+        debugPrint('Failed to sign in anonymously: $e');
+      }
     }
-    return authState;
-  }
-
-  Future<bool> _ensureUserProfile() async {
-    final authState = await _authStateFuture;
-    if (!authState.isAuthenticated) return false;
-    final userProfile = await widget.authService.getCurrentUserProfile();
-    if (userProfile != null) return true;
-    // Try to create the user profile now
-    try {
-      await widget.authService.signInAnonymously(); // This will create the profile if missing
-      final newProfile = await widget.authService.getCurrentUserProfile();
-      return newProfile != null;
-    } catch (_) {
-      return false;
+    
+    // Update the future with the new auth state
+    if (mounted) {
+      setState(() {
+        _authStateFuture = widget.authService.getAuthState();
+      });
     }
-  }
-
-  Future<void> _retrySignIn() async {
-    setState(() {
-      _authStateFuture = _initializeAuth();
-      _userProfileFuture = _ensureUserProfile();
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<AuthState>(
       future: _authStateFuture,
-      builder: (context, authSnapshot) {
-        if (authSnapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                const SizedBox(height: 16),
-                Text(
-                  'Error: ${authSnapshot.error}',
-                  style: const TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: _retrySignIn,
-                  child: const Text('Retry'),
-                ),
-              ],
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(
+              child: LoadingIndicator(message: 'Loading...'),
             ),
           );
         }
 
-        if (!authSnapshot.hasData) {
-          return const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircularProgressIndicator(),
-                SizedBox(height: 16),
-                Text(
-                  'Loading...',
-                  style: TextStyle(
-                    color: Color(0x99222B45),  // AppColors.onBackgroundMuted value
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
-          );
+        final authState = snapshot.data;
+        if (authState == null || !authState.isAuthenticated) {
+          // If still not authenticated after anonymous sign-in attempt,
+          // show the unauthenticated UI or default message
+          return widget.unauthenticatedBuilder?.call() ?? 
+                 const Scaffold(
+                   body: Center(
+                     child: Text('Please sign in to continue'),
+                   ),
+                 );
         }
 
-        final authState = authSnapshot.data!;
-        if (!authState.isAuthenticated) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                const SizedBox(height: 16),
-                const Text(
-                  'Failed to set up your account',
-                  style: TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: _retrySignIn,
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
-          );
-        }
-
-        // Now check for user profile
-        return FutureBuilder<bool>(
-          future: _userProfileFuture,
-          builder: (context, userProfileSnapshot) {
-            if (userProfileSnapshot.connectionState == ConnectionState.waiting) {
-              return const Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(),
-                    SizedBox(height: 16),
-                    Text(
-                      'Loading...',
-                      style: TextStyle(
-                        color: Color(0x99222B45),  // AppColors.onBackgroundMuted value
-                        fontSize: 16,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-            if (userProfileSnapshot.hasError || !userProfileSnapshot.hasData || userProfileSnapshot.data == false) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Failed to set up your profile',
-                      style: TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: _retrySignIn,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              );
-            }
-            // Profile exists, proceed
-            return widget.authenticatedBuilder(authState.firebaseUser!.uid);
-          },
-        );
+        return widget.authenticatedBuilder(authState.firebaseUser!.uid);
       },
     );
   }
 }
 
+/// Creates the app router with all routes and navigation configuration
 GoRouter createAppRouter({
   required AuthService authService,
   required BetLifecycleService betService,
   required BetRepository betRepository,
   required UserRepository userRepository,
 }) {
-  // Create reward service
-  final rewardService = RewardService(betRepository);
-
   return GoRouter(
+    initialLocation: '/',
+    debugLogDiagnostics: true,
     routes: [
       ShellRoute(
-        builder: (context, state, child) => MainShell(
-          authService: authService,
-          betService: betService,
-          betRepository: betRepository,
-          userRepository: userRepository,
-          child: child,
+        builder: (context, state, child) => provider.Provider.value(
+          value: betService,
+          child: provider.Provider.value(
+            value: betRepository,
+            child: provider.Provider.value(
+              value: userRepository,
+              child: MainShell(
+                authService: authService,
+                betService: betService,
+                betRepository: betRepository,
+                userRepository: userRepository,
+                child: child,
+              ),
+            ),
+          ),
         ),
         routes: [
           // Explore tab (home)
@@ -387,42 +301,54 @@ GoRouter createAppRouter({
               // Bet details and rewards
               GoRoute(
                 path: 'bet/:id',
-                builder: (context, state) => AuthWrapper(
-                  authService: authService,
-                  authenticatedBuilder: (userId) => ViewProgressScreen(
-                    betId: state.pathParameters['id']!,
-                    repository: betRepository,
-                    isOwnBet: (state.extra as Map<String, dynamic>?)?['isOwnBet'] ?? false,
-                  ),
-                ),
+                builder: (context, state) {
+                  final betId = state.pathParameters['id']!;
+                  final isOwnBet = (state.extra as Map<String, dynamic>?)?['isOwnBet'] ?? false;
+                  
+                  return AuthWrapper(
+                    authService: authService,
+                    authenticatedBuilder: (userId) => ViewProgressScreen(
+                      betId: betId,
+                      repository: betRepository,
+                      isOwnBet: isOwnBet,
+                    ),
+                  );
+                },
                 routes: [
-                  // Reward list screen
+                  // Reward list and add reward
                   GoRoute(
                     path: 'rewards',
-                    builder: (context, state) => AuthWrapper(
-                      authService: authService,
-                      authenticatedBuilder: (userId) => RewardListScreen(
-                        betId: state.pathParameters['id']!,
-                        rewardService: rewardService,
-                        userRepository: userRepository,
-                      ),
-                    ),
+                    builder: (context, state) {
+                      final betId = state.pathParameters['id']!;
+                      
+                      return AuthWrapper(
+                        authService: authService,
+                        authenticatedBuilder: (userId) => RewardListScreen(
+                          betId: betId,
+                          rewardService: provider.Provider.of<RewardService>(context, listen: false),
+                          userRepository: userRepository,
+                        ),
+                      );
+                    },
                     routes: [
-                      // Add reward screen
                       GoRoute(
                         path: 'add',
-                        builder: (context, state) => AuthWrapper(
-                          authService: authService,
-                          authenticatedBuilder: (userId) => ChangeNotifierProvider(
-                            create: (_) => AddRewardState(betService),
-                            child: AddRewardScreen(
-                              betId: state.pathParameters['id']!,
-                              userId: userId,
-                              rewardService: rewardService,
-                              userRepository: userRepository,
+                        builder: (context, state) {
+                          final betId = state.pathParameters['id']!;
+                          
+                          return AuthWrapper(
+                            authService: authService,
+                            authenticatedBuilder: (userId) => provider.ChangeNotifierProvider(
+                              create: (_) => AddRewardState(betService),
+                              child: AddRewardScreen(
+                                betId: betId,
+                                userId: userId,
+                                rewardService: provider.Provider.of<RewardService>(context, listen: false),
+                                userRepository: userRepository,
+                              ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -430,6 +356,7 @@ GoRouter createAppRouter({
               ),
             ],
           ),
+          
           // Track tab
           GoRoute(
             path: '/track',
@@ -438,11 +365,12 @@ GoRouter createAppRouter({
               authenticatedBuilder: (userId) => TrackScreen(
                 userId: userId,
                 betService: betService,
-                rewardService: rewardService,
                 userRepository: userRepository,
+                rewardService: provider.Provider.of<RewardService>(context, listen: false),
               ),
             ),
           ),
+          
           // Join tab
           GoRoute(
             path: '/join',
@@ -454,6 +382,7 @@ GoRouter createAppRouter({
               ),
             ),
           ),
+          
           // Friends tab
           GoRoute(
             path: '/friends',
@@ -466,20 +395,27 @@ GoRouter createAppRouter({
               ),
             ),
             routes: [
-              // Friend profile and bets view
+              // Friend profile
               GoRoute(
                 path: ':friendId',
-                builder: (context, state) => AuthWrapper(
-                  authService: authService,
-                  authenticatedBuilder: (userId) => ViewProgressScreen(
-                    betId: state.pathParameters['friendId']!,
-                    repository: betRepository,
-                    isOwnBet: false,  // Always false for friend's bets
-                  ),
-                ),
+                builder: (context, state) {
+                  final friendId = state.pathParameters['friendId']!;
+                  
+                  return AuthWrapper(
+                    authService: authService,
+                    authenticatedBuilder: (userId) => FriendProfileScreen(
+                      userId: userId,
+                      friendId: friendId,
+                      userRepository: userRepository,
+                      betRepository: betRepository,
+                      betService: betService,
+                    ),
+                  );
+                },
               ),
             ],
           ),
+          
           // Settings screen
           GoRoute(
             path: '/settings',
@@ -493,6 +429,7 @@ GoRouter createAppRouter({
           ),
         ],
       ),
+      
       // Create bet screen (full screen dialog)
       GoRoute(
         path: '/create-bet',
@@ -515,5 +452,39 @@ GoRouter createAppRouter({
         ),
       ),
     ],
+    errorBuilder: (context, state) => Scaffold(
+      appBar: AppBar(
+        title: const Text('Error'),
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 48,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Page not found',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'The page you\'re looking for doesn\'t exist',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => context.go('/'),
+              child: const Text('Go Home'),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 } 

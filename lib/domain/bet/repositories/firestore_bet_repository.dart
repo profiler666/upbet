@@ -490,8 +490,22 @@ class FirestoreBetRepository implements BetRepository {
       return action(transaction);
     });
   }
+
+  @override
+  Future<void> updateUserLastActive(String userId) async {
+    try {
+      await _firestore.collection('users').doc(userId).update({
+        'lastActiveAt': FieldValue.serverTimestamp(),
+      });
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      throw AppError.network('Failed to update user last active time', e);
+    }
+  }
 }
 
+/// Implementation of BetTransaction for Firestore
 class _FirestoreBetTransaction implements BetTransaction {
   final Transaction _transaction;
   final CollectionReference<Map<String, dynamic>> _bets;

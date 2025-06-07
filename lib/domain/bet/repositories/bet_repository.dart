@@ -80,6 +80,10 @@ abstract class BetRepository {
 
   /// Run a transaction for atomic updates
   Future<T> runTransaction<T>(Future<T> Function(BetTransaction transaction) action);
+
+  /// Update the last active timestamp for a user
+  /// This is used to track user activity and handle offline/online transitions
+  Future<void> updateUserLastActive(String userId);
 }
 
 /// Interface for bet transactions

@@ -4,6 +4,19 @@
 
 **BetPot** is a social goal-setting app where users create challenges ("bets") for themselves or others. **Each bet can be set as either public (visible to all) or private (visible only to the creator/participant).** Each bet has a pot of rewards. Progress is tracked through check-ins, and other users can boost motivation by adding rewards. If the challenge is completed, the participant wins the pot. (Rewards are symbolic in v1.0; TODO: implement notifications and reward redemption in a future version.)
 
+### ⚠️ CRITICAL ARCHITECTURE WARNING ⚠️
+**State Management:**
+- The app uses Provider (provider package) for ALL state management
+- DO NOT introduce other state management solutions (like Riverpod, Bloc, etc.)
+- DO NOT mix different state management approaches
+- Provider is used consistently throughout the app for:
+  - Service injection
+  - Repository access
+  - State management
+  - UI updates
+- Violating this will break the app's architecture and cause cascading failures
+- If you need to add new state management, discuss with the team first
+
 ---
 
 ## Directory Structure (Flutter)
@@ -34,6 +47,8 @@ lib/
 │   │   │   ├── bet_repository.dart
 │   │   │   └── firestore_bet_repository.dart # Bet operations implementation
 │   │   └── services/      # Business logic
+│   │       ├── reward_service.dart
+│   │       ├── window_manager.dart
 │   │       └── lifecycle_service.dart # Bet state management
 │   ├── auth/              # Auth domain
 │   │   ├── models/
@@ -1755,3 +1770,91 @@ BetPot follows these core UX principles to ensure a clean, intuitive, and powerf
    - Clear visual hierarchy
    - Consistent spacing and typography
    - Example: Shared option components (_ParticipantOption, _VisibilityOption)
+
+6. **UI Component Development Rules**
+   - ALWAYS review existing implementations first
+   - Understand current UI patterns and components
+   - Only suggest improvements if needed
+   - Never propose new layouts without reviewing existing code
+   - Follow established patterns in the codebase
+   - Example: ActiveBetCard follows established patterns for bet cards
+
+### Track Screen Bet Card UI Specification
+
+The bet card in the track screen MUST follow this exact layout:
+
+1. **Header Row**
+   - Left: Bet Category (e.g., "Fitness", "Health", "Learning", "Productivity")
+   - Right: Info icon (ℹ️) - Opens bet progress view
+   - Full width, proper padding
+
+2. **Title Row**
+   - Challenge text
+   - Full width, proper padding
+   - Clear typography
+
+3. **Frequency Row**
+   - Bet frequency ("Daily" or "Weekly")
+   - Full width, proper padding
+   - Distinct typography from title
+
+4. **Progress Row**
+   - Progress bar taking full width
+   - Distinct visual design for filled/unfilled portions
+   - Proper padding
+
+5. **Stats Row**
+   - Left to right:
+     - Completion ratio (e.g., "7/14")
+     - Streak icon (🔥) and value
+     - Joker icon (🃏) and value
+   - Proper spacing between elements
+
+6. **Rewards Row**
+   - Left: Gift icon (🎁) and reward count
+   - Right: Plus icon (➕) - Opens add reward
+   - Both icons are interactable
+   - Proper spacing
+
+7. **Check-in Button Row**
+   - Full width button
+   - "CHECK IN NOW" text
+   - Proper padding and elevation
+   - IMPORTANT: There is ONLY ONE button for check-ins
+   - The button automatically handles both regular check-ins and joker usage:
+     * Within window: Performs regular check-in
+     * Outside window with jokers: Automatically uses a joker
+     * Outside window without jokers: Button is disabled
+   - NO separate "USE JOKER" button should ever be implemented
+   - This is a critical UI requirement that must never be violated
+
+8. **Time Window Row**
+   - Next check-in window information
+   - Clear typography
+   - Proper padding
+
+This layout MUST be maintained consistently across all bet cards in the track screen. Any deviations from this specification require explicit approval and documentation.
+
+### Check-in Button Behavior (CRITICAL)
+
+The check-in button is the ONLY button for handling check-ins:
+
+1. **Button States:**
+   - Within window: "CHECK IN NOW" (enabled)
+   - Outside window: "CHECK IN NOW" (disabled)
+   - During check-in: Loading state
+   - After bet completion/failure: Button removed
+
+2. **NEVER Implement:**
+   - A separate "USE JOKER" button
+   - A joker selection dialog
+   - Any other UI element for joker usage
+   - Manual joker usage of any kind
+
+3. **Check-in Behavior:**
+   - Check-ins are only allowed within the window
+   - No check-ins are allowed outside the window
+   - Jokers are handled automatically by the system at window end
+   - The button has no interaction with the joker system
+
+This is a critical design decision that must be maintained consistently across all implementations.

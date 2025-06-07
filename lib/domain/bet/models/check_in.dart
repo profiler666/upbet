@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../../../core/utils/error_handling.dart';
 
 /// Check-in status enum
 enum CheckInStatus {
@@ -8,6 +7,9 @@ enum CheckInStatus {
 
   /// Check-in used a joker (outside time window)
   joker,
+
+  /// Check-in is pending offline processing
+  pending,
 }
 
 /// Check-in model representing a check-in for a bet
@@ -98,6 +100,34 @@ class CheckIn {
 
   /// Check if check-in used a joker
   bool get usedJoker => status == CheckInStatus.joker;
+
+  /// Convert to JSON for storage
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'betId': betId,
+      'userId': userId,
+      'timestamp': timestamp.toUtc().millisecondsSinceEpoch,
+      'status': status.toString(),
+      'windowStart': windowStart.toUtc().millisecondsSinceEpoch,
+      'windowEnd': windowEnd.toUtc().millisecondsSinceEpoch,
+    };
+  }
+
+  /// Create from JSON
+  factory CheckIn.fromJson(Map<String, dynamic> json) {
+    return CheckIn(
+      id: json['id'] as String,
+      betId: json['betId'] as String,
+      userId: json['userId'] as String,
+      timestamp: DateTime.fromMillisecondsSinceEpoch(json['timestamp'] as int).toUtc(),
+      status: CheckInStatus.values.firstWhere(
+        (e) => e.toString() == json['status'] as String,
+      ),
+      windowStart: DateTime.fromMillisecondsSinceEpoch(json['windowStart'] as int).toUtc(),
+      windowEnd: DateTime.fromMillisecondsSinceEpoch(json['windowEnd'] as int).toUtc(),
+    );
+  }
 
   @override
   bool operator ==(Object other) =>

@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'firebase_options.dart';
 import 'domain/auth/services/auth_service.dart';
 import 'domain/auth/repositories/firebase_auth_repository.dart';
 import 'domain/user/repositories/user_repository.dart';
 import 'domain/user/repositories/firestore_user_repository.dart';
 import 'domain/bet/services/lifecycle_service.dart';
+import 'domain/bet/services/reward_service.dart';
 import 'domain/bet/repositories/bet_repository.dart';
 import 'domain/bet/repositories/firestore_bet_repository.dart';
 import 'core/network/network_service.dart';
-import 'presentation/app/app_router.dart';
-import 'presentation/app/app_theme.dart';
+import 'core/network/api_client.dart';
+import 'presentation/app/app.dart';
+import 'core/storage/offline_queue.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Error screen shown when app initialization fails
 class ErrorScreen extends StatelessWidget {
@@ -58,6 +63,32 @@ class ErrorScreen extends StatelessWidget {
   }
 }
 
+// ⚠️ CRITICAL AUTHENTICATION WARNING ⚠️
+// 
+// The anonymous sign-in functionality in this file is CRITICAL for the app's user experience.
+// It MUST NOT be removed or modified without explicit discussion and approval.
+//
+// This automatic anonymous sign-in:
+// 1. Is the primary authentication method for new users
+// 2. Must happen during app initialization
+// 3. Must occur before BetLifecycleService creation
+// 4. Is essential for the app's core functionality
+//
+// DO NOT:
+// - Remove the anonymous sign-in code
+// - Move it to a different location
+// - Change its behavior without discussion
+// - Modify the initialization order
+//
+// If you need to change this, you MUST:
+// 1. Discuss the change with the team
+// 2. Get explicit approval
+// 3. Document the reason for the change
+// 4. Test thoroughly
+//
+// This warning exists because this functionality was once accidentally removed,
+// breaking the app's core user experience. Don't let it happen again.
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
@@ -67,62 +98,79 @@ void main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
     
-    // Initialize core services
-    final networkService = NetworkService();
-    final apiClient = networkService.apiClient;
+    // Initialize Firebase instances
+    final firestore = FirebaseFirestore.instance;
+    final auth = FirebaseAuth.instance;
     
-    // Initialize domain services
-    final userRepository = FirestoreUserRepository();
-    final authRepository = FirestoreAuthRepository(userRepository: userRepository);
+    // Initialize core services
+    final prefs = await SharedPreferences.getInstance();
+    final offlineQueue = OfflineQueue(prefs);
+    await offlineQueue.initialize(); // Ensure OfflineQueue is initialized
+    
+    final networkService = NetworkService();
+    final apiClient = ApiClient(firestore);
+    
+    // Initialize repositories
+    final userRepository = FirestoreUserRepository(
+      firestore: firestore,
+      auth: auth,
+    );
+    final authRepository = FirestoreAuthRepository(
+      userRepository: userRepository,
+      auth: auth,
+    );
+    final betRepository = FirestoreBetRepository(apiClient);
+    
+    // Initialize auth service
     final authService = AuthService(
       authRepository: authRepository,
       userRepository: userRepository,
     );
-    final betRepository = FirestoreBetRepository(apiClient);
+    
+    // Attempt anonymous sign-in if not already authenticated
+    final authState = await authService.getAuthState();
+    if (!authState.isAuthenticated) {
+      try {
+        await authService.signInAnonymously();
+      } catch (e) {
+        debugPrint('Failed to sign in anonymously during initialization: $e');
+      }
+    }
+    
+    // Get current user ID after sign-in attempt
+    final currentUser = auth.currentUser;
+    final userId = currentUser?.uid ?? 'anonymous';
+    
+    // Create BetLifecycleService after OfflineQueue is initialized
     final betService = BetLifecycleService(
       repository: betRepository,
       userRepository: userRepository,
+      offlineQueue: offlineQueue,
+      userId: userId,
     );
+    
+    final rewardService = RewardService(betRepository);
     
     // Run app with providers
     runApp(
       MultiProvider(
         providers: [
           Provider<AuthService>.value(value: authService),
-          Provider<UserRepository>.value(value: userRepository),
           Provider<BetLifecycleService>.value(value: betService),
+          Provider<RewardService>.value(value: rewardService),
           Provider<BetRepository>.value(value: betRepository),
+          Provider<UserRepository>.value(value: userRepository),
+          Provider<OfflineQueue>.value(value: offlineQueue),
           Provider<NetworkService>.value(value: networkService),
+          Provider<ApiClient>.value(value: apiClient),
+          Provider<FirebaseAuth>.value(value: auth),
+          Provider<FirebaseFirestore>.value(value: firestore),
         ],
         child: const BetPotApp(),
       ),
     );
   } catch (e) {
-    // Show error screen
+    // Show error screen if initialization fails
     runApp(ErrorScreen(error: e.toString()));
-  }
-}
-
-/// Main app widget
-class BetPotApp extends StatelessWidget {
-  const BetPotApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final authService = context.read<AuthService>();
-    final betService = context.read<BetLifecycleService>();
-    final betRepository = context.read<BetRepository>();
-    final userRepository = context.read<UserRepository>();
-    
-    return MaterialApp.router(
-      title: 'BetPot',
-      theme: AppTheme.theme,
-      routerConfig: createAppRouter(
-        authService: authService,
-        betService: betService,
-        betRepository: betRepository,
-        userRepository: userRepository,
-      ),
-    );
   }
 }

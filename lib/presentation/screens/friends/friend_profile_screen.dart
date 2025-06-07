@@ -1,0 +1,314 @@
+import 'package:flutter/material.dart';
+import 'package:betpot/domain/user/models/user.dart';
+import 'package:betpot/domain/user/repositories/user_repository.dart';
+import 'package:betpot/domain/bet/models/bet.dart';
+import 'package:betpot/domain/bet/repositories/bet_repository.dart';
+import 'package:betpot/domain/bet/services/lifecycle_service.dart';
+import 'package:betpot/presentation/shared/common.dart';
+import 'package:betpot/presentation/shared/cards.dart';
+
+class FriendProfileScreen extends StatefulWidget {
+  final String userId;
+  final String friendId;
+  final UserRepository userRepository;
+  final BetRepository betRepository;
+  final BetLifecycleService betService;
+
+  const FriendProfileScreen({
+    super.key,
+    required this.userId,
+    required this.friendId,
+    required this.userRepository,
+    required this.betRepository,
+    required this.betService,
+  });
+
+  @override
+  State<FriendProfileScreen> createState() => _FriendProfileScreenState();
+}
+
+class _FriendProfileScreenState extends State<FriendProfileScreen> {
+  User? _friend;
+  List<Bet> _activeBets = [];
+  List<Bet> _completedBets = [];
+  List<Bet> _failedBets = [];
+  bool _isLoading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFriendProfile();
+  }
+
+  Future<void> _loadFriendProfile() async {
+    try {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+
+      // Load friend profile
+      final friend = await widget.userRepository.getUser(widget.friendId);
+      if (friend == null) {
+        throw Exception('Friend not found');
+      }
+
+      // Load friend's bets
+      final bets = await widget.userRepository.getUserBets(widget.friendId);
+      
+      // Filter bets based on visibility and status
+      final visibleBets = bets.where((bet) {
+        // Show all public bets
+        if (bet.visibility == BetVisibility.public) return true;
+        // For private bets, only show if current user is creator or participant
+        return bet.creatorId == widget.userId || bet.participantId == widget.userId;
+      }).toList();
+
+      // Sort bets by status
+      final activeBets = visibleBets.where((bet) => bet.status == BetStatus.active).toList();
+      final completedBets = visibleBets.where((bet) => bet.status == BetStatus.completed).toList();
+      final failedBets = visibleBets.where((bet) => bet.status == BetStatus.failed).toList();
+
+      setState(() {
+        _friend = friend;
+        _activeBets = activeBets;
+        _completedBets = completedBets;
+        _failedBets = failedBets;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(
+          child: LoadingIndicator(message: 'Loading profile...'),
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Profile'),
+        ),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.error_outline,
+                size: 48,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Error loading profile',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _loadFriendProfile,
+                child: const Text('Try Again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_friend == null) {
+      return const Scaffold(
+        body: Center(
+          child: Text('Friend not found'),
+        ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundImage: _friend!.photoUrl != null
+                  ? NetworkImage(_friend!.photoUrl!)
+                  : null,
+              child: _friend!.photoUrl == null && 
+                     _friend!.displayName?.isNotEmpty == true
+                  ? Text(_friend!.displayName![0].toUpperCase())
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _friend!.displayName ?? '',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(
+                    '@${_friend!.username}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.secondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadFriendProfile,
+        child: CustomScrollView(
+          slivers: [
+            // Active Bets Section
+            if (_activeBets.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    'Active Bets',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: BetCard(
+                      bet: _activeBets[index],
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/bet/${_activeBets[index].id}',
+                      ),
+                    ),
+                  ),
+                  childCount: _activeBets.length,
+                ),
+              ),
+            ],
+
+            // Completed Bets Section
+            if (_completedBets.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                  child: Text(
+                    'Completed Bets',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: BetCard(
+                      bet: _completedBets[index],
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/bet/${_completedBets[index].id}',
+                      ),
+                    ),
+                  ),
+                  childCount: _completedBets.length,
+                ),
+              ),
+            ],
+
+            // Failed Bets Section
+            if (_failedBets.isNotEmpty) ...[
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                  child: Text(
+                    'Failed Bets',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+              ),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: BetCard(
+                      bet: _failedBets[index],
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        '/bet/${_failedBets[index].id}',
+                      ),
+                    ),
+                  ),
+                  childCount: _failedBets.length,
+                ),
+              ),
+            ],
+
+            // Empty State
+            if (_activeBets.isEmpty && 
+                _completedBets.isEmpty && 
+                _failedBets.isEmpty)
+              SliverFillRemaining(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No bets yet',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'When ${_friend!.displayName} creates or joins bets,\nthey will appear here',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+} 
