@@ -6,6 +6,7 @@ import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 
 /// Manages bet window calculations and validation
@@ -78,53 +79,31 @@ class WindowManager {
       return DateTime.utc(utcNow.year, utcNow.month, utcNow.day, utcNow.hour, utcNow.minute);
     }
 
-    // Add a small buffer to prevent edge cases around midnight
-    final buffer = const Duration(seconds: 1);
-    final adjustedNow = utcNow.add(buffer);
-
-    switch (frequency) {
-      case BetFrequency.daily:
-        // For daily bets, window starts at midnight UTC of the current day
-        // Add buffer to prevent edge cases around DST transitions
-        return DateTime.utc(adjustedNow.year, adjustedNow.month, adjustedNow.day)
-            .subtract(buffer);
-      case BetFrequency.weekly:
-        // For weekly bets, window starts at midnight UTC of the current week's Monday
-        // Add buffer to prevent edge cases around DST transitions
-        final daysSinceMonday = adjustedNow.weekday - DateTime.monday;
-        return DateTime.utc(adjustedNow.year, adjustedNow.month, adjustedNow.day - daysSinceMonday)
-            .subtract(buffer);
-    }
+    // For both daily and weekly bets, window starts at the provided time
+    // This ensures windows start when bets are created or joined
+    return utcNow;
   }
 
-  /// Get end of current time window with improved overlap handling
+  /// Get end of current time window with strict boundaries
   static DateTime getWindowEnd(DateTime windowStart, BetFrequency frequency) {
     // Always work in UTC for consistency
     final utcStart = windowStart.toUtc();
     
     if (AppConfig.debug.useTestMode) {
-      // In test mode, window ends 1 minute after start
-      // Add 2 second overlap to prevent gaps and edge cases
-      return utcStart.add(const Duration(minutes: 1, seconds: 2));
+      // In test mode, window ends exactly 1 minute after start
+      return utcStart.add(const Duration(minutes: 1));
     }
 
-    // Calculate base window end
-    DateTime baseEnd;
+    // Calculate window end without overlap
     switch (frequency) {
       case BetFrequency.daily:
-        baseEnd = DateTime.utc(utcStart.year, utcStart.month, utcStart.day + 1);
+        // For daily bets, window ends exactly at midnight UTC of the next day
+        return DateTime.utc(utcStart.year, utcStart.month, utcStart.day + 1);
       case BetFrequency.weekly:
-        baseEnd = DateTime.utc(utcStart.year, utcStart.month, utcStart.day + 7);
+        // For weekly bets, window ends exactly 7 days after start
+        // This maintains the same day of week as the creation day
+        return DateTime.utc(utcStart.year, utcStart.month, utcStart.day + 7);
     }
-
-    // Add overlap to prevent gaps and handle edge cases
-    // For daily bets: 2 minutes (1/720 of window)
-    // For weekly bets: 5 minutes (1/2016 of window)
-    final overlap = frequency == BetFrequency.daily
-        ? const Duration(minutes: 2)
-        : const Duration(minutes: 5);
-
-    return baseEnd.add(overlap);
   }
 
   /// Get start of next time window
@@ -135,32 +114,29 @@ class WindowManager {
       return windowStart.add(const Duration(minutes: 1));
     }
 
+    // Always work in UTC for consistency
+    final utcStart = windowStart.toUtc();
+
     switch (frequency) {
       case BetFrequency.daily:
-        // For daily bets, next window starts at midnight UTC of the next day
-        return DateTime.utc(windowStart.year, windowStart.month, windowStart.day + 1);
+        // For daily bets, next window starts exactly 24 hours after current window
+        return utcStart.add(const Duration(days: 1));
       case BetFrequency.weekly:
-        // For weekly bets, next window starts at midnight UTC of the next week's Monday
-        return DateTime.utc(windowStart.year, windowStart.month, windowStart.day + 7);
+        // For weekly bets, next window starts exactly 7 days after current window
+        return utcStart.add(const Duration(days: 7));
     }
   }
 
-  /// Check if a given time is within a window with improved edge case handling
+  /// Check if a given time is within a window with strict boundaries
   static bool isWithinWindow(DateTime time, DateTime windowStart, DateTime windowEnd) {
     final utcTime = time.toUtc();
     final utcStart = windowStart.toUtc();
     final utcEnd = windowEnd.toUtc();
 
-    // Handle edge cases around window boundaries
-    if (utcTime.isAtSameMomentAs(utcStart) || utcTime.isAtSameMomentAs(utcEnd)) {
-      return true;
-    }
-
-    // Check if time is within window
-    final isAfterStart = utcTime.isAfter(utcStart) || utcTime.isAtSameMomentAs(utcStart);
-    final isBeforeEnd = utcTime.isBefore(utcEnd) || utcTime.isAtSameMomentAs(utcEnd);
-
-    return isAfterStart && isBeforeEnd;
+    // Strict boundary check: time must be >= start and < end
+    // This means a check-in at exactly window end time counts for the next window
+    return (utcTime.isAfter(utcStart) || utcTime.isAtSameMomentAs(utcStart)) && 
+           utcTime.isBefore(utcEnd);
   }
 
   /// Check if a window has expired
@@ -276,11 +252,19 @@ class WindowManager {
     BetRepository repository, {
     DateTime? currentTime,
   }) async {
-    debugPrint('🔄 Handling window expiration for bet ${bet.id}');
+    debugPrint('''
+🔄 Handling window expiration for bet ${bet.id}:
+  Current time: ${currentTime?.toIso8601String() ?? DateTime.now().toUtc().toIso8601String()}
+  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}
+  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Jokers: ${bet.jokerCount}
+  Status: ${bet.status}
+  Streak: ${bet.streakCount}
+  Completion: ${bet.completionCount}
+''');
     
     // Use provided time or current UTC time
     final now = currentTime?.toUtc() ?? DateTime.now().toUtc();
-    debugPrint('⏰ Current UTC time: $now');
     
     // Get window state with validation
     final windowState = getCurrentWindowStateWithValidation(bet);
@@ -299,14 +283,23 @@ class WindowManager {
                       bet.lastCheckIn!.isAfter(bet.windowStart) && 
                       bet.lastCheckIn!.isBefore(bet.windowEnd);
     
-    debugPrint('📊 Bet state:');
-    debugPrint('  Last check-in: ${bet.lastCheckIn}');
-    debugPrint('  Had check-in in window: $hadCheckIn');
-    debugPrint('  Jokers remaining: ${bet.jokerCount}');
+    debugPrint('''
+📊 Bet state check:
+  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Had check-in in window: $hadCheckIn
+  Jokers remaining: ${bet.jokerCount}
+  Window start: ${bet.windowStart.toIso8601String()}
+  Window end: ${bet.windowEnd.toIso8601String()}
+''');
     
     if (!hadCheckIn) {
       if (bet.jokerCount > 0) {
-        debugPrint('🃏 Using joker automatically');
+        debugPrint('''
+🃏 Using joker for bet ${bet.id}:
+  Current jokers: ${bet.jokerCount}
+  Current streak: ${bet.streakCount}
+  Current completion: ${bet.completionCount}
+''');
         
         // Calculate next window
         final nextWindowStart = getNextWindowStart(bet.windowStart, bet.frequency);
@@ -321,14 +314,24 @@ class WindowManager {
           windowEnd: nextWindowEnd,
         );
         
-        debugPrint('📝 Updating bet with joker usage:');
-        debugPrint('  New window: $nextWindowStart to $nextWindowEnd');
-        debugPrint('  New joker count: ${updatedBet.jokerCount}');
+        debugPrint('''
+📝 Updating bet with joker usage:
+  New window: ${nextWindowStart.toIso8601String()} to ${nextWindowEnd.toIso8601String()}
+  New joker count: ${updatedBet.jokerCount}
+  New streak: ${updatedBet.streakCount}
+  New completion: ${updatedBet.completionCount}
+''');
         
         await repository.updateBet(updatedBet);
+        _totalJokersUsed++;
         return true;
       } else {
-        debugPrint('💥 No jokers left - marking bet as failed');
+        debugPrint('''
+💥 No jokers left - marking bet ${bet.id} as failed:
+  Current status: ${bet.status}
+  Current streak: ${bet.streakCount}
+  Current completion: ${bet.completionCount}
+''');
         
         // Mark bet as failed
         final failedBet = bet.copyWith(
@@ -338,10 +341,16 @@ class WindowManager {
         
         debugPrint('📝 Updating bet status to failed');
         await repository.updateBet(failedBet);
+        _totalBetsFailed++;
         return true;
       }
     } else {
-      debugPrint('✅ Check-in exists for this window, no action needed');
+      debugPrint('''
+✅ Check-in exists for this window:
+  Check-in time: ${bet.lastCheckIn?.toIso8601String()}
+  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}
+  No action needed
+''');
       return false;
     }
   }
@@ -475,21 +484,9 @@ class WindowState {
     if (isDaylightSavingsTransition) {
       return 'Time zone change detected. Please try again in a few minutes.';
     }
-    if (!isStarted) {
-      final hours = timeUntilStart.inHours;
-      final minutes = timeUntilStart.inMinutes.remainder(60);
-      if (hours > 0) {
-        return 'Next check-in window starts in $hours hours and $minutes minutes';
-      }
-      return 'Next check-in window starts in $minutes minutes';
-    }
     if (isActive) {
-      final hours = timeRemaining.inHours;
-      final minutes = timeRemaining.inMinutes.remainder(60);
-      if (hours > 0) {
-        return 'Check-in window is open for $hours hours and $minutes minutes';
-      }
-      return 'Check-in window is open for $minutes minutes';
+      final localEnd = windowEnd.toLocal();
+      return 'Check-in window is open until ${DateFormat('EEEE').format(localEnd)} at 23:59';
     }
     if (isExpired) {
       return 'This check-in window has ended';
@@ -520,26 +517,51 @@ class WindowStateNotifier extends ChangeNotifier {
   final Map<String, WindowState> _windowStates = {};
   final Map<String, Timer> _expirationTimers = {};
 
-  WindowStateNotifier(this._repository);
+  WindowStateNotifier(this._repository) {
+    debugPrint('🔄 WindowStateNotifier initialized');
+  }
 
   /// Get the current window state for a bet
-  WindowState? getWindowState(String betId) => _windowStates[betId];
+  WindowState? getWindowState(String betId) {
+    final state = _windowStates[betId];
+    debugPrint('📊 Getting window state for bet $betId: ${state?.debugMessage ?? 'No state'}');
+    return state;
+  }
 
   /// Start monitoring a bet's window state
   void monitorBet(String betId) {
-    if (_windowSubscriptions.containsKey(betId)) return;
+    debugPrint('''
+🔄 Starting window monitoring for bet $betId:
+  Current subscriptions: ${_windowSubscriptions.length}
+  Current states: ${_windowStates.length}
+  Current timers: ${_expirationTimers.length}
+''');
+
+    if (_windowSubscriptions.containsKey(betId)) {
+      debugPrint('⚠️ Already monitoring bet $betId, skipping');
+      return;
+    }
 
     // Subscribe to bet updates with error handling
     _windowSubscriptions[betId] = _repository.getBetStream(betId).listen(
       (bet) async {
+        debugPrint('''
+📥 Received bet update for $betId:
+  Bet exists: ${bet != null}
+  Status: ${bet?.status}
+  Window: ${bet?.windowStart} to ${bet?.windowEnd}
+  Last check-in: ${bet?.lastCheckIn}
+''');
+
         if (bet == null) {
+          debugPrint('❌ Bet $betId no longer exists, cleaning up');
           _cleanupBet(betId);
           return;
         }
 
         // Validate bet status before monitoring
         if (bet.status != BetStatus.active) {
-          debugPrint('⚠️ Bet ${bet.id} is not active (status: ${bet.status}), stopping monitoring');
+          debugPrint('⚠️ Bet $betId is not active (status: ${bet.status}), stopping monitoring');
           _cleanupBet(betId);
           return;
         }
@@ -547,26 +569,37 @@ class WindowStateNotifier extends ChangeNotifier {
         try {
           // Get current window state
           final windowState = WindowManager.getCurrentWindowStateWithValidation(bet);
+          debugPrint('''
+📊 Window state for bet $betId:
+${windowState.debugMessage}
+''');
+
           _windowStates[betId] = windowState;
 
           // Cancel existing timer if any
           _expirationTimers[betId]?.cancel();
+          debugPrint('⏰ Cancelled existing timer for bet $betId');
 
           // If window just expired, handle it immediately
           if (windowState.isExpired) {
+            debugPrint('⚠️ Window expired for bet $betId, handling now');
             await WindowManager.handleWindowExpiration(bet, _repository);
           } else {
             // Schedule new expiration timer
+            debugPrint('⏰ Scheduling expiration timer for bet $betId');
             _expirationTimers[betId] = WindowManager.scheduleWindowExpiration(
               bet,
               _repository,
-              () => notifyListeners(),
+              () {
+                debugPrint('🔔 Expiration timer triggered for bet $betId');
+                notifyListeners();
+              },
             );
           }
 
           notifyListeners();
         } catch (error) {
-          debugPrint('❌ Error monitoring bet ${bet.id}: $error');
+          debugPrint('❌ Error monitoring bet $betId: $error');
           _cleanupBet(betId);
         }
       },
@@ -579,6 +612,13 @@ class WindowStateNotifier extends ChangeNotifier {
 
   /// Clean up resources for a bet
   void _cleanupBet(String betId) {
+    debugPrint('''
+🧹 Cleaning up bet $betId:
+  Has subscription: ${_windowSubscriptions.containsKey(betId)}
+  Has state: ${_windowStates.containsKey(betId)}
+  Has timer: ${_expirationTimers.containsKey(betId)}
+''');
+
     _windowSubscriptions[betId]?.cancel();
     _windowSubscriptions.remove(betId);
     _windowStates.remove(betId);
@@ -589,12 +629,20 @@ class WindowStateNotifier extends ChangeNotifier {
 
   /// Stop monitoring a bet's window state
   void stopMonitoring(String betId) {
+    debugPrint('🛑 Stopping window monitoring for bet $betId');
     _cleanupBet(betId);
   }
 
   /// Stop monitoring all bets
   @override
   void dispose() {
+    debugPrint('''
+🧹 Disposing WindowStateNotifier:
+  Active subscriptions: ${_windowSubscriptions.length}
+  Active states: ${_windowStates.length}
+  Active timers: ${_expirationTimers.length}
+''');
+
     for (final betId in _windowSubscriptions.keys.toList()) {
       _cleanupBet(betId);
     }

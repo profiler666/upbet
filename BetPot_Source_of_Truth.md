@@ -326,7 +326,7 @@ Features are composed in the UI to create complete user experiences:
          category: category,
          frequency: frequency,
          durationInWeeks: durationInWeeks,
-         status: participantId == null ? BetStatus.pending : BetStatus.active,
+         status: participantId == null ? BetStatus.pending : BetStatus.active,  // CRITICAL: Active when participant is set
          visibility: visibility,
          activatedAt: now,
          createdAt: now,
@@ -358,6 +358,30 @@ Features are composed in the UI to create complete user experiences:
        return bet;
      }
      ```
+   - **CRITICAL: Bet Status and Participant Relationship**
+     - The bet's status is determined by whether a participant is set:
+       1. **Self-Bets:**
+          - `participantId` is set to `creatorId` (not null)
+          - `status` is `active` (because participant is set)
+          - No invite code is generated
+          - Windows start immediately
+       2. **Invite Bets:**
+          - Initially:
+            - `participantId` is null (no participant yet)
+            - `status` is `pending` (because participant is null)
+            - Invite code is generated
+            - Windows are set to far future
+          - After joining:
+            - `participantId` is set to joining user's ID
+            - `status` becomes `active` (because participant is set)
+            - Invite code is cleared
+            - Windows start from join time
+     - This relationship is FUNDAMENTAL to the app's behavior
+     - NEVER modify this logic without thorough testing
+     - The status is ALWAYS determined by participant presence:
+       - `participantId != null` → `BetStatus.active`
+       - `participantId == null` → `BetStatus.pending`
+
    - Uses `BetRepository` for data access:
      ```dart
      Future<Bet> createBet(Bet bet);

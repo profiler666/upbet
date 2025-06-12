@@ -10,6 +10,7 @@ import '../models/reward_category.dart' as rc;
 import '../../../core/utils/firestore_utils.dart';
 import '../../../core/config/app_config.dart';
 import 'bet_repository.dart';
+import 'package:flutter/foundation.dart';
 
 /// Firestore implementation of BetRepository
 /// Minimal implementation focused on core functionality
@@ -42,6 +43,18 @@ class FirestoreBetRepository implements BetRepository {
   @override
   Future<void> createBet(Bet bet) async {
     try {
+      debugPrint('''
+📝 Creating bet in Firestore:
+  ID: ${bet.id}
+  Creator: ${bet.creatorId}
+  Participant: ${bet.participantId}
+  Status: ${bet.status}
+  Visibility: ${bet.visibility}
+  Is Joined: ${bet.isJoined}
+  Window Start: ${bet.windowStart}
+  Window End: ${bet.windowEnd}
+''');
+
       // Validate bet data
       if (bet.id.isEmpty) {
         throw AppError.validation('Bet ID cannot be empty');
@@ -78,9 +91,12 @@ class FirestoreBetRepository implements BetRepository {
           transaction.set(inviteCodeRef, inviteCode.toFirestore());
         }
       });
+
+      debugPrint('✅ Bet created successfully in Firestore');
     } on AppError {
       rethrow;
     } catch (e) {
+      debugPrint('❌ Failed to create bet in Firestore: $e');
       throw AppError.network('Failed to create bet', e);
     }
   }
@@ -543,7 +559,7 @@ class _FirestoreBetTransaction implements BetTransaction {
 
   @override
   Future<void> addCheckIn(String betId, CheckIn checkIn) async {
-    await _transaction.set(
+    _transaction.set(
       _checkIns.doc(checkIn.id),
       checkIn.toFirestore(),
     );
@@ -551,7 +567,7 @@ class _FirestoreBetTransaction implements BetTransaction {
 
   @override
   Future<void> updateBet(Bet bet) async {
-    await _transaction.update(
+    _transaction.update(
       _bets.doc(bet.id),
       bet.toFirestore(),
     );

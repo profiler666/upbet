@@ -61,7 +61,8 @@ class Bet {
   final String creatorId;
 
   /// ID of the user who is participating in the bet
-  final String participantId;
+  /// Null for invite bets, set to userId for self-bets
+  final String? participantId;
 
   /// The challenge text describing the bet
   final String challengeText;
@@ -130,7 +131,7 @@ class Bet {
   const Bet({
     required this.id,
     required this.creatorId,
-    required this.participantId,
+    this.participantId,
     required this.challengeText,
     required this.category,
     required this.frequency,
@@ -160,7 +161,7 @@ class Bet {
     return Bet(
       id: doc.id,
       creatorId: data['creatorId'] as String,
-      participantId: data['participantId'] as String,
+      participantId: data['participantId'] as String?,
       challengeText: data['challengeText'] as String,
       category: BetCategory.values.firstWhere(
         (e) => e.toString().split('.').last == data['category'],

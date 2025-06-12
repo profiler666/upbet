@@ -79,7 +79,7 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
 
     try {
       // Join bet using invite code
-      await widget.lifecycleService.joinBet(_code);
+      await widget.lifecycleService.joinBet(_code, widget.userId);
       
       if (!mounted) return;
       

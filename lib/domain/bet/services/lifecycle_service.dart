@@ -19,6 +19,7 @@ import '../../../../core/storage/offline_queue.dart';
 import '../../../../core/utils/error_handling.dart';
 import '../../../../core/utils/date_utils.dart';
 import 'package:flutter/foundation.dart';
+import 'package:betpot/core/utils/validation.dart';
 
 /// Service for managing bet lifecycle and business rules
 /// Focused on core operations: create, join, check-in, and rewards
@@ -103,6 +104,17 @@ class BetLifecycleService {
     required BetVisibility visibility,
     String? participantId,
   }) async {
+    debugPrint('''
+🎲 Creating bet:
+  Creator: $creatorId
+  Participant: ${participantId ?? 'None (invite bet)'}
+  Challenge: $challengeText
+  Category: $category
+  Frequency: $frequency
+  Duration: $durationInWeeks weeks
+  Visibility: $visibility
+''');
+
     // Validate inputs
     Bet.validate(
       challengeText: challengeText,
@@ -114,11 +126,24 @@ class BetLifecycleService {
       jokerCount: 0,  // Start with 0 jokers
     );
 
-    // Calculate time windows using WindowManager
     final now = DateTime.now();
-    final windowStart = WindowManager.getWindowStart(now, frequency);
+    
+    // For self-bets (with participant), window starts at creation time
+    // For invite bets (no participant), set window times to far future until joined
+    final windowStart = participantId != null 
+        ? now.toUtc()  // Start at creation time for self-bets
+        : DateTime(2099, 12, 31).toUtc();  // Far future for pending bets
+    
     final windowEnd = WindowManager.getWindowEnd(windowStart, frequency);
     final nextWindowStart = WindowManager.getNextWindowStart(windowStart, frequency);
+
+    debugPrint('''
+⏰ Window timing:
+  Start: ${windowStart.toIso8601String()}
+  End: ${windowEnd.toIso8601String()}
+  Next: ${nextWindowStart.toIso8601String()}
+  Type: ${participantId != null ? 'Self-bet (creation time)' : 'Invite bet (far future)'}
+''');
 
     // Generate invite code if needed
     final String? inviteCode = participantId == null ? _generateInviteCode() : null;
@@ -126,16 +151,24 @@ class BetLifecycleService {
         ? now.add(const Duration(hours: 48))
         : null;
 
+    if (inviteCode != null) {
+      debugPrint('''
+🎟️ Generated invite code:
+  Code: $inviteCode
+  Expires: ${inviteCodeExpiry?.toIso8601String()}
+''');
+    }
+
     // Create bet
     final bet = Bet(
       id: const Uuid().v4(),
       creatorId: creatorId,
-      participantId: participantId ?? creatorId,  // Self-bet if no participant
+      participantId: participantId,  // Use participantId directly - null for invite bets, userId for self-bets
       challengeText: challengeText,
       category: category,
       frequency: frequency,
       durationInWeeks: durationInWeeks,
-      status: participantId == null ? BetStatus.pending : BetStatus.active,
+      status: participantId == null ? BetStatus.pending : BetStatus.active,  // Active when participant is set
       visibility: visibility,
       activatedAt: now,
       createdAt: now,
@@ -151,6 +184,15 @@ class BetLifecycleService {
       inviteCodeExpiry: inviteCodeExpiry,
     );
 
+    debugPrint('''
+📝 Created bet:
+  ID: ${bet.id}
+  Status: ${bet.status}
+  Is Joined: ${bet.isJoined}
+  Participant: ${bet.participantId ?? 'None'}
+  Invite Code: ${bet.inviteCode ?? 'None'}
+''');
+
     // Create initial reward
     final reward = Reward(
       id: const Uuid().v4(),
@@ -162,11 +204,19 @@ class BetLifecycleService {
       createdAt: now,
     );
 
-    // Save to repository (no transaction, as BetTransaction does not support createBet/addReward)
+    debugPrint('''
+🎁 Created initial reward:
+  ID: ${reward.id}
+  Title: ${reward.title}
+  Category: ${reward.category}
+''');
+
+    // Save to Firestore
     await _repository.createBet(bet);
     await _repository.addReward(bet.id, reward);
-    await _userRepository.updateLastActive(creatorId);
-    
+
+    debugPrint('✅ Bet and reward saved to Firestore');
+
     return bet;
   }
 
@@ -276,7 +326,7 @@ class BetLifecycleService {
       final checkIn = CheckIn(
         id: const Uuid().v4(),
         betId: currentBet.id,
-        userId: currentBet.participantId,
+        userId: currentBet.participantId!,  // We know participantId is non-null for active bets
         timestamp: now,
         status: CheckInStatus.joker,
         windowStart: currentBet.windowStart,
@@ -375,14 +425,14 @@ class BetLifecycleService {
           // Special handling for DST transitions
           if (windowState.isDaylightSavingsTransition) {
             debugPrint('Check-in during DST transition - allowing with 5-minute grace period');
-            final gracePeriod = const Duration(minutes: 5);
+            const gracePeriod = Duration(minutes: 5);
             final now = DateTime.now().toUtc();
             if (now.difference(windowState.windowEnd) > gracePeriod) {
               throw AppError.state('Check-in window has expired (DST transition)');
             }
           } else if (windowState.isExpired) {
             // Check if we're within a small grace period after window end
-            final gracePeriod = const Duration(minutes: 2);
+            const gracePeriod = Duration(minutes: 2);
             final now = DateTime.now().toUtc();
             if (now.difference(windowState.windowEnd) > gracePeriod) {
               throw AppError.state('Check-in window has expired');
@@ -493,7 +543,7 @@ class BetLifecycleService {
     await _offlineQueue.processPendingActions((action) async {
       if (action.type != 'check_in') return;
 
-      final data = action.data as Map<String, dynamic>;
+      final data = action.data;
       final betId = data['betId'] as String;
       final checkInData = data['checkIn'] as Map<String, dynamic>;
       final isWithinWindow = data['isWithinWindow'] as bool;
@@ -653,45 +703,92 @@ class BetLifecycleService {
   }
 
   /// Join a bet using its invite code
-  Future<Bet> joinBet(String inviteCode, {bool allowCreatorJoin = false}) async {
-    try {
-      final currentUser = _auth.currentUser;
-      if (currentUser == null) {
-        throw AppError.permission('No user signed in');
-      }
+  Future<Bet> joinBet(String inviteCode, String userId) async {
+    debugPrint('''
+🤝 Joining bet:
+  Invite Code: $inviteCode
+  User ID: $userId
+''');
 
-      // Get bet by invite code
-      final bet = await _repository.getBetByInviteCode(
-        inviteCode, 
-        currentUserId: currentUser.uid,
-        allowCreatorJoin: allowCreatorJoin,
-      );
-      if (bet == null) {
-        throw AppError.notFound('Bet not found');
-      }
-
-      // Check if bet is active
-      if (bet.status != BetStatus.active) {
-        throw AppError.state('Bet is not active');
-      }
-
-      // Check if user has already joined
-      if (bet.isJoined) {
-        throw AppError.state('Bet is already joined');
-      }
-    
-      // Join bet (no transaction, as BetTransaction does not support joinBet)
-      final joinedBet = await _repository.joinBet(bet.id, currentUser.uid);
-      // Only create friendship if creator and participant are different users
-      if (bet.creatorId != currentUser.uid) {
-        await _userRepository.createFriendship(bet.creatorId, currentUser.uid);
-      }
-      return joinedBet;
-    } on AppError {
-      rethrow;
-    } catch (e) {
-      throw AppError.network('Failed to join bet', e);
+    // Validate invite code
+    final validationError = Validation.validateInviteCode(inviteCode);
+    if (validationError != null) {
+      debugPrint('❌ Invalid invite code: $validationError');
+      throw AppError.validation(validationError);
     }
+
+    // Get bet by invite code
+    final bet = await _repository.getBetByInviteCode(
+      inviteCode,
+      currentUserId: userId,
+    );
+    if (bet == null) {
+      debugPrint('❌ Bet not found or invite code expired');
+      throw AppError.notFound('Bet not found or invite code expired');
+    }
+    if (bet.isJoined) {
+      debugPrint('❌ Bet already joined');
+      throw AppError.state('Bet already joined');
+    }
+
+    debugPrint('''
+📝 Found bet to join:
+  ID: ${bet.id}
+  Creator: ${bet.creatorId}
+  Challenge: ${bet.challengeText}
+  Status: ${bet.status}
+''');
+
+    final now = DateTime.now();
+    // Set window times when the bet is joined
+    final windowStart = now.toUtc();  // Window starts at join time
+    final windowEnd = WindowManager.getWindowEnd(windowStart, bet.frequency);
+    final nextWindowStart = WindowManager.getNextWindowStart(windowStart, bet.frequency);
+
+    debugPrint('''
+⏰ Setting window times for joined bet:
+  Start: ${windowStart.toIso8601String()}
+  End: ${windowEnd.toIso8601String()}
+  Next: ${nextWindowStart.toIso8601String()}
+  Type: Invite bet (join time)
+''');
+
+    // Update bet
+    final updatedBet = bet.copyWith(
+      participantId: userId,
+      isJoined: true,
+      status: BetStatus.active,  // Activate the bet when joined
+      inviteCode: null,
+      inviteCodeExpiry: null,
+      windowStart: windowStart,
+      windowEnd: windowEnd,
+      nextWindowStart: nextWindowStart,
+    );
+
+    debugPrint('''
+📝 Updated bet for joining:
+  Status: ${updatedBet.status}
+  Participant: ${updatedBet.participantId}
+  Is Joined: ${updatedBet.isJoined}
+  Invite Code: ${updatedBet.inviteCode ?? 'Cleared'}
+''');
+
+    // Save to Firestore
+    await _repository.updateBet(updatedBet);
+
+    // Create friendship between creator and participant if they're different users
+    if (bet.creatorId != userId) {
+      debugPrint('''
+👥 Creating friendship:
+  User 1: ${bet.creatorId}
+  User 2: $userId
+''');
+      await _userRepository.createFriendship(bet.creatorId, userId);
+    }
+
+    debugPrint('✅ Bet joined successfully');
+
+    return updatedBet;
   }
 
   /// Use a joker for a bet
@@ -806,7 +903,7 @@ class BetLifecycleService {
         final timeUntilNext = nextExpiration.difference(now);
         
         // Add small buffer to prevent edge cases
-        final buffer = const Duration(seconds: 30);
+        const buffer = Duration(seconds: 30);
         
         // Calculate check interval:
         // - If next window is > 5 minutes away, check every 5 minutes

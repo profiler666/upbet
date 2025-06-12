@@ -5,6 +5,7 @@ import 'package:betpot/core/utils/date_utils.dart' as date_utils;
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
+import 'package:betpot/domain/bet/services/window_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:betpot/core/utils/error_handling.dart';
 import 'package:go_router/go_router.dart';
@@ -17,6 +18,7 @@ class ActiveBetCard extends StatefulWidget {
   final VoidCallback onAddReward;
   final RewardService rewardService;
   final UserRepository userRepository;
+  final WindowState? windowState;
 
   const ActiveBetCard({
     super.key,
@@ -25,6 +27,7 @@ class ActiveBetCard extends StatefulWidget {
     required this.onAddReward,
     required this.rewardService,
     required this.userRepository,
+    this.windowState,
   });
 
   @override
@@ -37,6 +40,15 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
   Bet? _optimisticBet;
 
   Bet get _currentBet => _optimisticBet ?? widget.bet;
+
+  @override
+  void didUpdateWidget(ActiveBetCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Reset optimistic update when we get a new bet from the stream
+    if (widget.bet != oldWidget.bet) {
+      _optimisticBet = null;
+    }
+  }
 
   Future<void> _handleCheckIn(BuildContext context) async {
     if (_isCheckingIn) return;
@@ -120,46 +132,76 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     );
   }
 
-  String _getTimeRemainingMessage(DateTime windowEnd) {
-    final now = DateTime.now();
-    final remaining = windowEnd.difference(now);
-    
-    if (remaining.inDays > 0) {
-      final hours = remaining.inHours.remainder(24);
-      if (hours > 0) return '${remaining.inDays}d ${hours}h left';
-      return '${remaining.inDays}d left';
-    }
-    
-    if (remaining.inHours > 0) {
-      final minutes = remaining.inMinutes.remainder(60);
-      if (minutes > 0) return '${remaining.inHours}h ${minutes}m left';
-      return '${remaining.inHours}h left';
-    }
-    
-    if (remaining.inMinutes > 0) return '${remaining.inMinutes}m left';
-    return 'Less than a minute left';
-  }
-
+  /// Gets the window status message for display.
+  /// 
+  /// ⚠️ CRITICAL WINDOW STATE LOGIC ⚠️
+  /// 
+  /// Window states are tightly coupled with bet lifecycle:
+  /// 1. For active bets, there is ONLY ONE window state: "within window"
+  ///    - Daily bets:
+  ///      * Window starts at midnight UTC of the current day
+  ///      * Window ends at midnight UTC of the next day
+  ///    - Weekly bets:
+  ///      * Window starts at midnight UTC of the day the bet was created
+  ///      * Window ends at midnight UTC of the same day next week
+  ///      * Example: A bet created on Wednesday will have windows
+  ///        from Wednesday midnight UTC to next Wednesday midnight UTC
+  ///      * Example: A bet created on Friday will have windows
+  ///        from Friday midnight UTC to next Friday midnight UTC
+  /// 2. When a window expires, the bet MUST transition to a new state:
+  ///    - If check-in done: Bet completes
+  ///    - If no check-in and no jokers: Bet fails
+  ///    - If no check-in but has jokers: Uses joker, resets streak
+  /// 3. There is NO "closed window" state for active bets
+  ///    - A window either is open (active bet) or has expired (bet completed/failed)
+  ///    - Window expiration immediately triggers bet state change
+  /// 
+  /// This logic is fundamental to the app's design and must be maintained consistently.
+  /// See BetPot_Source_of_Truth.md for complete window management rules.
   String _getWindowStatusMessage(bool isInWindow, DateTime windowStart, DateTime windowEnd) {
+    final dateFormat = DateFormat('EEEE, MMM d');
+    final timeFormat = DateFormat('HH:mm');
+    
+    // Only show time messages for active bets
+    if (_currentBet.status != BetStatus.active) {
+      return '';
+    }
+
     final now = DateTime.now();
+    final windowState = widget.windowState;
+
+    // If we have a window state, use it for more accurate messaging
+    if (windowState != null) {
+      if (windowState.isActive) {
+        return 'Check-in due by ${dateFormat.format(windowEnd)} at ${timeFormat.format(windowEnd)}';
+      } else if (windowState.isExpired) {
+        return 'Window expired at ${dateFormat.format(windowEnd)} ${timeFormat.format(windowEnd)}';
+      } else if (!windowState.isStarted) {
+        final timeUntilStart = _formatNextWindowTime(windowStart);
+        return 'Next window opens $timeUntilStart (${dateFormat.format(windowStart)} at ${timeFormat.format(windowStart)})';
+      }
+    }
+
+    // Fallback to basic window state if no window state is available
+    if (_currentBet.lastCheckIn != null) {
+      final nextWindowStart = _currentBet.nextWindowStart;
+      
+      // If we're in the next window already, show current window info
+      if (now.isAfter(nextWindowStart)) {
+        return 'Current window ends ${dateFormat.format(windowEnd)} at ${timeFormat.format(windowEnd)}';
+      }
+      
+      // Otherwise show next window info
+      final timeUntilNext = _formatNextWindowTime(nextWindowStart);
+      return 'Next check-in window opens $timeUntilNext (${dateFormat.format(nextWindowStart)} at ${timeFormat.format(nextWindowStart)})';
+    }
+
+    // If we haven't checked in yet, show current window info
     if (isInWindow) {
-      return _getTimeRemainingMessage(windowEnd);
+      return 'Check-in due by ${dateFormat.format(windowEnd)} at ${timeFormat.format(windowEnd)}';
     } else {
-      // For closed window, show when it reopens
-      final timeUntilStart = windowStart.difference(now);
-      if (timeUntilStart.inDays > 0) {
-        final hours = timeUntilStart.inHours.remainder(24);
-        if (hours > 0) return 'Next check-in opens in ${timeUntilStart.inDays}d ${hours}h';
-        return 'Next check-in opens in ${timeUntilStart.inDays}d';
-      }
-      if (timeUntilStart.inHours > 0) {
-        final minutes = timeUntilStart.inMinutes.remainder(60);
-        if (minutes > 0) return 'Next check-in opens in ${timeUntilStart.inHours}h ${minutes}m';
-        return 'Next check-in opens in ${timeUntilStart.inHours}h';
-      }
-      if (timeUntilStart.inMinutes > 0) return 'Next check-in opens in ${timeUntilStart.inMinutes}m';
-      if (timeUntilStart.inSeconds > 30) return 'Next check-in opens in less than a minute';
-      return 'Next check-in opens momentarily';
+      final timeUntilStart = _formatNextWindowTime(windowStart);
+      return 'Next window opens $timeUntilStart (${dateFormat.format(windowStart)} at ${timeFormat.format(windowStart)})';
     }
   }
 
@@ -167,10 +209,24 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     final now = DateTime.now().toUtc();
     final difference = nextWindowStart.difference(now);
     
+    if (difference.isNegative) {
+      return 'now';
+    }
+    
     if (difference.inDays > 0) {
-      return 'in ${difference.inDays} day${difference.inDays > 1 ? 's' : ''}';
+      final days = difference.inDays;
+      final hours = difference.inHours % 24;
+      if (hours > 0) {
+        return 'in $days day${days > 1 ? 's' : ''} and $hours hour${hours > 1 ? 's' : ''}';
+      }
+      return 'in $days day${days > 1 ? 's' : ''}';
     } else if (difference.inHours > 0) {
-      return 'in ${difference.inHours} hour${difference.inHours > 1 ? 's' : ''}';
+      final hours = difference.inHours;
+      final minutes = difference.inMinutes % 60;
+      if (minutes > 0) {
+        return 'in $hours hour${hours > 1 ? 's' : ''} and $minutes minute${minutes > 1 ? 's' : ''}';
+      }
+      return 'in $hours hour${hours > 1 ? 's' : ''}';
     } else if (difference.inMinutes > 0) {
       return 'in ${difference.inMinutes} minute${difference.inMinutes > 1 ? 's' : ''}';
     } else {
@@ -183,8 +239,9 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     final theme = Theme.of(context);
     final now = DateTime.now();
     
-    // Calculate window and check-in states
-    final isInWindow = now.isAfter(_currentBet.windowStart) && now.isBefore(_currentBet.windowEnd);
+    // Use window state if available, otherwise calculate locally
+    final windowState = widget.windowState;
+    final isInWindow = windowState?.isActive ?? (now.isAfter(_currentBet.windowStart) && now.isBefore(_currentBet.windowEnd));
     final hasCheckedIn = _currentBet.lastCheckIn != null && 
         _currentBet.lastCheckIn!.isAfter(_currentBet.windowStart) && 
         _currentBet.lastCheckIn!.isBefore(_currentBet.windowEnd);
@@ -193,18 +250,26 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     final canCheckIn = isInWindow && !hasCheckedIn && !_isCheckingIn && _currentBet.status == BetStatus.active;
 
     // Debug prints
-    print('ActiveBetCard State Update:');
-    print('  Bet ID: ${_currentBet.id}');
-    print('  Current Time: $now');
-    print('  Window Start: ${_currentBet.windowStart}');
-    print('  Window End: ${_currentBet.windowEnd}');
-    print('  Last Check-in: ${_currentBet.lastCheckIn}');
-    print('  Is In Window: $isInWindow');
-    print('  Has Checked In: $hasCheckedIn');
-    print('  Is Checking In: $_isCheckingIn');
-    print('  Can Check In: $canCheckIn');
-    print('  Status: ${_currentBet.status}');
-    print('  Optimistic Update: ${_optimisticBet != null}');
+    debugPrint('ActiveBetCard State Update:');
+    debugPrint('  Bet ID: ${_currentBet.id}');
+    debugPrint('  Current Time: $now');
+    debugPrint('  Window Start: ${_currentBet.windowStart}');
+    debugPrint('  Window End: ${_currentBet.windowEnd}');
+    debugPrint('  Last Check-in: ${_currentBet.lastCheckIn}');
+    debugPrint('  Is In Window: $isInWindow');
+    debugPrint('  Has Checked In: $hasCheckedIn');
+    debugPrint('  Is Checking In: $_isCheckingIn');
+    debugPrint('  Can Check In: $canCheckIn');
+    debugPrint('  Status: ${_currentBet.status}');
+    debugPrint('  Optimistic Update: ${_optimisticBet != null}');
+    if (windowState != null) {
+      debugPrint('  Window State:');
+      debugPrint('    Is Active: ${windowState.isActive}');
+      debugPrint('    Is Expired: ${windowState.isExpired}');
+      debugPrint('    Is Started: ${windowState.isStarted}');
+      debugPrint('    Time Until Start: ${windowState.timeUntilStart}');
+      debugPrint('    Time Until End: ${windowState.timeUntilEnd}');
+    }
 
     final totalWindows = _currentBet.durationInWeeks * 
         (_currentBet.frequency == BetFrequency.daily ? 7 : 1);
@@ -295,7 +360,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 8,
-                backgroundColor: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
+                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
                 valueColor: AlwaysStoppedAnimation<Color>(
                   Theme.of(context).colorScheme.primary,
                 ),
@@ -343,7 +408,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+                        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -394,11 +459,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
             // Next check-in text
             if (_currentBet.status == BetStatus.active)
               Text(
-                isInWindow
-                    ? hasCheckedIn
-                        ? 'Next check-in opens ${_formatNextWindowTime(_currentBet.nextWindowStart)}'
-                        : 'Check-in window is open'
-                    : 'Check-in window is closed',
+                _getWindowStatusMessage(isInWindow, _currentBet.windowStart, _currentBet.windowEnd),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -413,10 +474,10 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                   onPressed: canCheckIn ? () => _handleCheckIn(context) : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: hasCheckedIn
-                        ? theme.colorScheme.surfaceVariant
+                        ? theme.colorScheme.surfaceContainerHighest
                         : canCheckIn
                             ? theme.colorScheme.primary
-                            : theme.colorScheme.surfaceVariant,
+                            : theme.colorScheme.surfaceContainerHighest,
                     foregroundColor: hasCheckedIn
                         ? theme.colorScheme.onSurfaceVariant
                         : canCheckIn
@@ -458,8 +519,8 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                               : hasCheckedIn 
                                   ? 'Checked in' 
                                   : canCheckIn
-                                      ? 'Check in'
-                                      : 'Unavailable',
+                                      ? 'CHECK IN NOW'
+                                      : 'Check-in unavailable',
                           style: const TextStyle(fontSize: 16),
                         ),
                       ],
@@ -541,7 +602,7 @@ class _ActionButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+            color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Row(
