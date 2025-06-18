@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../domain/user/models/user.dart';
-import '../../../domain/user/models/friend.dart';
 import '../../../domain/user/repositories/user_repository.dart';
 import '../../../domain/bet/models/bet.dart';
 import '../../../domain/bet/repositories/bet_repository.dart';
-import 'package:betpot/presentation/shared/common.dart';
 
 class FriendsScreen extends StatefulWidget {
   final String userId;
@@ -27,7 +25,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
   User? _selectedFriend;
   List<User> _friends = [];
   bool _isSearching = false;
-  Map<String, List<Bet>> _friendBets = {};
+  final Map<String, List<Bet>> _friendBets = {};
 
   @override
   void initState() {
@@ -119,50 +117,52 @@ class _FriendsScreenState extends State<FriendsScreen> {
       final friendBets = _friendBets[_selectedFriend!.id] ?? [];
       
       return Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: _onBackPressed,
-          ),
-          title: Row(
+        body: DefaultTabController(
+          length: 3,
+          child: Column(
             children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundImage: _selectedFriend!.photoUrl != null
-                    ? NetworkImage(_selectedFriend!.photoUrl!)
-                    : null,
-                child: _selectedFriend!.photoUrl == null && 
-                       _selectedFriend!.displayName?.isNotEmpty == true
-                    ? Text(_selectedFriend!.displayName![0].toUpperCase())
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Friend header
+              Container(
+                padding: const EdgeInsets.all(16),
+                child: Row(
                   children: [
-                    Text(
-                      _selectedFriend!.displayName ?? '',
-                      style: theme.textTheme.titleMedium,
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: _onBackPressed,
                     ),
-                    Text(
-                      '@${_selectedFriend!.username}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundImage: _selectedFriend!.photoUrl != null
+                          ? NetworkImage(_selectedFriend!.photoUrl!)
+                          : null,
+                      child: _selectedFriend!.photoUrl == null && 
+                             _selectedFriend!.displayName?.isNotEmpty == true
+                          ? Text(_selectedFriend!.displayName![0].toUpperCase())
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _selectedFriend!.displayName ?? '',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          Text(
+                            '@${_selectedFriend!.username}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-        body: DefaultTabController(
-          length: 3,
-          child: Column(
-            children: [
-              TabBar(
-                tabs: const [
+              const TabBar(
+                tabs: [
                   Tab(text: 'Active'),
                   Tab(text: 'Completed'),
                   Tab(text: 'Failed'),
@@ -184,9 +184,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Friends'),
-      ),
       body: Column(
         children: [
           // Search bar

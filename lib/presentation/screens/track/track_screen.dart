@@ -31,7 +31,7 @@ class TrackScreen extends StatefulWidget {
   State<TrackScreen> createState() => _TrackScreenState();
 }
 
-class _TrackScreenState extends State<TrackScreen> {
+class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
   StreamSubscription<List<Bet>>? _betSubscription;
   List<Bet> _currentBets = [];
   bool _isLoading = true;
@@ -39,195 +39,124 @@ class _TrackScreenState extends State<TrackScreen> {
   BetStatus _selectedFilter = BetStatus.active;
   bool _isInitialized = false;
   AuthService? _authService;
-  WindowStateNotifier? _windowStateNotifier;
   late BetRepository _betRepository;
-  
+  late WindowStateNotifier _windowStateNotifier;
+
   @override
   void initState() {
     super.initState();
+    debugPrint('🔄 [TrackScreen] Initializing with filter: $_selectedFilter');
+    WidgetsBinding.instance.addObserver(this);
     _authService = Provider.of<AuthService>(context, listen: false);
-    _windowStateNotifier = WindowStateNotifier(
-      Provider.of<BetRepository>(context, listen: false),
-    );
     _betRepository = Provider.of<BetRepository>(context, listen: false);
+    
+    try {
+      // This will throw if not initialized
+      _windowStateNotifier = WindowStateManager.instance;
+    } catch (e) {
+      // Initialize if not already initialized
+      WindowStateManager.initialize(_betRepository);
+      _windowStateNotifier = WindowStateManager.instance;
+    }
+    
+    _loadBets();
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_isInitialized) {
-      _initializeService();
-      _isInitialized = true;
+  void dispose() {
+    debugPrint('🧹 [TrackScreen] Disposing');
+    _betSubscription?.cancel();
+    _windowStateNotifier.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    debugPrint('🔄 [TrackScreen] App lifecycle state changed: $state');
+    if (state == AppLifecycleState.resumed) {
+      // When app resumes, check window states for active bets
+      if (_selectedFilter == BetStatus.active) {
+        debugPrint('🔄 [TrackScreen] App resumed, checking window states for ${_currentBets.length} active bets');
+        for (final bet in _currentBets) {
+          debugPrint('🎯 [TrackScreen] Checking window state for bet ${bet.id}:');
+          debugPrint('  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}');
+          debugPrint('  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}');
+          _windowStateNotifier.monitorBet(bet.id);
+        }
+      }
     }
   }
-  
-  Future<void> _initializeService() async {
-    debugPrint('🔄 Initializing TrackScreen service');
+
+  Future<void> _loadBets() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
       final authState = await _authService?.getAuthState();
       if (authState == null || !authState.isAuthenticated) {
         throw AppError.permission('Please sign in to view bets');
       }
-      
-      _setupBetStream();
-    } catch (e) {
-      debugPrint('❌ Error initializing TrackScreen: $e');
-      if (mounted) {
-        setState(() {
-          _error = 'Failed to load bets: ${e.toString()}';
-          _isLoading = false;
-        });
+
+      final userId = authState.firebaseUser?.uid;
+      if (userId == null) {
+        throw AppError.permission('User not found');
       }
-    }
-  }
-  
-  @override
-  void dispose() {
-    debugPrint('🧹 Disposing TrackScreen');
-    _betSubscription?.cancel();
-    _windowStateNotifier?.dispose();
-    super.dispose();
-  }
-  
-  void _setupBetStream() {
-    final authState = _authService?.getAuthState();
-    if (authState == null) {
-      debugPrint('❌ Cannot setup bet stream: No auth service');
-      return;
-    }
 
-    authState.then((state) {
-      if (!state.isAuthenticated) {
-        debugPrint('❌ Cannot setup bet stream: No authenticated user');
-        return;
-      }
-      final userId = state.firebaseUser!.uid;
-
-      debugPrint('''
-🔄 Setting up bet stream in TrackScreen:
-  Selected filter: $_selectedFilter
-  User ID: $userId
-  Previous subscription: ${_betSubscription != null ? 'Active' : 'None'}
-''');
-
-      // Cancel any existing subscription
+      // Cancel existing subscription
       _betSubscription?.cancel();
-      _betSubscription = null;
 
-      // Get the appropriate stream based on filter
-      Stream<List<Bet>> betStream;
+      // Load bets based on selected filter
+      Stream<List<Bet>> betsStream;
       switch (_selectedFilter) {
         case BetStatus.active:
-          debugPrint('📡 Using getActiveBets for active filter');
-          betStream = _betRepository.getActiveBets(userId);
+          betsStream = _betRepository.getActiveBetsStream(userId);
           break;
         case BetStatus.completed:
-          debugPrint('📡 Using getCompletedBets for completed filter');
-          betStream = _betRepository.getCompletedBets(userId);
+          betsStream = _betRepository.getCompletedBets(userId);
           break;
         case BetStatus.failed:
-          debugPrint('📡 Using getFailedBets for failed filter');
-          betStream = _betRepository.getFailedBets(userId);
+          betsStream = _betRepository.getFailedBets(userId);
           break;
         default:
-          debugPrint('📡 Using getActiveBets for default case');
-          betStream = _betRepository.getActiveBets(userId);
+          betsStream = _betRepository.getActiveBetsStream(userId);
       }
 
-      // Subscribe to the stream
-      _betSubscription = betStream.listen(
-        (bets) {
-          debugPrint('''
-📥 Received ${bets.length} bets in stream:
-  Filter: $_selectedFilter
-  User ID: $userId
-  Bet IDs: ${bets.map((b) => b.id).join(', ')}
-''');
-
-          for (final bet in bets) {
-            debugPrint('''
-📊 Bet details for ${bet.id}:
-  Status: ${bet.status}
-  Participant: ${bet.participantId ?? 'Self-bet'}
-  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}
-  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}
-  Jokers: ${bet.jokerCount}
-  Streak: ${bet.streakCount}
-  Completion: ${bet.completionCount}
-''');
-          }
-
-          if (mounted) {
-            setState(() {
-              _currentBets = bets;
-              _isLoading = false;
-              debugPrint('✅ Updated _currentBets list with ${bets.length} bets');
-            });
-          }
-
-          // Monitor window states for active bets
-          if (_selectedFilter == BetStatus.active) {
-            debugPrint('''
-🎯 Monitoring window states for active bets:
-  Current bets: ${bets.length}
-''');
-
-            // Stop monitoring all bets first
-            for (final bet in _currentBets) {
-              _windowStateNotifier?.stopMonitoring(bet.id);
-            }
-
-            // Start monitoring new active bets
-            for (final bet in bets) {
-              debugPrint('''
-🎯 Starting monitoring for bet ${bet.id}:
-  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}
-  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}
-''');
-              _windowStateNotifier?.monitorBet(bet.id);
-            }
-          } else {
-            debugPrint('''
-⏸️ Not monitoring window states for non-active filter:
-  Filter: $_selectedFilter
-  Stopping all window monitoring
-''');
-            // Stop monitoring all bets when not in active filter
-            for (final bet in _currentBets) {
-              _windowStateNotifier?.stopMonitoring(bet.id);
-            }
-          }
-        },
-        onError: (error, stackTrace) {
-          debugPrint('''
-❌ Error in bet stream:
-  Filter: $_selectedFilter
-  Error: $error
-  Stack trace: $stackTrace
-''');
-          if (mounted) {
-            setState(() {
-              _currentBets = [];
-              _isLoading = false;
-              _error = error.toString();
-            });
-          }
-        },
-      );
-    }).catchError((error, stackTrace) {
-      debugPrint('''
-❌ Error getting auth state:
-  Error: $error
-  Stack trace: $stackTrace
-''');
-      if (mounted) {
+      // Start monitoring window states for active bets
+      _betSubscription = betsStream.listen((bets) {
+        debugPrint('📊 [TrackScreen] Received ${bets.length} ${_selectedFilter.name} bets');
+        
+        // Update current bets
         setState(() {
-          _currentBets = [];
+          _currentBets = bets;
           _isLoading = false;
-          _error = error.toString();
         });
-      }
-    });
+
+        // Start monitoring window states for active bets
+        for (final bet in bets) {
+          if (bet.status == BetStatus.active) {
+            debugPrint('📊 [TrackScreen] Monitoring bet ${bet.id}:');
+            debugPrint('  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}');
+            debugPrint('  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}');
+            _windowStateNotifier.monitorBet(bet.id);
+          }
+        }
+      }, onError: (error) {
+        debugPrint('❌ [TrackScreen] Error loading bets: $error');
+        setState(() {
+          _error = error.toString();
+          _isLoading = false;
+        });
+      });
+    } catch (e) {
+      debugPrint('❌ [TrackScreen] Error in _loadBets: $e');
+      setState(() {
+        _error = e.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   String _getEmptyStateMessage() {
@@ -256,18 +185,160 @@ class _TrackScreenState extends State<TrackScreen> {
     }
   }
 
+  Widget _buildBody(BuildContext context) {
+    return ListenableBuilder(
+      listenable: WindowStateManager.instance,
+      builder: (context, _) {
+        debugPrint('''
+🎯 [TrackScreen] Window state update:
+  Time: ${DateTime.now().toIso8601String()}
+  Active bets: ${_currentBets.length}
+  Filter: $_selectedFilter
+''');
+
+        // Get window states for all bets
+        final windowStates = _currentBets.map((bet) {
+          final state = WindowStateManager.instance.getWindowState(bet.id);
+          debugPrint('''
+📊 [TrackScreen] Bet ${bet.id} window state:
+  Status: ${bet.status}
+  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}
+  Last check-in: ${bet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Window state: ${state?.isActive == true ? 'ACTIVE' : 'EXPIRED'}
+  Current time: ${DateTime.now().toIso8601String()}
+  Time until end: ${state?.timeUntilEnd.inMinutes ?? 'N/A'} minutes
+  Time remaining: ${state?.timeRemaining.inMinutes ?? 'N/A'} minutes
+''');
+          return state;
+        }).toList();
+
+        debugPrint('''
+🎨 [TrackScreen] Building ListView with:
+  Bet count: ${_currentBets.length}
+  Window states: ${windowStates.map((s) => s?.isExpired).join(', ')}
+''');
+
+        if (_isLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (_error != null) {
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(_error!),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: _loadBets,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+
+        if (_currentBets.isEmpty) {
+          String emptyMessage;
+          switch (_selectedFilter) {
+            case BetStatus.active:
+              emptyMessage = 'No active bets yet. Create one to get started!';
+              break;
+            case BetStatus.completed:
+              emptyMessage = 'No completed bets yet. Keep checking in to complete your challenges!';
+              break;
+            case BetStatus.failed:
+              emptyMessage = 'No failed bets. Great job staying on track!';
+              break;
+            default:
+              emptyMessage = 'No bets found.';
+          }
+          
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _getEmptyStateIcon(),
+                  size: 64,
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  emptyMessage,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
+                if (_selectedFilter == BetStatus.active) ...[
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    onPressed: () => context.push('/create-bet'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Create New Bet'),
+                  ),
+                ],
+              ],
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: _currentBets.length,
+          itemBuilder: (context, index) {
+            final bet = _currentBets[index];
+            final windowState = windowStates[index];
+            
+            debugPrint('''
+🎨 [TrackScreen] Building card for bet ${bet.id}:
+  Window State: ${windowState?.isExpired == true ? 'EXPIRED' : 'ACTIVE'}
+  Current Time: ${DateTime.now().toIso8601String()}
+  Window End: ${windowState?.windowEnd.toIso8601String()}
+''');
+
+            return ActiveBetCard(
+              key: ValueKey('${bet.id}_${windowState?.isActive == true}'),
+              bet: bet,
+              windowState: windowState,
+              onCheckIn: (String betId) async {
+                try {
+                  final authState = await Provider.of<AuthService>(context, listen: false).getAuthState();
+                  if (!authState.isAuthenticated) {
+                    throw AppError.permission('Please sign in to check in');
+                  }
+                  await widget.betService.performCheckIn(betId, authState.firebaseUser!.uid);
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(e.toString()),
+                        backgroundColor: Theme.of(context).colorScheme.error,
+                      ),
+                    );
+                  }
+                }
+              },
+              onAddReward: () => context.push('/bet/${bet.id}/rewards/add'),
+              rewardService: Provider.of<RewardService>(context, listen: false),
+              userRepository: Provider.of<UserRepository>(context, listen: false),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    
     return Scaffold(
       body: Column(
         children: [
-          // Filter chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Wrap(
+              spacing: 8,
               children: [
                 FilterChip(
                   label: const Text('Active'),
@@ -275,133 +346,70 @@ class _TrackScreenState extends State<TrackScreen> {
                   onSelected: (selected) {
                     if (selected) {
                       setState(() => _selectedFilter = BetStatus.active);
-                      _setupBetStream();
+                      _loadBets();
                     }
                   },
                 ),
-                const SizedBox(width: 8),
                 FilterChip(
                   label: const Text('Completed'),
                   selected: _selectedFilter == BetStatus.completed,
                   onSelected: (selected) {
                     if (selected) {
                       setState(() => _selectedFilter = BetStatus.completed);
-                      _setupBetStream();
+                      _loadBets();
                     }
                   },
                 ),
-                const SizedBox(width: 8),
                 FilterChip(
                   label: const Text('Failed'),
                   selected: _selectedFilter == BetStatus.failed,
                   onSelected: (selected) {
                     if (selected) {
                       setState(() => _selectedFilter = BetStatus.failed);
-                      _setupBetStream();
+                      _loadBets();
                     }
                   },
                 ),
               ],
             ),
           ),
-          
-          // Bet list
           Expanded(
             child: _isLoading
-                ? const LoadingIndicator(
-                    message: 'Loading bets...',
-                  )
+                ? const LoadingIndicator(message: 'Loading bets...')
                 : _error != null
                     ? Center(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                              Icons.error_outline,
+                              _getEmptyStateIcon(),
                               size: 48,
-                              color: theme.colorScheme.error,
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                             const SizedBox(height: 16),
                             Text(
                               _error!,
-                              style: theme.textTheme.titleLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
+                            const SizedBox(height: 24),
+                            FilledButton.icon(
+                              onPressed: _loadBets,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry'),
+                            ),
+                            if (_selectedFilter == BetStatus.active) ...[
+                              const SizedBox(height: 24),
+                              FilledButton.icon(
+                                onPressed: () => context.push('/create-bet'),
+                                icon: const Icon(Icons.add),
+                                label: const Text('Create New Bet'),
+                              ),
+                            ],
                           ],
                         ),
                       )
-                    : _currentBets.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  _getEmptyStateIcon(),
-                                  size: 48,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  _getEmptyStateMessage(),
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                if (_selectedFilter == BetStatus.active) ...[
-                                  const SizedBox(height: 24),
-                                  FilledButton.icon(
-                                    onPressed: () => context.push('/bet/create'),
-                                    icon: const Icon(Icons.add),
-                                    label: const Text('Create New Bet'),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          )
-                        : ListenableBuilder(
-                            listenable: _windowStateNotifier!,
-                            builder: (context, _) {
-                              return ListView.builder(
-                                padding: const EdgeInsets.all(16),
-                                itemCount: _currentBets.length,
-                                itemBuilder: (context, index) {
-                                  final bet = _currentBets[index];
-                                  final windowState = _windowStateNotifier?.getWindowState(bet.id);
-                                  
-                                  return Padding(
-                                    padding: const EdgeInsets.only(bottom: 16),
-                                    child: ActiveBetCard(
-                                      key: ValueKey(bet.id),
-                                      bet: bet,
-                                      windowState: windowState,
-                                      onCheckIn: (String betId) async {
-                                        try {
-                                          final authState = await Provider.of<AuthService>(context, listen: false).getAuthState();
-                                          if (!authState.isAuthenticated) {
-                                            throw AppError.permission('Please sign in to check in');
-                                          }
-                                          await widget.betService.performCheckIn(betId, authState.firebaseUser!.uid);
-                                        } catch (e) {
-                                          if (mounted) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(
-                                                content: Text(e.toString()),
-                                                backgroundColor: theme.colorScheme.error,
-                                              ),
-                                            );
-                                          }
-                                        }
-                                      },
-                                      onAddReward: () => context.push('/bet/${bet.id}/rewards/add'),
-                                      rewardService: Provider.of<RewardService>(context, listen: false),
-                                      userRepository: Provider.of<UserRepository>(context, listen: false),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
+                    : _buildBody(context),
           ),
         ],
       ),

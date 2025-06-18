@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/utils/validation.dart';
 import '../../../core/utils/error_handling.dart';
 import 'reward_category.dart' as rc;
@@ -119,7 +118,7 @@ class Reward {
 
     // Validate category
     if (category == rc.RewardCategory.cash) {
-      throw AppError(
+      throw const AppError(
         message: 'Cash rewards are not supported in v1.0',
         type: ErrorType.validation,
       );

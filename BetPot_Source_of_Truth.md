@@ -1859,26 +1859,67 @@ The bet card in the track screen MUST follow this exact layout:
 
 This layout MUST be maintained consistently across all bet cards in the track screen. Any deviations from this specification require explicit approval and documentation.
 
-### Check-in Button Behavior (CRITICAL)
+### Window System (CRITICAL)
 
-The check-in button is the ONLY button for handling check-ins:
+1. **Window Activation:**
+   - Window starts exactly when bet becomes active
+   - For self-bets: When created (participantId = creatorId)
+   - For invite bets: When joined (participantId filled with joiner's ID)
+   - No windows exist before activation
 
-1. **Button States:**
-   - Within window: "CHECK IN NOW" (enabled)
-   - Outside window: "CHECK IN NOW" (disabled)
-   - During check-in: Loading state
-   - After bet completion/failure: Button removed
+2. **Window Duration:**
+   - Daily frequency: Exactly 24 hours from window start
+   - Weekly frequency: Exactly 7 days from window start
+   - No gaps between windows
+   - Next window starts immediately after previous window ends
 
-2. **NEVER Implement:**
-   - A separate "USE JOKER" button
-   - A joker selection dialog
-   - Any other UI element for joker usage
-   - Manual joker usage of any kind
+3. **Window Status Messages:**
+   - If check-in not done:
+     - Show when current window ends
+     - Format: "Window ends at [time] [today/tomorrow/date]"
+   - If check-in done:
+     - Show when next window opens
+     - Format: "Next window opens at [time] [today/tomorrow/date]"
 
-3. **Check-in Behavior:**
-   - Check-ins are only allowed within the window
-   - No check-ins are allowed outside the window
-   - Jokers are handled automatically by the system at window end
-   - The button has no interaction with the joker system
+4. **Check-in Button:**
+   - Single button for all check-in actions
+   - States:
+     - Active window, not checked in:
+       - Text: "Check in"
+       - Enabled: true
+     - Active window, checked in:
+       - Text: "Done"
+       - Enabled: false
+     - Outside window:
+       - Button not shown
+   - No separate joker button or UI
+   - Jokers are handled automatically by the system
 
-This is a critical design decision that must be maintained consistently across all implementations.
+5. **Window Transitions:**
+   - When window ends:
+     - If check-in done: Start next window immediately
+     - If no check-in and no jokers: Bet fails
+     - If no check-in but has jokers: System automatically uses joker
+
+### ⚠️ CRITICAL: lastCheckIn Behavior ⚠️
+
+**IMPORTANT**: The `lastCheckIn` field represents the **last successful check-in timestamp** and does NOT change when windows transition.
+
+**Example:**
+- Window 1: 15:11:09 to 15:12:09
+- User checks in at: 15:11:30
+- `lastCheckIn` = 15:11:30
+- Window 2: 15:12:09 to 15:13:09
+- `lastCheckIn` still = 15:11:30 (unchanged)
+
+**Window Check-in Detection:**
+To determine if there's a check-in in the current window, compare `lastCheckIn` with current window boundaries:
+- If `lastCheckIn` is within current window: ✅ Check-in exists
+- If `lastCheckIn` is before current window: ❌ No check-in in current window
+
+**UI Behavior:**
+- When Window 2 starts, check-in button becomes interactive again
+- Button state is determined by current window, not previous windows
+- `lastCheckIn` time is only updated when a new check-in is performed
+
+**NEVER** update `lastCheckIn` during window transitions - this field should only change when a user actually performs a check-in.

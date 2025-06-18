@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/presentation/shared/cards.dart';
-import 'package:betpot/core/utils/date_utils.dart' as date_utils;
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/domain/bet/services/window_manager.dart';
 import 'package:intl/intl.dart';
-import 'package:betpot/core/utils/error_handling.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:math';
+import 'dart:async';
 
 /// A card widget for displaying an active bet with check-in controls
 class ActiveBetCard extends StatefulWidget {
@@ -36,60 +34,99 @@ class ActiveBetCard extends StatefulWidget {
 
 class _ActiveBetCardState extends State<ActiveBetCard> {
   bool _isCheckingIn = false;
-  String? _error;
   Bet? _optimisticBet;
 
   Bet get _currentBet => _optimisticBet ?? widget.bet;
 
   @override
+  void initState() {
+    super.initState();
+    debugPrint('🎯 [ActiveBetCard] Initializing for bet ${widget.bet.id}');
+  }
+
+  @override
+  void dispose() {
+    debugPrint('🧹 [ActiveBetCard] Disposing for bet ${widget.bet.id}');
+    super.dispose();
+  }
+
+  @override
   void didUpdateWidget(ActiveBetCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    debugPrint('''
+🔄 [ActiveBetCard] Widget updated for bet ${widget.bet.id}:
+  Old Window State: ${oldWidget.windowState == null ? 'NULL' : (oldWidget.windowState!.isActive ? 'ACTIVE' : 'EXPIRED')}
+  New Window State: ${widget.windowState == null ? 'NULL' : (widget.windowState!.isActive ? 'ACTIVE' : 'EXPIRED')}
+  Old Bet Status: ${oldWidget.bet.status}
+  New Bet Status: ${widget.bet.status}
+  Old Last Check-in: ${oldWidget.bet.lastCheckIn?.toIso8601String() ?? 'None'}
+  New Last Check-in: ${widget.bet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Old Streak: ${oldWidget.bet.streakCount}
+  New Streak: ${widget.bet.streakCount}
+  Old Jokers: ${oldWidget.bet.jokerCount}
+  New Jokers: ${widget.bet.jokerCount}
+''');
+    if (oldWidget.bet.id != widget.bet.id) {
+      debugPrint('🔄 [ActiveBetCard] Bet ID changed from ${oldWidget.bet.id} to ${widget.bet.id}');
+    }
     // Reset optimistic update when we get a new bet from the stream
     if (widget.bet != oldWidget.bet) {
       _optimisticBet = null;
     }
   }
 
-  Future<void> _handleCheckIn(BuildContext context) async {
+  Future<void> _handleCheckIn() async {
     if (_isCheckingIn) return;
 
-    final now = DateTime.now();
-    final hasCheckedIn = _currentBet.lastCheckIn != null && 
-        _currentBet.lastCheckIn!.isAfter(_currentBet.windowStart) && 
-        _currentBet.lastCheckIn!.isBefore(_currentBet.windowEnd);
-    
-    if (hasCheckedIn) {
-      setState(() {
-        _error = 'You have already checked in for this window';
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('You have already checked in for this window'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-
-    // Immediately update UI state
     setState(() {
       _isCheckingIn = true;
-      _error = null;
-      _optimisticBet = _calculateOptimisticUpdate(_currentBet);
     });
 
     try {
+      debugPrint('''
+🎯 [ActiveBetCard] Starting check-in for bet ${_currentBet.id}:
+  Time: ${DateTime.now().toIso8601String()}
+  Window start: ${_currentBet.windowStart.toIso8601String()}
+  Window end: ${_currentBet.windowEnd.toIso8601String()}
+  Last check-in: ${_currentBet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Streak count: ${_currentBet.streakCount}
+  Joker count: ${_currentBet.jokerCount}
+  Status: ${_currentBet.status}
+''');
+
+      // Optimistic update
+      _optimisticBet = _currentBet.copyWith(
+        lastCheckIn: DateTime.now(),
+        streakCount: _currentBet.streakCount + 1,
+      );
+
+      // Perform check-in
       await widget.onCheckIn(_currentBet.id);
-    } catch (e) {
+
+      debugPrint('''
+✅ [ActiveBetCard] Check-in successful for bet ${_currentBet.id}:
+  Time: ${DateTime.now().toIso8601String()}
+  New streak count: ${_optimisticBet?.streakCount ?? 'N/A'}
+  New last check-in: ${_optimisticBet?.lastCheckIn?.toIso8601String() ?? 'N/A'}
+''');
+
+      // Notify WindowStateManager to update immediately
+      WindowStateManager.instance.notifyListeners();
+    } catch (error) {
+      debugPrint('''
+❌ [ActiveBetCard] Check-in failed for bet ${_currentBet.id}:
+  Error: $error
+  Time: ${DateTime.now().toIso8601String()}
+''');
+
+      // Reset optimistic update on error
+      _optimisticBet = null;
+
       if (mounted) {
-        setState(() {
-          _optimisticBet = null;
-          _error = e.toString();
-        });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Theme.of(context).colorScheme.error,
+            content: Text('Check-in failed: $error'),
+            backgroundColor: Colors.red,
           ),
         );
       }
@@ -97,39 +134,9 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
       if (mounted) {
         setState(() {
           _isCheckingIn = false;
-          // Don't reset _optimisticBet here as it will be updated by the stream
         });
       }
     }
-  }
-
-  Bet _calculateOptimisticUpdate(Bet bet) {
-    final now = DateTime.now().toUtc();
-    final isWithinWindow = now.isAfter(bet.windowStart) && now.isBefore(bet.windowEnd);
-
-    if (!isWithinWindow) return bet;
-
-    final newStreakCount = bet.streakCount + 1;
-    final newCompletionCount = bet.completionCount + 1;
-    
-    final jokersToAward = newStreakCount % 7 == 0 ? 1 : 0;
-    final newJokerCount = min(3, bet.jokerCount + jokersToAward);
-
-    final windowDuration = bet.frequency == BetFrequency.daily 
-        ? const Duration(hours: 24)
-        : const Duration(days: 7);
-    final nextWindowEnd = bet.nextWindowStart.add(windowDuration);
-    final nextNextWindowStart = nextWindowEnd.add(windowDuration);
-
-    return bet.copyWith(
-      lastCheckIn: now,
-      streakCount: newStreakCount,
-      completionCount: newCompletionCount,
-      jokerCount: newJokerCount,
-      windowStart: bet.nextWindowStart,
-      windowEnd: nextWindowEnd,
-      nextWindowStart: nextNextWindowStart,
-    );
   }
 
   /// Gets the window status message for display.
@@ -159,26 +166,39 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
   /// This logic is fundamental to the app's design and must be maintained consistently.
   /// See BetPot_Source_of_Truth.md for complete window management rules.
   String _getWindowStatusMessage(bool isInWindow, DateTime windowStart, DateTime windowEnd) {
-    final dateFormat = DateFormat('EEEE, MMM d');
     final timeFormat = DateFormat('HH:mm');
+    final now = DateTime.now();
+    final tomorrow = now.add(const Duration(days: 1));
     
     // Only show time messages for active bets
     if (_currentBet.status != BetStatus.active) {
       return '';
     }
 
-    final now = DateTime.now();
     final windowState = widget.windowState;
 
     // If we have a window state, use it for more accurate messaging
     if (windowState != null) {
       if (windowState.isActive) {
-        return 'Check-in due by ${dateFormat.format(windowEnd)} at ${timeFormat.format(windowEnd)}';
+        return 'Next window opens today at ${timeFormat.format(windowEnd)}';
       } else if (windowState.isExpired) {
-        return 'Window expired at ${dateFormat.format(windowEnd)} ${timeFormat.format(windowEnd)}';
+        return 'Next window opens today at ${timeFormat.format(windowStart)}';
       } else if (!windowState.isStarted) {
-        final timeUntilStart = _formatNextWindowTime(windowStart);
-        return 'Next window opens $timeUntilStart (${dateFormat.format(windowStart)} at ${timeFormat.format(windowStart)})';
+        final nextWindowStart = windowStart;
+        final nextWeek = now.add(const Duration(days: 7));
+        
+        if (nextWindowStart.year == now.year && 
+            nextWindowStart.month == now.month && 
+            nextWindowStart.day == now.day) {
+          return 'Next window opens today at ${timeFormat.format(nextWindowStart)}';
+        } else if (nextWindowStart.year == tomorrow.year && 
+                  nextWindowStart.month == tomorrow.month && 
+                  nextWindowStart.day == tomorrow.day) {
+          return 'Next window opens tomorrow at ${timeFormat.format(nextWindowStart)}';
+        } else {
+          final dateFormat = DateFormat('EEEE, MMM d');
+          return 'Next window opens on ${dateFormat.format(nextWindowStart)} at ${timeFormat.format(nextWindowStart)}';
+        }
       }
     }
 
@@ -188,349 +208,364 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
       
       // If we're in the next window already, show current window info
       if (now.isAfter(nextWindowStart)) {
-        return 'Current window ends ${dateFormat.format(windowEnd)} at ${timeFormat.format(windowEnd)}';
+        return 'Next window opens today at ${timeFormat.format(windowEnd)}';
       }
       
       // Otherwise show next window info
-      final timeUntilNext = _formatNextWindowTime(nextWindowStart);
-      return 'Next check-in window opens $timeUntilNext (${dateFormat.format(nextWindowStart)} at ${timeFormat.format(nextWindowStart)})';
+      if (nextWindowStart.year == now.year && 
+          nextWindowStart.month == now.month && 
+          nextWindowStart.day == now.day) {
+        return 'Next window opens today at ${timeFormat.format(nextWindowStart)}';
+      } else if (nextWindowStart.year == tomorrow.year && 
+                nextWindowStart.month == tomorrow.month && 
+                nextWindowStart.day == tomorrow.day) {
+        return 'Next window opens tomorrow at ${timeFormat.format(nextWindowStart)}';
+      } else {
+        final dateFormat = DateFormat('EEEE, MMM d');
+        return 'Next window opens on ${dateFormat.format(nextWindowStart)} at ${timeFormat.format(nextWindowStart)}';
+      }
     }
 
     // If we haven't checked in yet, show current window info
     if (isInWindow) {
-      return 'Check-in due by ${dateFormat.format(windowEnd)} at ${timeFormat.format(windowEnd)}';
+      return 'Next window opens today at ${timeFormat.format(windowEnd)}';
     } else {
-      final timeUntilStart = _formatNextWindowTime(windowStart);
-      return 'Next window opens $timeUntilStart (${dateFormat.format(windowStart)} at ${timeFormat.format(windowStart)})';
-    }
-  }
-
-  String _formatNextWindowTime(DateTime nextWindowStart) {
-    final now = DateTime.now().toUtc();
-    final difference = nextWindowStart.difference(now);
-    
-    if (difference.isNegative) {
-      return 'now';
-    }
-    
-    if (difference.inDays > 0) {
-      final days = difference.inDays;
-      final hours = difference.inHours % 24;
-      if (hours > 0) {
-        return 'in $days day${days > 1 ? 's' : ''} and $hours hour${hours > 1 ? 's' : ''}';
+      if (windowStart.year == now.year && 
+          windowStart.month == now.month && 
+          windowStart.day == now.day) {
+        return 'Next window opens today at ${timeFormat.format(windowStart)}';
+      } else if (windowStart.year == tomorrow.year && 
+                windowStart.month == tomorrow.month && 
+                windowStart.day == tomorrow.day) {
+        return 'Next window opens tomorrow at ${timeFormat.format(windowStart)}';
+      } else {
+        final dateFormat = DateFormat('EEEE, MMM d');
+        return 'Next window opens on ${dateFormat.format(windowStart)} at ${timeFormat.format(windowStart)}';
       }
-      return 'in $days day${days > 1 ? 's' : ''}';
-    } else if (difference.inHours > 0) {
-      final hours = difference.inHours;
-      final minutes = difference.inMinutes % 60;
-      if (minutes > 0) {
-        return 'in $hours hour${hours > 1 ? 's' : ''} and $minutes minute${minutes > 1 ? 's' : ''}';
-      }
-      return 'in $hours hour${hours > 1 ? 's' : ''}';
-    } else if (difference.inMinutes > 0) {
-      return 'in ${difference.inMinutes} minute${difference.inMinutes > 1 ? 's' : ''}';
-    } else {
-      return 'in less than a minute';
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final now = DateTime.now();
-    
-    // Use window state if available, otherwise calculate locally
-    final windowState = widget.windowState;
-    final isInWindow = windowState?.isActive ?? (now.isAfter(_currentBet.windowStart) && now.isBefore(_currentBet.windowEnd));
-    final hasCheckedIn = _currentBet.lastCheckIn != null && 
-        _currentBet.lastCheckIn!.isAfter(_currentBet.windowStart) && 
-        _currentBet.lastCheckIn!.isBefore(_currentBet.windowEnd);
-    
-    // Calculate if button should be enabled
-    final canCheckIn = isInWindow && !hasCheckedIn && !_isCheckingIn && _currentBet.status == BetStatus.active;
+    return ListenableBuilder(
+      listenable: WindowStateManager.instance,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final now = DateTime.now();
+        
+        // Use window state from props
+        final windowState = widget.windowState;
+        debugPrint('''
+🎯 [ActiveBetCard] Building card for bet ${_currentBet.id}:
+  Time: ${now.toIso8601String()}
+  Status: ${_currentBet.status}
+  Window: ${_currentBet.windowStart.toIso8601String()} to ${_currentBet.windowEnd.toIso8601String()}
+  Last check-in: ${_currentBet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Window state: ${windowState?.isActive == true ? 'ACTIVE' : 'EXPIRED'}
+  Time until end: ${windowState?.timeUntilEnd.inMinutes ?? 'N/A'} minutes
+  Time remaining: ${windowState?.timeRemaining.inMinutes ?? 'N/A'} minutes
+''');
+        
+        final isInWindow = windowState?.isActive ?? (now.isAfter(_currentBet.windowStart) && now.isBefore(_currentBet.windowEnd));
+        final hasCheckedIn = _currentBet.lastCheckIn != null && 
+            _currentBet.lastCheckIn!.isAfter(_currentBet.windowStart) && 
+            _currentBet.lastCheckIn!.isBefore(_currentBet.windowEnd);
+        
+        // Calculate if button should be enabled
+        final canCheckIn = isInWindow && !hasCheckedIn && !_isCheckingIn && _currentBet.status == BetStatus.active;
 
-    // Debug prints
-    debugPrint('ActiveBetCard State Update:');
-    debugPrint('  Bet ID: ${_currentBet.id}');
-    debugPrint('  Current Time: $now');
-    debugPrint('  Window Start: ${_currentBet.windowStart}');
-    debugPrint('  Window End: ${_currentBet.windowEnd}');
-    debugPrint('  Last Check-in: ${_currentBet.lastCheckIn}');
-    debugPrint('  Is In Window: $isInWindow');
-    debugPrint('  Has Checked In: $hasCheckedIn');
-    debugPrint('  Is Checking In: $_isCheckingIn');
-    debugPrint('  Can Check In: $canCheckIn');
-    debugPrint('  Status: ${_currentBet.status}');
-    debugPrint('  Optimistic Update: ${_optimisticBet != null}');
-    if (windowState != null) {
-      debugPrint('  Window State:');
-      debugPrint('    Is Active: ${windowState.isActive}');
-      debugPrint('    Is Expired: ${windowState.isExpired}');
-      debugPrint('    Is Started: ${windowState.isStarted}');
-      debugPrint('    Time Until Start: ${windowState.timeUntilStart}');
-      debugPrint('    Time Until End: ${windowState.timeUntilEnd}');
-    }
+        debugPrint('''
+🎯 [ActiveBetCard] Button state for bet ${_currentBet.id}:
+  Is in window: $isInWindow
+  Has checked in: $hasCheckedIn
+  Is checking in: $_isCheckingIn
+  Can check in: $canCheckIn
+  Window state: ${windowState?.isActive == true ? 'ACTIVE' : 'EXPIRED'}
+  Time until end: ${windowState?.timeUntilEnd.inMinutes ?? 'N/A'} minutes
+  Time remaining: ${windowState?.timeRemaining.inMinutes ?? 'N/A'} minutes
+''');
 
-    final totalWindows = _currentBet.durationInWeeks * 
-        (_currentBet.frequency == BetFrequency.daily ? 7 : 1);
-    final progress = _currentBet.completionCount / totalWindows;
+        // Get window status message
+        final windowMessage = _getWindowStatusMessage(isInWindow, _currentBet.windowStart, _currentBet.windowEnd);
+        debugPrint('''
+🎯 [ActiveBetCard] Window message for bet ${_currentBet.id}:
+  Message: $windowMessage
+  Is in window: $isInWindow
+  Window start: ${_currentBet.windowStart.toIso8601String()}
+  Window end: ${_currentBet.windowEnd.toIso8601String()}
+''');
 
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Row: Category and Info Button
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        final totalWindows = _currentBet.durationInWeeks * 
+            (_currentBet.frequency == BetFrequency.daily ? 7 : 1);
+        final progress = _currentBet.completionCount / totalWindows;
+
+        return Card(
+          elevation: 0,
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Category Pill
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _getCategoryIcon(_currentBet.category),
-                        size: 16,
-                        color: theme.colorScheme.onPrimaryContainer,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _currentBet.category.name.toUpperCase(),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Info Button
-                IconButton(
-                  icon: const Icon(Icons.info_outline),
-                  onPressed: () => context.push('/bet/${_currentBet.id}'),
-                  tooltip: 'View bet details',
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Challenge Title
-            Text(
-              _currentBet.challengeText,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            // Frequency Info
-            Row(
-              children: [
-                Icon(
-                  _currentBet.frequency == BetFrequency.daily 
-                      ? Icons.calendar_today_rounded
-                      : Icons.calendar_view_week_rounded,
-                  size: 14,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  _currentBet.frequency == BetFrequency.daily ? 'Daily' : 'Weekly',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Progress Bar
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Stats Row: Completion Ratio, Streak, Jokers
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Completion Ratio
-                Text(
-                  '${_currentBet.completionCount}/$totalWindows days',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                // Streak Counter
-                _StatPill(
-                  icon: '🔥',
-                  label: '${_currentBet.streakCount}',
-                  tooltip: 'Current streak',
-                ),
-                // Joker Counter
-                _StatPill(
-                  icon: '🃏',
-                  label: '${_currentBet.jokerCount}',
-                  tooltip: 'Available jokers',
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // Reward actions row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // View rewards button with badge
-                Tooltip(
-                  message: 'View rewards',
-                  child: InkWell(
-                    onTap: () => context.push('/bet/${_currentBet.id}/rewards'),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                // Top Row: Category and Info Button
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Category Pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                        borderRadius: BorderRadius.circular(8),
+                        color: theme.colorScheme.primaryContainer.withOpacity(0.5),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.card_giftcard_rounded,
-                            size: 20,
-                            color: theme.colorScheme.primary,
+                            _getCategoryIcon(_currentBet.category),
+                            size: 16,
+                            color: theme.colorScheme.onPrimaryContainer,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 4),
                           Text(
-                            '${_currentBet.rewardCount}',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.bold,
+                            _currentBet.category.name.toUpperCase(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onPrimaryContainer,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
+                    // Info Button
+                    IconButton(
+                      icon: const Icon(Icons.info_outline),
+                      onPressed: () => context.push('/bet/${_currentBet.id}'),
+                      tooltip: 'View bet details',
+                    ),
+                  ],
                 ),
-                // Add reward button
-                Tooltip(
-                  message: 'Add reward',
-                  child: InkWell(
-                    onTap: () => context.push('/bet/${_currentBet.id}/rewards/add'),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer.withOpacity(0.5),
-                        borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 12),
+
+                // Challenge Title
+                Text(
+                  _currentBet.challengeText,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                // Frequency Info
+                Row(
+                  children: [
+                    Icon(
+                      _currentBet.frequency == BetFrequency.daily 
+                          ? Icons.calendar_today_rounded
+                          : Icons.calendar_view_week_rounded,
+                      size: 14,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _currentBet.frequency == BetFrequency.daily ? 'Daily' : 'Weekly',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      child: Icon(
-                        Icons.add_rounded,
-                        size: 20,
-                        color: theme.colorScheme.primary,
-                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Progress Bar
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 8,
+                    backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
+                const SizedBox(height: 8),
 
-            // Next check-in text
-            if (_currentBet.status == BetStatus.active)
-              Text(
-                _getWindowStatusMessage(isInWindow, _currentBet.windowStart, _currentBet.windowEnd),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            const SizedBox(height: 16),
-
-            // Check-in button
-            if (_currentBet.status == BetStatus.active)
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: canCheckIn ? () => _handleCheckIn(context) : null,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: hasCheckedIn
-                        ? theme.colorScheme.surfaceContainerHighest
-                        : canCheckIn
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.surfaceContainerHighest,
-                    foregroundColor: hasCheckedIn
-                        ? theme.colorScheme.onSurfaceVariant
-                        : canCheckIn
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    child: Row(
+                // Stats Row: Completion Ratio, Streak, Jokers
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    // Completion Ratio
+                    Text(
+                      '${_currentBet.completionCount}/$totalWindows days',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    // Streak and Joker Counters
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_isCheckingIn)
-                          const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
-                          )
-                        else if (hasCheckedIn)
-                          Icon(
-                            Icons.check_circle,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          )
-                        else if (canCheckIn)
-                          Icon(
-                            Icons.check_circle_outline,
-                            color: theme.colorScheme.onPrimary,
-                          )
-                        else
-                          Icon(
-                            Icons.access_time,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                        // Streak Counter
+                        _StatPill(
+                          icon: '🔥',
+                          label: '${_currentBet.streakCount}',
+                          tooltip: 'Current streak',
+                        ),
                         const SizedBox(width: 8),
-                        Text(
-                          _isCheckingIn 
-                              ? 'Checking in...' 
-                              : hasCheckedIn 
-                                  ? 'Checked in' 
-                                  : canCheckIn
-                                      ? 'CHECK IN NOW'
-                                      : 'Check-in unavailable',
-                          style: const TextStyle(fontSize: 16),
+                        // Joker Counter
+                        _StatPill(
+                          icon: '🃏',
+                          label: '${_currentBet.jokerCount}',
+                          tooltip: 'Available jokers',
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-              ),
-          ],
-        ),
-      ),
+                const SizedBox(height: 16),
+
+                // Reward actions row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // View rewards button with badge
+                    Tooltip(
+                      message: 'View rewards',
+                      child: InkWell(
+                        onTap: () => context.push('/bet/${_currentBet.id}/rewards'),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.card_giftcard_rounded,
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${_currentBet.rewardCount}',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Add reward button
+                    Tooltip(
+                      message: 'Add reward',
+                      child: InkWell(
+                        onTap: () => context.push('/bet/${_currentBet.id}/rewards/add'),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer.withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 20,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Next check-in text
+                if (_currentBet.status == BetStatus.active)
+                  Text(
+                    windowMessage,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                const SizedBox(height: 16),
+
+                // Check-in button
+                if (_currentBet.status == BetStatus.active)
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: canCheckIn ? () => _handleCheckIn() : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: hasCheckedIn
+                            ? theme.colorScheme.surfaceContainerHighest
+                            : canCheckIn
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.surfaceContainerHighest,
+                        foregroundColor: hasCheckedIn
+                            ? theme.colorScheme.onSurfaceVariant
+                            : canCheckIn
+                                ? theme.colorScheme.onPrimary
+                                : theme.colorScheme.onSurfaceVariant,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (_isCheckingIn)
+                              const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            else if (hasCheckedIn)
+                              Icon(
+                                Icons.check_circle,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              )
+                            else if (canCheckIn)
+                              Icon(
+                                Icons.check_circle_outline,
+                                color: theme.colorScheme.onPrimary,
+                              )
+                            else
+                              Icon(
+                                Icons.access_time,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _isCheckingIn 
+                                  ? 'Checking in...' 
+                                  : hasCheckedIn 
+                                      ? 'Checked in' 
+                                      : canCheckIn
+                                          ? 'CHECK IN NOW'
+                                          : 'Check-in unavailable',
+                              style: const TextStyle(fontSize: 16),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

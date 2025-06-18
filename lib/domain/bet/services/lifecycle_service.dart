@@ -1,5 +1,4 @@
 import 'package:uuid/uuid.dart';
-import '../../../core/utils/date_utils.dart' as date_utils;
 import '../../../core/utils/error_handling.dart';
 import '../../../core/utils/validation.dart' as validation;
 import '../../../core/config/app_config.dart';
@@ -11,13 +10,10 @@ import '../repositories/bet_repository.dart';
 import '../../user/repositories/user_repository.dart';
 import 'dart:math';
 import 'dart:async';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/services/window_manager.dart';
 import '../../../../core/storage/offline_queue.dart';
-import '../../../../core/utils/error_handling.dart';
-import '../../../../core/utils/date_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:betpot/core/utils/validation.dart';
 
@@ -371,6 +367,15 @@ class BetLifecycleService {
       return bet.copyWith(
         status: BetStatus.completed,
         completedAt: DateTime.now(),
+        // Explicitly preserve all other fields
+        streakCount: bet.streakCount,
+        jokerCount: bet.jokerCount,
+        completionCount: bet.completionCount,
+        rewardCount: bet.rewardCount,
+        windowStart: bet.windowStart,
+        windowEnd: bet.windowEnd,
+        nextWindowStart: bet.nextWindowStart,
+        lastCheckIn: bet.lastCheckIn,
       );
     }
 
@@ -379,6 +384,15 @@ class BetLifecycleService {
       return bet.copyWith(
         status: BetStatus.failed,
         failedAt: DateTime.now(),
+        // Explicitly preserve all other fields
+        streakCount: bet.streakCount,
+        jokerCount: bet.jokerCount,
+        completionCount: bet.completionCount,
+        rewardCount: bet.rewardCount,
+        windowStart: bet.windowStart,
+        windowEnd: bet.windowEnd,
+        nextWindowStart: bet.nextWindowStart,
+        lastCheckIn: bet.lastCheckIn,
       );
     }
 
@@ -472,6 +486,11 @@ class BetLifecycleService {
         final nextWindowEnd = WindowManager.getWindowEnd(nextWindowStart, bet.frequency);
         final nextNextWindowStart = WindowManager.getNextWindowStart(nextWindowStart, bet.frequency);
 
+        // Calculate new streak and joker count
+        final newStreakCount = bet.streakCount + 1;
+        final jokersToAward = _getJokersToAward(newStreakCount);
+        final newJokerCount = min(3, bet.jokerCount + jokersToAward); // Cap at 3 jokers
+
         // Update bet state
         final updatedBet = bet.copyWith(
           windowStart: nextWindowStart,
@@ -479,7 +498,8 @@ class BetLifecycleService {
           nextWindowStart: nextNextWindowStart,
           lastCheckIn: now,
           completionCount: bet.completionCount + 1,
-          streakCount: bet.streakCount + 1,
+          streakCount: newStreakCount,
+          jokerCount: newJokerCount,
         );
 
         // Save both check-in and updated bet atomically
@@ -665,11 +685,10 @@ class BetLifecycleService {
   }
 
   /// Get a stream of active bets for a user
-  /// This is a simpler version that just streams the bets without window updates
-  /// Window updates are handled by the WindowManager timer
-  Stream<List<Bet>> getActiveBetsStream(String userId) {
-    debugPrint('🔄 Getting active bets stream for user $userId');
-    return _repository.getActiveBetsStream(userId);
+  /// @deprecated Use getActiveBetsStream instead
+  Stream<List<Bet>> getActiveBets(String userId) async* {
+    debugPrint('⚠️ Using deprecated getActiveBets');
+    yield* getActiveBetsStream(userId);
   }
 
   /// Get a stream of active bets with window updates
@@ -680,10 +699,14 @@ class BetLifecycleService {
   }
 
   /// Get a stream of active bets for a user
-  /// @deprecated Use getActiveBetsStream instead
-  Stream<List<Bet>> getActiveBets(String userId) async* {
-    debugPrint('⚠️ Using deprecated getActiveBets');
-    yield* getActiveBetsStream(userId);
+  Stream<List<Bet>> getActiveBetsStream(String userId) {
+    debugPrint('🔄 [LifecycleService] Getting active bets stream for user $userId');
+    debugPrint('🔄 [LifecycleService] Delegating to repository.getActiveBetsStream');
+    return _repository.getActiveBetsStream(userId)
+        .handleError((error) {
+          debugPrint('❌ [LifecycleService] Error in active bets stream: $error');
+          throw error;
+        });
   }
 
   /// Get a bet by invite code
@@ -864,120 +887,79 @@ class BetLifecycleService {
   /// Schedule the next window check based on active bets
   /// This is called when the app resumes from background
   Future<void> scheduleNextCheck() async {
+    debugPrint('⏰ [LifecycleService] Scheduling next window check');
     try {
       // Cancel existing timer if any
       _windowCheckTimer?.cancel();
       
       // Get all active bets
-      final activeBets = await _repository.getActiveBets(_userId).first;
+      debugPrint('🔍 [LifecycleService] Getting active bets for window check');
+      final activeBets = await _repository.getActiveBetsStream(_userId).first;
+      debugPrint('📊 [LifecycleService] Found ${activeBets.length} active bets for window check');
+      
       if (activeBets.isEmpty) {
-        debugPrint('📊 No active bets, scheduling check in 5 minutes');
+        debugPrint('📭 [LifecycleService] No active bets, scheduling check in 5 minutes');
         _windowCheckTimer = Timer(const Duration(minutes: 5), () => _onTimerTick(Timer(Duration.zero, () {})));
         return;
       }
 
-      // Find the next window that will expire
-      DateTime? nextExpiration;
+      // Find the next window that needs checking
+      final now = DateTime.now();
+      DateTime? nextCheck;
       
       for (final bet in activeBets) {
-        if (bet.status != BetStatus.active) continue;
-        
-        final windowState = WindowManager.getCurrentWindowStateWithValidation(bet);
-        if (windowState.isExpired) {
-          // Handle expired window immediately
-          debugPrint('⚠️ Found expired window for bet ${bet.id}, handling now');
-          await WindowManager.handleWindowExpiration(bet, _repository);
-          continue;
-        }
-
-        // Track next expiration
-        if (nextExpiration == null || 
-            windowState.windowEnd.isBefore(nextExpiration)) {
-          nextExpiration = windowState.windowEnd;
+        debugPrint('⏳ [LifecycleService] Checking bet ${bet.id} - Window end: ${bet.windowEnd}');
+        if (bet.windowEnd.isAfter(now) && (nextCheck == null || bet.windowEnd.isBefore(nextCheck))) {
+          nextCheck = bet.windowEnd;
+          debugPrint('🎯 [LifecycleService] Found earlier window end: $nextCheck');
         }
       }
 
-      // Schedule next check
-      if (nextExpiration != null) {
-        final now = DateTime.now().toUtc();
-        final timeUntilNext = nextExpiration.difference(now);
-        
-        // Add small buffer to prevent edge cases
-        const buffer = Duration(seconds: 30);
-        
-        // Calculate check interval:
-        // - If next window is > 5 minutes away, check every 5 minutes
-        // - If next window is < 5 minutes away, check every minute
-        // - If next window is < 1 minute away, check every 30 seconds
-        final checkInterval = timeUntilNext > const Duration(minutes: 5)
-            ? const Duration(minutes: 5)
-            : timeUntilNext > const Duration(minutes: 1)
-                ? const Duration(minutes: 1)
-                : const Duration(seconds: 30);
-        
-        debugPrint('''
-⏰ Scheduling next window check:
-  Next Window: ${nextExpiration.toIso8601String()}
-  Time Until Next: ${timeUntilNext.inMinutes} minutes
-  Check Interval: ${checkInterval.inSeconds} seconds
-''');
-        
-        _windowCheckTimer = Timer.periodic(checkInterval, _onTimerTick);
+      if (nextCheck != null) {
+        final delay = nextCheck.difference(now);
+        debugPrint('⏰ [LifecycleService] Scheduling next check in ${delay.inMinutes} minutes');
+        _windowCheckTimer = Timer(delay, () => _onTimerTick(Timer(Duration.zero, () {})));
       } else {
-        // No active windows, check every 5 minutes
-        debugPrint('📊 No active windows, scheduling check in 5 minutes');
+        debugPrint('⏰ [LifecycleService] No future windows found, scheduling check in 5 minutes');
         _windowCheckTimer = Timer(const Duration(minutes: 5), () => _onTimerTick(Timer(Duration.zero, () {})));
       }
     } catch (e) {
-      debugPrint('❌ Error scheduling next check: $e');
-      // Fallback to 1-minute interval on error
-      _windowCheckTimer = Timer.periodic(const Duration(minutes: 1), (timer) => _onTimerTick(timer));
+      debugPrint('❌ [LifecycleService] Error scheduling next check: $e');
+      // Schedule a retry in 5 minutes if there's an error
+      _windowCheckTimer = Timer(const Duration(minutes: 5), () => _onTimerTick(Timer(Duration.zero, () {})));
     }
   }
 
-  /// Handle timer tick with monitoring
-  void _onTimerTick(Timer timer) async {
-    final now = DateTime.now().toUtc();
-    _lastTimerCheck = now;
-    _timerCheckCount++;
-    
-    debugPrint('''
-⏰ Timer tick:
-  Count: $_timerCheckCount
-  Time: ${now.toIso8601String()}
-  Time Since Last: ${_lastTimerCheck != null ? 
-      now.difference(_lastTimerCheck!).inSeconds : 'N/A'} seconds
-''');
-    
-    try {
-      // Get all active bets
-      final activeBets = await _repository.getActiveBets(_userId).first;
-      if (activeBets.isEmpty) {
-        debugPrint('📊 No active bets, rescheduling check');
-        await scheduleNextCheck();
-        return;
-      }
+  void _onTimerTick(Timer timer) {
+    debugPrint('⏰ [LifecycleService] Window check timer tick');
+    _checkActiveBets().then((_) {
+      debugPrint('✅ [LifecycleService] Window check completed, scheduling next check');
+      scheduleNextCheck();
+    }).catchError((error) {
+      debugPrint('❌ [LifecycleService] Error during window check: $error');
+      // Schedule a retry in 5 minutes if there's an error
+      _windowCheckTimer = Timer(const Duration(minutes: 5), () => _onTimerTick(Timer(Duration.zero, () {})));
+    });
+  }
 
-      // Check each bet
-      bool needsReschedule = false;
+  /// Check all active bets for window expiration
+  Future<void> _checkActiveBets() async {
+    debugPrint('🔍 [LifecycleService] Checking all active bets');
+    try {
+      final activeBets = await _repository.getActiveBetsStream(_userId).first;
+      debugPrint('📊 [LifecycleService] Found ${activeBets.length} active bets to check');
+      
       for (final bet in activeBets) {
-        if (bet.status != BetStatus.active) continue;
-        
+        debugPrint('⏳ [LifecycleService] Checking bet ${bet.id} - Window end: ${bet.windowEnd}');
         final windowState = WindowManager.getCurrentWindowStateWithValidation(bet);
         if (windowState.isExpired) {
-          debugPrint('⚠️ Found expired window for bet ${bet.id}, handling now');
+          debugPrint('⚠️ [LifecycleService] Found expired window for bet ${bet.id}, handling now');
           await WindowManager.handleWindowExpiration(bet, _repository);
-          needsReschedule = true;
         }
       }
-
-      // Reschedule if we handled any expirations
-      if (needsReschedule) {
-        await scheduleNextCheck();
-      }
     } catch (e) {
-      debugPrint('❌ Error in timer tick: $e');
-      // Don't rethrow to keep timer running
+      debugPrint('❌ [LifecycleService] Error checking active bets: $e');
+      rethrow;
     }
   }
 

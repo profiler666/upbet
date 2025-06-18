@@ -1,14 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/error_handling.dart';
-import '../../../core/utils/invite_code_generator.dart';
 import '../models/bet.dart';
 import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/invite_code.dart';
-import '../models/reward_category.dart' as rc;
-import '../../../core/utils/firestore_utils.dart';
-import '../../../core/config/app_config.dart';
 import 'bet_repository.dart';
 import 'package:flutter/foundation.dart';
 
@@ -211,31 +207,53 @@ class FirestoreBetRepository implements BetRepository {
   /// Get completed bets
   @override
   Stream<List<Bet>> getCompletedBets(String userId) {
+    debugPrint('🔍 [FirestoreBetRepository] Getting completed bets for user $userId');
+    
     // Get all bets for the user and filter in memory to ensure we catch status changes
     return _firestore
         .collection(_collection)
         .where('participantId', isEqualTo: userId)
-        .orderBy('completedAt', descending: true)
+        .orderBy('createdAt', descending: true)  // Order by creation date instead of completedAt
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Bet.fromFirestore(doc))
-            .where((bet) => bet.status == BetStatus.completed)  // Filter completed bets in memory
-            .toList());
+        .map((snapshot) {
+          final bets = snapshot.docs
+              .map((doc) => Bet.fromFirestore(doc))
+              .where((bet) => bet.status == BetStatus.completed)  // Filter completed bets in memory
+              .toList();
+          
+          debugPrint('📥 [FirestoreBetRepository] Found ${bets.length} completed bets for user $userId');
+          return bets;
+        })
+        .handleError((error) {
+          debugPrint('❌ [FirestoreBetRepository] Error getting completed bets: $error');
+          throw error;
+        });
   }
 
   /// Get failed bets
   @override
   Stream<List<Bet>> getFailedBets(String userId) {
+    debugPrint('🔍 [FirestoreBetRepository] Getting failed bets for user $userId');
+    
     // Get all bets for the user and filter in memory to ensure we catch status changes
     return _firestore
         .collection(_collection)
         .where('participantId', isEqualTo: userId)
-        .orderBy('failedAt', descending: true)
+        .orderBy('createdAt', descending: true)  // Order by creation date instead of failedAt
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Bet.fromFirestore(doc))
-            .where((bet) => bet.status == BetStatus.failed)  // Filter failed bets in memory
-            .toList());
+        .map((snapshot) {
+          final bets = snapshot.docs
+              .map((doc) => Bet.fromFirestore(doc))
+              .where((bet) => bet.status == BetStatus.failed)  // Filter failed bets in memory
+              .toList();
+          
+          debugPrint('📥 [FirestoreBetRepository] Found ${bets.length} failed bets for user $userId');
+          return bets;
+        })
+        .handleError((error) {
+          debugPrint('❌ [FirestoreBetRepository] Error getting failed bets: $error');
+          throw error;
+        });
   }
 
   /// Get public feed
@@ -489,14 +507,26 @@ class FirestoreBetRepository implements BetRepository {
 
   @override
   Stream<List<Bet>> getActiveBetsStream(String userId) {
+    debugPrint('🔍 [FirestoreBetRepository] Getting active bets stream for user $userId');
+    debugPrint('🔍 [FirestoreBetRepository] Querying bets collection with participantId=$userId and status=active');
+    
     return _firestore
         .collection(_collection)
         .where('participantId', isEqualTo: userId)
-        .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
+        .where('status', isEqualTo: BetStatus.active.name)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Bet.fromFirestore(doc))
-            .toList());
+        .map((snapshot) {
+          debugPrint('📥 [FirestoreBetRepository] Received ${snapshot.docs.length} active bets for user $userId');
+          final bets = snapshot.docs
+              .map((doc) => Bet.fromFirestore(doc))
+              .toList();
+          debugPrint('✅ [FirestoreBetRepository] Parsed ${bets.length} bets from Firestore');
+          return bets;
+        })
+        .handleError((error) {
+          debugPrint('❌ [FirestoreBetRepository] Error getting active bets stream: $error');
+          throw error;
+        });
   }
 
   @override

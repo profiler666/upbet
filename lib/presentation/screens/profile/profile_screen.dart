@@ -51,7 +51,7 @@ class ProfileScreen extends StatelessWidget {
 
           final user = userSnapshot.data!;
           return StreamBuilder<List<Bet>>(
-            stream: _betRepository.getActiveBets(user.id),
+            stream: _betRepository.getActiveBetsStream(user.id),
             builder: (context, betsSnapshot) {
               if (betsSnapshot.hasError) {
                 return Center(

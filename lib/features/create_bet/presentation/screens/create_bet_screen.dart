@@ -121,6 +121,11 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
 
       if (!mounted) return;
 
+      // Reset loading state before navigation/dialog
+      setState(() {
+        _state = _state.copyWith(isLoading: false);
+      });
+
       // For invite bets, show the invite code dialog
       if (!_state.isSelfBet) {
         // Show the invite code dialog and wait for it to be dismissed

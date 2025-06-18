@@ -174,7 +174,19 @@ class DebugConfig {
 
   /// Whether to use test mode (1-minute windows)
   /// Only active in debug builds
-  bool get useTestMode => kDebugMode;
+  /// Can be disabled by setting DISABLE_TEST_MODE environment variable
+  bool get useTestMode {
+    if (!kDebugMode) return false;
+    
+    // Check if test mode is explicitly disabled
+    const disableTestMode = bool.fromEnvironment('DISABLE_TEST_MODE', defaultValue: false);
+    if (disableTestMode) {
+      debugPrint('🧪 Test mode disabled via DISABLE_TEST_MODE environment variable');
+      return false;
+    }
+    
+    return true;
+  }
 
   /// Get window duration for a frequency in test mode
   /// Returns 1 minute for any frequency in test mode

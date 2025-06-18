@@ -4,7 +4,6 @@ import 'package:betpot/core/utils/error_handling.dart';
 import 'package:betpot/core/config/app_config.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -247,6 +246,12 @@ class WindowManager {
   /// Handle window expiration and bet status updates
   /// This is the core method for managing window transitions
   /// Returns true if the bet was updated, false otherwise
+  /// 
+  /// ⚠️ CRITICAL: lastCheckIn Behavior ⚠️
+  /// The lastCheckIn field represents the last successful check-in timestamp
+  /// and does NOT change when windows transition. It only changes when a user
+  /// actually performs a check-in. To determine if there's a check-in in the
+  /// current window, compare lastCheckIn with current window boundaries.
   static Future<bool> handleWindowExpiration(
     Bet bet,
     BetRepository repository, {
@@ -349,9 +354,31 @@ class WindowManager {
 ✅ Check-in exists for this window:
   Check-in time: ${bet.lastCheckIn?.toIso8601String()}
   Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}
-  No action needed
+  Moving to next window...
 ''');
-      return false;
+      
+      // Calculate next window
+      final nextWindowStart = getNextWindowStart(bet.windowStart, bet.frequency);
+      final nextWindowEnd = getWindowEnd(nextWindowStart, bet.frequency);
+      
+      // Move to next window - DO NOT update lastCheckIn
+      final updatedBet = bet.copyWith(
+        windowStart: nextWindowStart,
+        windowEnd: nextWindowEnd,
+        nextWindowStart: getNextWindowStart(nextWindowStart, bet.frequency),
+        // lastCheckIn remains unchanged - it represents the last successful check-in
+      );
+      
+      debugPrint('''
+📝 Moving bet to next window:
+  New window: ${nextWindowStart.toIso8601String()} to ${nextWindowEnd.toIso8601String()}
+  lastCheckIn remains: ${bet.lastCheckIn?.toIso8601String()}
+  Current streak: ${bet.streakCount}
+  Current completion: ${bet.completionCount}
+''');
+      
+      await repository.updateBet(updatedBet);
+      return true;
     }
   }
 
@@ -375,7 +402,7 @@ class WindowManager {
 ''');
     
     try {
-      final activeBets = await repository.getActiveBets(userId).first;
+      final activeBets = await repository.getActiveBetsStream(userId).first;
       debugPrint('📊 Found ${activeBets.length} active bets');
       
       for (final bet in activeBets) {
@@ -452,6 +479,172 @@ class WindowManager {
         onExpired(); // Still notify UI even if handling failed
       }
     });
+  }
+
+  static final Map<String, StreamController<WindowState>> _windowStateControllers = {};
+  static final Map<String, Timer> _windowTimers = {};
+  static final Map<String, WindowState> _windowStates = {};
+
+  /// Get a stream of window state updates for a bet
+  static Stream<WindowState> getWindowStateStream(Bet bet) {
+    final controller = _windowStateControllers.putIfAbsent(bet.id, () {
+      debugPrint('🎯 [WindowManager] Creating window state stream for bet ${bet.id}');
+      final c = StreamController<WindowState>.broadcast();
+      
+      // Initial state
+      final initialState = getCurrentWindowStateWithValidation(bet);
+      _windowStates[bet.id] = initialState;
+      c.add(initialState);
+      
+      // Schedule updates
+      _scheduleWindowUpdates(bet, c);
+      
+      return c;
+    });
+    
+    return controller.stream;
+  }
+
+  /// Schedule window updates for a bet
+  static void _scheduleWindowUpdates(Bet bet, StreamController<WindowState> controller) {
+    debugPrint('⏰ [WindowManager] Scheduling window updates for bet ${bet.id}');
+    
+    // Cancel any existing timer
+    _windowTimers[bet.id]?.cancel();
+    
+    final windowState = getCurrentWindowStateWithValidation(bet);
+    final now = DateTime.now();
+    
+    // Schedule updates for important window events
+    if (!windowState.isExpired) {
+      // If window hasn't started, schedule start
+      if (!windowState.isStarted) {
+        final timeUntilStart = windowState.windowStart.difference(now);
+        if (timeUntilStart.isNegative) {
+          // Window should have started, update immediately
+          _updateWindowState(bet, controller);
+        } else {
+          // Schedule window start
+          debugPrint('⏰ [WindowManager] Scheduling window start for bet ${bet.id} in ${timeUntilStart.inSeconds}s');
+          _windowTimers[bet.id] = Timer(timeUntilStart, () {
+            _updateWindowState(bet, controller);
+            // After start, schedule end
+            _scheduleWindowEnd(bet, controller);
+          });
+        }
+      } else {
+        // Window has started, schedule end
+        _scheduleWindowEnd(bet, controller);
+      }
+    }
+  }
+
+  /// Schedule window end update
+  static void _scheduleWindowEnd(Bet bet, StreamController<WindowState> controller) {
+    final windowState = getCurrentWindowStateWithValidation(bet);
+    final now = DateTime.now();
+    final timeUntilEnd = windowState.windowEnd.difference(now);
+    
+    debugPrint('''
+⏰ [WindowManager] Scheduling window end for bet ${bet.id}:
+  Current Time: ${now.toIso8601String()}
+  Window End: ${windowState.windowEnd.toIso8601String()}
+  Time Until End: ${timeUntilEnd.inMinutes}m ${timeUntilEnd.inSeconds % 60}s
+  Is Active: ${windowState.isActive}
+  Is Expired: ${windowState.isExpired}
+''');
+    
+    if (timeUntilEnd.isNegative) {
+      debugPrint('''
+⚠️ [WindowManager] Window should have ended for bet ${bet.id}:
+  Current Time: ${now.toIso8601String()}
+  Window End: ${windowState.windowEnd.toIso8601String()}
+  Updating state immediately...
+''');
+      _updateWindowState(bet, controller);
+    } else {
+      debugPrint('''
+⏰ [WindowManager] Scheduling timer for bet ${bet.id}:
+  Will trigger at: ${windowState.windowEnd.toIso8601String()}
+  Time until trigger: ${timeUntilEnd.inMinutes}m ${timeUntilEnd.inSeconds % 60}s
+''');
+      _windowTimers[bet.id] = Timer(timeUntilEnd, () {
+        debugPrint('''
+🔔 [WindowManager] Window end timer triggered for bet ${bet.id}:
+  Current Time: ${DateTime.now().toIso8601String()}
+  Window End: ${windowState.windowEnd.toIso8601String()}
+  Updating state...
+''');
+        _updateWindowState(bet, controller);
+      });
+    }
+  }
+
+  /// Update window state and notify listeners
+  static void _updateWindowState(Bet bet, StreamController<WindowState> controller) {
+    final newState = getCurrentWindowStateWithValidation(bet);
+    final oldState = _windowStates[bet.id];
+    
+    debugPrint('''
+🔄 [WindowManager] Checking window state update for bet ${bet.id}:
+  Old State:
+    Is Active: ${oldState?.isActive}
+    Is Expired: ${oldState?.isExpired}
+    Window End: ${oldState?.windowEnd.toIso8601String()}
+  New State:
+    Is Active: ${newState.isActive}
+    Is Expired: ${newState.isExpired}
+    Window End: ${newState.windowEnd.toIso8601String()}
+  Current Time: ${DateTime.now().toIso8601String()}
+''');
+    
+    if (oldState?.windowEnd != newState.windowEnd || 
+        oldState?.isActive != newState.isActive ||
+        oldState?.isExpired != newState.isExpired) {
+      debugPrint('''
+🔄 [WindowManager] Window state changed for bet ${bet.id}:
+  Is Active: ${oldState?.isActive} -> ${newState.isActive}
+  Is Expired: ${oldState?.isExpired} -> ${newState.isExpired}
+  Window End: ${oldState?.windowEnd.toIso8601String()} -> ${newState.windowEnd.toIso8601String()}
+  Current Time: ${DateTime.now().toIso8601String()}
+  Notifying listeners...
+''');
+      
+      _windowStates[bet.id] = newState;
+      controller.add(newState);
+      
+      // Schedule next update if needed
+      if (!newState.isExpired) {
+        _scheduleWindowUpdates(bet, controller);
+      }
+    } else {
+      debugPrint('''
+ℹ️ [WindowManager] No window state change for bet ${bet.id}:
+  Is Active: ${newState.isActive}
+  Is Expired: ${newState.isExpired}
+  Window End: ${newState.windowEnd.toIso8601String()}
+  Current Time: ${DateTime.now().toIso8601String()}
+''');
+    }
+  }
+
+  /// Clean up window monitoring for a bet
+  static void stopWindowMonitoring(String betId) {
+    debugPrint('🛑 [WindowManager] Stopping window monitoring for bet $betId');
+    _windowTimers[betId]?.cancel();
+    _windowTimers.remove(betId);
+    _windowStateControllers[betId]?.close();
+    _windowStateControllers.remove(betId);
+    _windowStates.remove(betId);
+  }
+
+  /// Update bet and notify window state listeners
+  static void updateBet(Bet bet) {
+    final controller = _windowStateControllers[bet.id];
+    if (controller != null) {
+      debugPrint('🔄 [WindowManager] Updating window state for bet ${bet.id}');
+      _updateWindowState(bet, controller);
+    }
   }
 }
 
@@ -559,9 +752,9 @@ class WindowStateNotifier extends ChangeNotifier {
           return;
         }
 
-        // Validate bet status before monitoring
-        if (bet.status != BetStatus.active) {
-          debugPrint('⚠️ Bet $betId is not active (status: ${bet.status}), stopping monitoring');
+        // Continue monitoring for active and failed bets
+        if (bet.status != BetStatus.active && bet.status != BetStatus.failed) {
+          debugPrint('⚠️ Bet $betId is not active or failed (status: ${bet.status}), stopping monitoring');
           _cleanupBet(betId);
           return;
         }
@@ -580,24 +773,62 @@ ${windowState.debugMessage}
           _expirationTimers[betId]?.cancel();
           debugPrint('⏰ Cancelled existing timer for bet $betId');
 
-          // If window just expired, handle it immediately
-          if (windowState.isExpired) {
-            debugPrint('⚠️ Window expired for bet $betId, handling now');
-            await WindowManager.handleWindowExpiration(bet, _repository);
-          } else {
-            // Schedule new expiration timer
-            debugPrint('⏰ Scheduling expiration timer for bet $betId');
-            _expirationTimers[betId] = WindowManager.scheduleWindowExpiration(
-              bet,
-              _repository,
-              () {
-                debugPrint('🔔 Expiration timer triggered for bet $betId');
-                notifyListeners();
-              },
-            );
+          // Only handle window expiration for active bets
+          if (bet.status == BetStatus.active) {
+            // If window just expired, handle it immediately
+            if (windowState.isExpired) {
+              debugPrint('⚠️ Window expired for bet $betId, handling now');
+              await WindowManager.handleWindowExpiration(bet, _repository);
+            } else {
+              // Schedule new expiration timer
+              debugPrint('⏰ Scheduling expiration timer for bet $betId');
+              _expirationTimers[betId] = WindowManager.scheduleWindowExpiration(
+                bet,
+                _repository,
+                () {
+                  debugPrint('🔔 Expiration timer triggered for bet $betId');
+                  notifyListeners();
+                },
+              );
+              
+              // Also schedule a timer for when the window starts (if it hasn't started yet)
+              if (!windowState.isStarted) {
+                final timeUntilStart = windowState.timeUntilStart;
+                if (timeUntilStart.isNegative == false && timeUntilStart.inMilliseconds > 0) {
+                  debugPrint('⏰ Scheduling window start timer for bet $betId in ${timeUntilStart.inSeconds}s');
+                  Timer(timeUntilStart, () {
+                    debugPrint('🔔 Window start timer triggered for bet $betId');
+                    
+                    // Add 1-second delay to ensure window state calculation is correct
+                    Timer(const Duration(seconds: 1), () {
+                      debugPrint('🔄 Delayed window start update for bet $betId (1s after window start)');
+                      
+                      // Recalculate window state when the window starts
+                      // This ensures the UI shows the correct state
+                      final currentBet = _repository.getBetStream(betId).first;
+                      currentBet.then((bet) {
+                        if (bet != null) {
+                          final newWindowState = WindowManager.getCurrentWindowStateWithValidation(bet);
+                          _windowStates[betId] = newWindowState;
+                          debugPrint('🔄 Updated window state for bet $betId when window started: ${newWindowState.isActive ? 'ACTIVE' : 'INACTIVE'}');
+                          notifyListeners(); // Trigger UI update when window starts
+                        }
+                      }).catchError((error) {
+                        debugPrint('❌ Error updating window state when window started: $error');
+                        notifyListeners(); // Still notify UI even if update failed
+                      });
+                    });
+                  });
+                }
+              }
+            }
           }
 
+          // Notify listeners that window state has changed
           notifyListeners();
+          
+          // Also notify WindowManager to update its internal state
+          WindowManager.updateBet(bet);
         } catch (error) {
           debugPrint('❌ Error monitoring bet $betId: $error');
           _cleanupBet(betId);
@@ -631,6 +862,15 @@ ${windowState.debugMessage}
   void stopMonitoring(String betId) {
     debugPrint('🛑 Stopping window monitoring for bet $betId');
     _cleanupBet(betId);
+  }
+
+  /// Force refresh the window state for a specific bet
+  /// This triggers an immediate UI update
+  void forceRefreshBet(String betId) {
+    debugPrint('🔄 Force refreshing bet $betId in WindowStateNotifier');
+    
+    // Force a UI update by notifying listeners
+    notifyListeners();
   }
 
   /// Stop monitoring all bets

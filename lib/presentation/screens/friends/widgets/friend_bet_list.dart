@@ -34,7 +34,7 @@ class _FriendBetListState extends State<FriendBetList> {
   Stream<List<Bet>> _getBetsStream() {
     switch (widget.status) {
       case BetStatus.active:
-        return widget.betRepository.getActiveBets(widget.friendId);
+        return widget.betRepository.getActiveBetsStream(widget.friendId);
       case BetStatus.completed:
         return Stream.fromFuture(
           (widget.betRepository as dynamic).getCompletedBets(widget.friendId),

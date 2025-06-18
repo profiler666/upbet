@@ -66,26 +66,42 @@ export const checkCompletedBets = functions.pubsub
   .onRun(async (context) => {
     const now = admin.firestore.Timestamp.now();
     
-    // Get all active bets that have reached their duration
-    const completedBets = await db
+    // Get all active bets
+    const activeBets = await db
       .collection('bets')
       .where('status', '==', 'active')
-      .where('activatedAt', '<=', new Date(now.toDate().getTime() - 7 * 24 * 60 * 60 * 1000)) // 7 days ago
       .get();
 
     const batch = db.batch();
     let hasUpdates = false;
 
-    for (const betDoc of completedBets.docs) {
+    for (const betDoc of activeBets.docs) {
       const bet = betDoc.data();
       
-      // Check if bet has met completion criteria
+      // First check for immediate completion based on check-ins
       if (bet.completionCount >= bet.totalWindows) {
         batch.update(betDoc.ref, {
           status: 'completed',
           completedAt: now
         });
         hasUpdates = true;
+        continue; // Skip other checks for this bet
+      }
+
+      // Then check for duration-based completion/failure
+      const activatedAt = bet.activatedAt.toDate();
+      const durationInMs = bet.durationInWeeks * 7 * 24 * 60 * 60 * 1000; // Convert weeks to ms
+      const hasReachedDuration = now.toDate().getTime() >= activatedAt.getTime() + durationInMs;
+
+      if (hasReachedDuration) {
+        // If duration reached but not enough check-ins, mark as failed
+        if (bet.completionCount < bet.totalWindows) {
+          batch.update(betDoc.ref, {
+            status: 'failed',
+            failedAt: now
+          });
+          hasUpdates = true;
+        }
       }
     }
 
