@@ -37,7 +37,7 @@ class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
   bool _isLoading = true;
   String? _error;
   BetStatus _selectedFilter = BetStatus.active;
-  bool _isInitialized = false;
+  final bool _isInitialized = false;
   AuthService? _authService;
   late BetRepository _betRepository;
   late WindowStateNotifier _windowStateNotifier;
@@ -66,7 +66,7 @@ class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
   void dispose() {
     debugPrint('🧹 [TrackScreen] Disposing');
     _betSubscription?.cancel();
-    _windowStateNotifier.dispose();
+    // Don't dispose the singleton - other parts of the app might use it
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

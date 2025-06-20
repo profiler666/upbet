@@ -6,7 +6,6 @@ import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/domain/bet/services/window_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
-import 'dart:math';
 import 'dart:async';
 
 /// A card widget for displaying an active bet with check-in controls
@@ -552,8 +551,8 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                                   : hasCheckedIn 
                                       ? 'Checked in' 
                                       : canCheckIn
-                                          ? 'CHECK IN NOW'
-                                          : 'Check-in unavailable',
+                                          ? 'Check in now'
+                                          : 'Already checked in',
                               style: const TextStyle(fontSize: 16),
                             ),
                           ],

@@ -26,7 +26,7 @@ class BetLifecycleService {
   final OfflineQueue _offlineQueue;
   final _uuid = const Uuid();
   DateTime? _lastTimerCheck;
-  int _timerCheckCount = 0;
+  final int _timerCheckCount = 0;
   Timer? _windowCheckTimer;
   final String _userId;
   
@@ -339,7 +339,6 @@ class BetLifecycleService {
         windowStart: nextWindowStart,
         windowEnd: nextWindowEnd,
         nextWindowStart: nextNextWindowStart,
-        lastCheckIn: now,  // Update last check-in time
         completionCount: currentBet.completionCount,
         rewardCount: currentBet.rewardCount,
       );
@@ -866,11 +865,20 @@ class BetLifecycleService {
         windowEnd: currentBet.windowEnd,
       );
 
+      // Calculate next window times
+      final nextWindowStart = WindowManager.getNextWindowStart(currentBet.windowStart, currentBet.frequency);
+      final nextWindowEnd = WindowManager.getWindowEnd(nextWindowStart, currentBet.frequency);
+      final nextNextWindowStart = WindowManager.getNextWindowStart(nextWindowStart, currentBet.frequency);
+
       // Update bet state
       final updatedBet = currentBet.copyWith(
         jokerCount: currentBet.jokerCount - 1,
         streakCount: 0,  // Reset streak when using joker
-        lastCheckIn: now,
+        windowStart: nextWindowStart,
+        windowEnd: nextWindowEnd,
+        nextWindowStart: nextNextWindowStart,
+        completionCount: currentBet.completionCount,
+        rewardCount: currentBet.rewardCount,
       );
 
       // Check if bet is complete
