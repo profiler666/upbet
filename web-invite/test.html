@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BetPot - Firebase Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .btn-primary { background-color: #007bff; color: white; }
+        .btn-success { background-color: #28a745; color: white; }
+        .btn-danger { background-color: #dc3545; color: white; }
+    </style>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBdnQT2FsHmHi1y6PfpqjUg5kGC8xETXgs",
+            authDomain: "betpot-81530.firebaseapp.com",
+            projectId: "betpot-81530",
+            storageBucket: "betpot-81530.firebasestorage.app",
+            messagingSenderId: "163267121396",
+            appId: "1:163267121396:web:11c2f05c9014943acfcea1"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        
+        window.firebaseDb = db;
+        window.testFirebase = async function() {
+            const resultsDiv = document.getElementById('results');
+            resultsDiv.innerHTML = '<div class="test-section info">Testing Firebase connection...</div>';
+            
+            try {
+                // Test 1: Check if we can connect to Firestore
+                const betsRef = db.collection('bets');
+                const q = betsRef.where('inviteCode', '!=', null);
+                const querySnapshot = await q.get();
+                
+                resultsDiv.innerHTML = `
+                    <div class="test-section success">
+                        <h3>✅ Firebase Connection Successful</h3>
+                        <p>Found ${querySnapshot.size} bets with invite codes</p>
+                    </div>
+                `;
+                
+                // Test 2: Show sample bet data
+                if (!querySnapshot.empty) {
+                    const sampleBet = querySnapshot.docs[0].data();
+                    resultsDiv.innerHTML += `
+                        <div class="test-section info">
+                            <h3>📊 Sample Bet Data</h3>
+                            <pre>${JSON.stringify(sampleBet, null, 2)}</pre>
+                        </div>
+                    `;
+                }
+                
+            } catch (error) {
+                resultsDiv.innerHTML = `
+                    <div class="test-section error">
+                        <h3>❌ Firebase Connection Failed</h3>
+                        <p>Error: ${error.message}</p>
+                        <p>This might be due to security rules or network issues.</p>
+                    </div>
+                `;
+            }
+        };
+    </script>
+</head>
+<body>
+    <h1>BetPot Firebase Integration Test</h1>
+    
+    <div class="test-section info">
+        <h3>🧪 Test Firebase Connection</h3>
+        <p>This page tests the Firebase integration for the BetPot web invitation system.</p>
+        <button class="btn-primary" onclick="testFirebase()">Test Firebase Connection</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <div class="test-section info">
+        <h3>🔗 Test Invitation Links</h3>
+        <p>Once Firebase is working, you can test invitation links:</p>
+        <ul>
+            <li><a href="index.html?code=TEST-CODE-123" target="_blank">Test with dummy code</a></li>
+            <li><a href="index.html?code=HAPPY-PANDA-123" target="_blank">Test with sample code</a></li>
+        </ul>
+    </div>
+    
+    <div class="test-section info">
+        <h3>📋 What This Tests</h3>
+        <ul>
+            <li>Firebase SDK loading</li>
+            <li>Firestore connection</li>
+            <li>Security rules access</li>
+            <li>Data querying capabilities</li>
+        </ul>
+    </div>
+</body>
+</html> 

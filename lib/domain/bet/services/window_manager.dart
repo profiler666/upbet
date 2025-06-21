@@ -314,7 +314,6 @@ class WindowManager {
         final updatedBet = bet.copyWith(
           jokerCount: bet.jokerCount - 1,
           streakCount: 0,  // Reset streak when using joker
-          lastCheckIn: now,  // Record joker usage
           windowStart: nextWindowStart,
           windowEnd: nextWindowEnd,
         );

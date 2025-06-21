@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../../core/utils/web_invitation_service.dart';
 
 class InviteCodeDialog extends StatelessWidget {
   final String inviteCode;
@@ -13,6 +15,8 @@ class InviteCodeDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final inviteUrl = WebInvitationService.generateInviteUrl(inviteCode);
+    
     return WillPopScope(
       onWillPop: () async => false, // Prevent back button from dismissing
       child: Dialog(
@@ -39,67 +43,44 @@ class InviteCodeDialog extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Share this code with someone to invite them to join your bet:',
+                  'Share this code or link with someone to invite them to join your bet:',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: SelectableText(
-                          inviteCode,
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            letterSpacing: 1.2,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'monospace',
-                          ),
-                          semanticsLabel: 'Invite code: $inviteCode',
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: 'Copy code to clipboard',
-                        child: IconButton(
-                          icon: const Icon(Icons.copy),
-                          onPressed: () {
-                            Clipboard.setData(ClipboardData(text: inviteCode));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Code copied to clipboard'),
-                                behavior: SnackBarBehavior.floating,
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
+                
+                // Invite Code Section
+                _buildSection(
+                  context,
+                  title: 'Invite Code',
+                  subtitle: 'Share this code directly',
+                  content: inviteCode,
+                  icon: Icons.code,
+                  onCopy: () => _copyToClipboard(context, inviteCode, 'Code'),
                 ),
+                
+                const SizedBox(height: 16),
+                
+                // Web Link Section
+                _buildSection(
+                  context,
+                  title: 'Invitation Link',
+                  subtitle: 'Share this link for a better experience',
+                  content: inviteUrl,
+                  icon: Icons.link,
+                  onCopy: () => _copyToClipboard(context, inviteUrl, 'Link'),
+                ),
+                
                 const SizedBox(height: 24),
+                
+                // Action Buttons
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
                     Tooltip(
-                      message: 'Share invite code (coming soon)',
+                      message: 'Share invitation link',
                       child: OutlinedButton.icon(
-                        onPressed: () {
-                          // TODO: Implement share functionality
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Share functionality coming soon!'),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
+                        onPressed: () => _shareInvitation(context, inviteUrl),
                         icon: const Icon(Icons.share),
                         label: const Text('Share'),
                       ),
@@ -119,6 +100,117 @@ class InviteCodeDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSection(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required String content,
+    required IconData icon,
+    required VoidCallback onCopy,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outline.withOpacity(0.3),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    content,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontFamily: 'monospace',
+                      letterSpacing: 0.5,
+                    ),
+                    semanticsLabel: '$title: $content',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: 'Copy $title to clipboard',
+                  child: IconButton(
+                    icon: const Icon(Icons.copy, size: 18),
+                    onPressed: onCopy,
+                    style: IconButton.styleFrom(
+                      padding: const EdgeInsets.all(4),
+                      minimumSize: const Size(32, 32),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _copyToClipboard(BuildContext context, String text, String label) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$label copied to clipboard'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _shareInvitation(BuildContext context, String inviteUrl) {
+    Share.share(
+      'Join my BetPot challenge! 🎯\n\n$inviteUrl\n\nDownload BetPot: https://betpot.app',
+      subject: 'Join my BetPot challenge!',
     );
   }
 } 

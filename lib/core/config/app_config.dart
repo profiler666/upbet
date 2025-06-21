@@ -70,6 +70,14 @@ class AppConfig {
   static const Duration apiTimeout = Duration(seconds: 30);
   static const int maxRetries = 3;
 
+  // Web invitation configuration
+  static const String webInviteBaseUrl = String.fromEnvironment(
+    'WEB_INVITE_BASE_URL',
+    defaultValue: 'https://profiler666.github.io/betpot-web-invite',
+  );
+  static const String appScheme = 'betpot';
+  static const String appJoinPath = '/join';
+
   // Storage keys
   static const String keyAuthToken = 'auth_token';
   static const String keyUserId = 'user_id';

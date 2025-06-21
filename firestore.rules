@@ -2,9 +2,25 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read/write access to all users under any document
+    // Allow authenticated users to read/write all documents
     match /{document=**} {
       allow read, write: if request.auth != null;
+    }
+    
+    // Allow public read access to bets with invite codes for web invitations
+    // Simplified rules to allow querying by invite code
+    match /bets/{betId} {
+      allow read, list: if 
+        request.auth != null || 
+        resource.data.inviteCode != null;
+    }
+    
+    // Allow public read access to rewards for bets with invite codes
+    match /rewards/{rewardId} {
+      allow read: if 
+        request.auth != null || 
+        exists(/databases/$(database)/documents/bets/$(resource.data.betId)) &&
+        get(/databases/$(database)/documents/bets/$(resource.data.betId)).data.inviteCode != null;
     }
   }
 } 
