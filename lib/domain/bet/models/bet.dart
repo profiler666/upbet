@@ -165,16 +165,20 @@ class Bet {
       challengeText: data['challengeText'] as String,
       category: BetCategory.values.firstWhere(
         (e) => e.toString().split('.').last == data['category'],
+        orElse: () => BetCategory.routine,
       ),
       frequency: BetFrequency.values.firstWhere(
         (e) => e.toString().split('.').last == data['frequency'],
+        orElse: () => BetFrequency.daily,
       ),
       durationInWeeks: data['durationInWeeks'] as int,
       status: BetStatus.values.firstWhere(
         (e) => e.toString().split('.').last == data['status'],
+        orElse: () => BetStatus.pending,
       ),
       visibility: BetVisibility.values.firstWhere(
         (e) => e.toString().split('.').last == data['visibility'],
+        orElse: () => BetVisibility.private,
       ),
       activatedAt: (data['activatedAt'] as Timestamp).toDate(),
       createdAt: (data['createdAt'] as Timestamp).toDate(),

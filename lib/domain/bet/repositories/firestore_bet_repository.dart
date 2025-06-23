@@ -513,7 +513,7 @@ class FirestoreBetRepository implements BetRepository {
     return _firestore
         .collection(_collection)
         .where('participantId', isEqualTo: userId)
-        .where('status', isEqualTo: BetStatus.active.name)
+        .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
         .snapshots()
         .map((snapshot) {
           debugPrint('📥 [FirestoreBetRepository] Received ${snapshot.docs.length} active bets for user $userId');
