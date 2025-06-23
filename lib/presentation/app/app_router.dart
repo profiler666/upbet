@@ -5,6 +5,7 @@ import '../screens/track/track_screen.dart';
 import '../screens/friends/friends_screen.dart';
 import '../screens/friends/friend_profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
+import '../screens/profile/user_profile_screen.dart';
 import '../../features/create_bet/presentation/screens/create_bet_screen.dart';
 import '../../features/join_bet/presentation/screens/join_bet_screen.dart';
 import '../../features/view_progress/presentation/screens/view_progress_screen.dart';
@@ -19,7 +20,7 @@ import '../../domain/user/repositories/user_repository.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:betpot/features/add_reward/data/add_reward_state.dart';
 import 'package:betpot/presentation/shared/common.dart';
-import 'app_theme.dart';  // Add this import for AppColors
+// Add this import for AppColors
 
 /// Navigation helper methods for consistent navigation throughout the app
 extension NavigationHelper on BuildContext {
@@ -41,6 +42,7 @@ extension NavigationHelper on BuildContext {
   // Settings and creation
   void goToSettings() => push('/settings');
   void goToCreateBet() => push('/create-bet');
+  void goToUserProfile() => push('/profile');
 }
 
 /// Shell route that provides the bottom navigation bar and app bar
@@ -424,6 +426,19 @@ GoRouter createAppRouter({
               authenticatedBuilder: (userId) => SettingsScreen(
                 authService: authService,
                 userId: userId,
+              ),
+            ),
+          ),
+          
+          // User profile screen
+          GoRoute(
+            path: '/profile',
+            builder: (context, state) => AuthWrapper(
+              authService: authService,
+              authenticatedBuilder: (userId) => UserProfileScreen(
+                userId: userId,
+                userRepository: userRepository,
+                betRepository: betRepository,
               ),
             ),
           ),

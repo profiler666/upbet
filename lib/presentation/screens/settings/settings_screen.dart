@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../domain/auth/services/auth_service.dart';
 import '../../../domain/auth/models/auth_state.dart';
-import '../../../domain/user/repositories/user_repository.dart';
+import '../../app/app_router.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AuthService authService;
@@ -59,7 +59,7 @@ class SettingsScreen extends StatelessWidget {
                       leading: const Icon(Icons.person),
                       title: const Text('View Profile'),
                       onTap: () {
-                        // TODO: Navigate to profile
+                        context.goToUserProfile();
                       },
                     ),
                     ListTile(
