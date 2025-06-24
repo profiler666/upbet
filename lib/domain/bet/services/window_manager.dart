@@ -96,12 +96,11 @@ class WindowManager {
     // Calculate window end without overlap
     switch (frequency) {
       case BetFrequency.daily:
-        // For daily bets, window ends exactly at midnight UTC of the next day
-        return DateTime.utc(utcStart.year, utcStart.month, utcStart.day + 1);
+        // For daily bets, window ends exactly 24 hours after start
+        return utcStart.add(const Duration(days: 1));
       case BetFrequency.weekly:
         // For weekly bets, window ends exactly 7 days after start
-        // This maintains the same day of week as the creation day
-        return DateTime.utc(utcStart.year, utcStart.month, utcStart.day + 7);
+        return utcStart.add(const Duration(days: 7));
     }
   }
 
@@ -212,15 +211,6 @@ class WindowManager {
     // Add validation for window consistency
     if (windowEnd.isBefore(windowStart)) {
       throw AppError.state('Invalid window: end time is before start time');
-    }
-
-    // Add validation for window duration
-    final windowDuration = windowEnd.difference(windowStart);
-    final minDuration = AppConfig.debug.useTestMode
-        ? const Duration(minutes: 1)
-        : const Duration(hours: 23); // Allow for DST transitions
-    if (windowDuration < minDuration) {
-      throw AppError.state('Invalid window: duration is too short');
     }
 
     return WindowState(

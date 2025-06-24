@@ -182,31 +182,31 @@ class DebugConfig {
 
   /// Whether to use test mode (1-minute windows)
   /// Only active in debug builds
-  /// Can be disabled by setting DISABLE_TEST_MODE environment variable
+  /// Disabled by default, can be enabled by setting ENABLE_TEST_MODE environment variable
   bool get useTestMode {
     if (!kDebugMode) return false;
     
-    // Check if test mode is explicitly disabled
-    const disableTestMode = bool.fromEnvironment('DISABLE_TEST_MODE', defaultValue: false);
-    if (disableTestMode) {
-      debugPrint('🧪 Test mode disabled via DISABLE_TEST_MODE environment variable');
-      return false;
+    // Check if test mode is explicitly enabled
+    const enableTestMode = bool.fromEnvironment('ENABLE_TEST_MODE', defaultValue: false);
+    if (enableTestMode) {
+      debugPrint('🧪 Test mode enabled via ENABLE_TEST_MODE environment variable');
+      return true;
     }
     
-    return true;
+    return false;
   }
 
   /// Get window duration for a frequency in test mode
   /// Returns 1 minute for any frequency in test mode
   /// Returns normal duration in release mode
-  Duration getWindowDuration(bool isDaily) => kDebugMode 
+  Duration getWindowDuration(bool isDaily) => kDebugMode && useTestMode
     ? const Duration(minutes: 1)
     : (isDaily ? const Duration(hours: 24) : const Duration(days: 7));
 
   /// Get total windows for a bet in test mode
   /// Returns days (as minutes) in test mode
   /// Returns normal calculation in release mode
-  int getTotalWindows(int weeks, bool isDaily) => kDebugMode
+  int getTotalWindows(int weeks, bool isDaily) => kDebugMode && useTestMode
     ? weeks * 7  // Convert weeks to days (minutes)
     : (isDaily ? weeks * 7 : weeks);
 } 

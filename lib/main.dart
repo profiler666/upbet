@@ -12,6 +12,8 @@ import 'domain/bet/services/lifecycle_service.dart';
 import 'domain/bet/services/reward_service.dart';
 import 'domain/bet/repositories/bet_repository.dart';
 import 'domain/bet/repositories/firestore_bet_repository.dart';
+import 'domain/notification/services/notification_service.dart';
+import 'domain/notification/repositories/firestore_notification_repository.dart';
 import 'core/network/network_service.dart';
 import 'core/network/api_client.dart';
 import 'presentation/app/app.dart';
@@ -152,6 +154,11 @@ void main() async {
     
     final rewardService = RewardService(betRepository);
     
+    // Initialize notification service
+    final notificationRepository = FirestoreNotificationRepository();
+    final notificationService = NotificationService(repository: notificationRepository);
+    await notificationService.initialize();
+    
     // Run app with providers
     runApp(
       MultiProvider(
@@ -166,6 +173,7 @@ void main() async {
           Provider<ApiClient>.value(value: apiClient),
           Provider<FirebaseAuth>.value(value: auth),
           Provider<FirebaseFirestore>.value(value: firestore),
+          Provider<NotificationService>.value(value: notificationService),
         ],
         child: const BetPotApp(),
       ),

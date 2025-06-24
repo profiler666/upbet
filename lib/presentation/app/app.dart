@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/network/connectivity_service.dart';
 import '../../core/storage/offline_queue.dart';
 import 'app_router.dart';
@@ -10,6 +8,7 @@ import '../../domain/auth/services/auth_service.dart';
 import '../../domain/bet/services/lifecycle_service.dart';
 import '../../domain/bet/repositories/bet_repository.dart';
 import '../../domain/user/repositories/user_repository.dart';
+import '../../domain/notification/services/notification_service.dart';
 
 class BetPotApp extends StatefulWidget {
   const BetPotApp({super.key});
@@ -83,6 +82,7 @@ class _BetPotAppState extends State<BetPotApp> with WidgetsBindingObserver {
     final betService = context.read<BetLifecycleService>();
     final betRepository = context.read<BetRepository>();
     final userRepository = context.read<UserRepository>();
+    final notificationService = context.read<NotificationService>();
     final offlineQueue = context.read<OfflineQueue>();  // Get offline queue from widget tree
 
     return MultiProvider(
@@ -98,6 +98,7 @@ class _BetPotAppState extends State<BetPotApp> with WidgetsBindingObserver {
           betService: betService,
           betRepository: betRepository,
           userRepository: userRepository,
+          notificationService: notificationService,
         ),
         builder: (context, child) {
           return Stack(

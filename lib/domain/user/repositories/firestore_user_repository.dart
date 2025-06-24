@@ -239,7 +239,6 @@ class FirestoreUserRepository implements UserRepository {
   Future<List<Bet>> getUserBets(String userId) async {
     try {
       // Get bets where user is either creator or participant
-      // Only include public bets or bets where the user is involved
       final creatorSnapshot = await _firestore
           .collection('bets')
           .where('creatorId', isEqualTo: userId)
@@ -250,21 +249,33 @@ class FirestoreUserRepository implements UserRepository {
           .where('participantId', isEqualTo: userId)
           .get();
 
-      final publicSnapshot = await _firestore
-          .collection('bets')
-          .where('visibility', isEqualTo: BetVisibility.public.toString().split('.').last)
-          .get();
-
-      // Combine and deduplicate bets
-      final allBets = {
+      // Combine bets where the user is involved
+      final userBets = {
         ...creatorSnapshot.docs.map((doc) => Bet.fromFirestore(doc)),
         ...participantSnapshot.docs.map((doc) => Bet.fromFirestore(doc)),
-        ...publicSnapshot.docs.map((doc) => Bet.fromFirestore(doc)),
       };
 
+      // Get current user ID for visibility filtering
+      final currentUserId = _auth.currentUser?.uid;
+      
+      // Filter based on visibility rules
+      final filteredBets = userBets.where((bet) {
+        // Always show public bets
+        if (bet.visibility == BetVisibility.public) {
+          return true;
+        }
+        
+        // For private bets, only show if current user is the creator or participant
+        if (bet.visibility == BetVisibility.private) {
+          return currentUserId != null && 
+                 (bet.creatorId == currentUserId || bet.participantId == currentUserId);
+        }
+        
+        return false;
+      }).toList();
+
       // Sort by creation date (newest first)
-      return allBets.toList()
-        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return filteredBets..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } catch (e) {
       throw AppError.network(
         'Failed to get user bets',
@@ -276,7 +287,7 @@ class FirestoreUserRepository implements UserRepository {
   @override
   Future<List<Bet>> getUserParticipantBets(String userId) async {
     try {
-      // Get only bets where user is the participant (not the creator)
+      // Get bets where user is the participant (not the creator)
       final participantSnapshot = await _firestore
           .collection('bets')
           .where('participantId', isEqualTo: userId)
@@ -286,8 +297,33 @@ class FirestoreUserRepository implements UserRepository {
           .map((doc) => Bet.fromFirestore(doc))
           .toList();
 
+      // Filter based on visibility rules
+      final currentUserId = _auth.currentUser?.uid;
+      if (currentUserId == null) {
+        // If no user is signed in, only show public bets
+        return bets
+            .where((bet) => bet.visibility == BetVisibility.public)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      }
+
+      // Filter bets based on visibility and current user's involvement
+      final filteredBets = bets.where((bet) {
+        // Always show public bets
+        if (bet.visibility == BetVisibility.public) {
+          return true;
+        }
+        
+        // For private bets, only show if current user is the creator or participant
+        if (bet.visibility == BetVisibility.private) {
+          return bet.creatorId == currentUserId || bet.participantId == currentUserId;
+        }
+        
+        return false;
+      }).toList();
+
       // Sort by creation date (newest first)
-      return bets..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return filteredBets..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     } catch (e) {
       throw AppError.network(
         'Failed to get user participant bets',

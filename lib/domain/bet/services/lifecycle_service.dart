@@ -16,6 +16,9 @@ import 'package:betpot/domain/bet/services/window_manager.dart';
 import '../../../../core/storage/offline_queue.dart';
 import 'package:flutter/foundation.dart';
 import 'package:betpot/core/utils/validation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/utils/date_utils.dart';
+import '../../notification/services/notification_service.dart';
 
 /// Service for managing bet lifecycle and business rules
 /// Focused on core operations: create, join, check-in, and rewards
@@ -24,6 +27,7 @@ class BetLifecycleService {
   final UserRepository _userRepository;
   final FirebaseAuth _auth;
   final OfflineQueue _offlineQueue;
+  final NotificationService? _notificationService;
   final _uuid = const Uuid();
   DateTime? _lastTimerCheck;
   final int _timerCheckCount = 0;
@@ -34,13 +38,15 @@ class BetLifecycleService {
   BetLifecycleService({
     required BetRepository repository,
     required UserRepository userRepository,
-    FirebaseAuth? auth,
     required OfflineQueue offlineQueue,
     required String userId,
+    FirebaseAuth? auth,
+    NotificationService? notificationService,
   })  : _repository = repository,
         _userRepository = userRepository,
         _auth = auth ?? FirebaseAuth.instance,
         _offlineQueue = offlineQueue,
+        _notificationService = notificationService,
         _userId = userId {
     debugPrint('''
 🔄 Initializing BetLifecycleService:
@@ -211,6 +217,16 @@ class BetLifecycleService {
     await _repository.createBet(bet);
     await _repository.addReward(bet.id, reward);
 
+    // Schedule notification reminder for self-bets
+    if (bet.participantId == creatorId && _notificationService != null) {
+      try {
+        await _notificationService!.scheduleCheckInReminder(bet, creatorId);
+      } catch (e) {
+        debugPrint('Warning: Failed to schedule notification for new bet ${bet.id}: $e');
+        // Don't fail bet creation if notification scheduling fails
+      }
+    }
+
     debugPrint('✅ Bet and reward saved to Firestore');
 
     return bet;
@@ -343,6 +359,17 @@ class BetLifecycleService {
         rewardCount: currentBet.rewardCount,
       );
       await transaction.updateBet(updatedBet);
+
+      // Dismiss any pending notifications for this bet
+      if (_notificationService != null) {
+        try {
+          await _notificationService!.dismissNotificationsForBet(currentBet.id);
+        } catch (e) {
+          debugPrint('Warning: Failed to dismiss notifications for bet ${currentBet.id}: $e');
+          // Don't fail the check-in if notification dismissal fails
+        }
+      }
+
       return true;
     });
   }
@@ -363,6 +390,13 @@ class BetLifecycleService {
 
     // Check completion based on actual completed check-ins, not streak
     if (bet.completionCount >= totalWindows) {
+      // Clear notifications when bet is completed
+      if (_notificationService != null) {
+        _notificationService!.clearNotificationsForBet(bet.id).catchError((e) {
+          debugPrint('Warning: Failed to clear notifications for completed bet ${bet.id}: $e');
+        });
+      }
+      
       return bet.copyWith(
         status: BetStatus.completed,
         completedAt: DateTime.now(),
@@ -380,6 +414,13 @@ class BetLifecycleService {
 
     // Check if bet has failed
     if (bet.jokerCount < 0) {
+      // Clear notifications when bet is failed
+      if (_notificationService != null) {
+        _notificationService!.clearNotificationsForBet(bet.id).catchError((e) {
+          debugPrint('Warning: Failed to clear notifications for failed bet ${bet.id}: $e');
+        });
+      }
+      
       return bet.copyWith(
         status: BetStatus.failed,
         failedAt: DateTime.now(),
@@ -504,6 +545,16 @@ class BetLifecycleService {
         // Save both check-in and updated bet atomically
         await transaction.addCheckIn(betId, checkIn);
         await transaction.updateBet(updatedBet);
+
+        // Dismiss any pending notifications for this bet
+        if (_notificationService != null) {
+          try {
+            await _notificationService!.dismissNotificationsForBet(betId);
+          } catch (e) {
+            debugPrint('Warning: Failed to dismiss notifications for bet $betId: $e');
+            // Don't fail the check-in if notification dismissal fails
+          }
+        }
 
         return checkIn;
       });
@@ -797,6 +848,16 @@ class BetLifecycleService {
 
     // Save to Firestore
     await _repository.updateBet(updatedBet);
+
+    // Schedule notification reminder for the joining user
+    if (_notificationService != null) {
+      try {
+        await _notificationService!.scheduleCheckInReminder(updatedBet, userId);
+      } catch (e) {
+        debugPrint('Warning: Failed to schedule notification for joined bet ${updatedBet.id}: $e');
+        // Don't fail bet joining if notification scheduling fails
+      }
+    }
 
     // Create friendship between creator and participant if they're different users
     if (bet.creatorId != userId) {

@@ -1,0 +1,153 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Type of notification
+enum NotificationType {
+  /// Check-in reminder
+  checkInReminder,
+}
+
+/// Status of notification
+enum NotificationStatus {
+  /// Notification is pending (not sent yet)
+  pending,
+
+  /// Notification has been sent
+  sent,
+
+  /// Notification has been dismissed
+  dismissed,
+}
+
+/// Represents a notification in the app
+class AppNotification {
+  /// Unique identifier
+  final String id;
+
+  /// ID of the user who should receive the notification
+  final String userId;
+
+  /// ID of the bet this notification is about
+  final String betId;
+
+  /// Type of notification
+  final NotificationType type;
+
+  /// Current status of the notification
+  final NotificationStatus status;
+
+  /// Title of the notification
+  final String title;
+
+  /// Body text of the notification
+  final String body;
+
+  /// When the notification should be sent
+  final DateTime scheduledAt;
+
+  /// When the notification was created
+  final DateTime createdAt;
+
+  /// When the notification was sent (if sent)
+  final DateTime? sentAt;
+
+  /// When the notification was dismissed (if dismissed)
+  final DateTime? dismissedAt;
+
+  /// Create a new instance of AppNotification
+  const AppNotification({
+    required this.id,
+    required this.userId,
+    required this.betId,
+    required this.type,
+    required this.status,
+    required this.title,
+    required this.body,
+    required this.scheduledAt,
+    required this.createdAt,
+    this.sentAt,
+    this.dismissedAt,
+  });
+
+  /// Create an AppNotification from a Firestore document
+  factory AppNotification.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return AppNotification(
+      id: doc.id,
+      userId: data['userId'] as String? ?? '',
+      betId: data['betId'] as String? ?? '',
+      type: NotificationType.values.firstWhere(
+        (e) => e.toString().split('.').last == data['type'],
+        orElse: () => NotificationType.checkInReminder,
+      ),
+      status: NotificationStatus.values.firstWhere(
+        (e) => e.toString().split('.').last == data['status'],
+        orElse: () => NotificationStatus.pending,
+      ),
+      title: data['title'] as String? ?? '',
+      body: data['body'] as String? ?? '',
+      scheduledAt: (data['scheduledAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      sentAt: (data['sentAt'] as Timestamp?)?.toDate(),
+      dismissedAt: (data['dismissedAt'] as Timestamp?)?.toDate(),
+    );
+  }
+
+  /// Convert to Firestore data
+  Map<String, dynamic> toFirestore() {
+    return {
+      'userId': userId,
+      'betId': betId,
+      'type': type.toString().split('.').last,
+      'status': status.toString().split('.').last,
+      'title': title,
+      'body': body,
+      'scheduledAt': Timestamp.fromDate(scheduledAt),
+      'createdAt': Timestamp.fromDate(createdAt),
+      'sentAt': sentAt != null ? Timestamp.fromDate(sentAt!) : null,
+      'dismissedAt': dismissedAt != null ? Timestamp.fromDate(dismissedAt!) : null,
+    };
+  }
+
+  /// Create a copy with updated fields
+  AppNotification copyWith({
+    String? id,
+    String? userId,
+    String? betId,
+    NotificationType? type,
+    NotificationStatus? status,
+    String? title,
+    String? body,
+    DateTime? scheduledAt,
+    DateTime? createdAt,
+    DateTime? sentAt,
+    DateTime? dismissedAt,
+  }) {
+    return AppNotification(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      betId: betId ?? this.betId,
+      type: type ?? this.type,
+      status: status ?? this.status,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      scheduledAt: scheduledAt ?? this.scheduledAt,
+      createdAt: createdAt ?? this.createdAt,
+      sentAt: sentAt ?? this.sentAt,
+      dismissedAt: dismissedAt ?? this.dismissedAt,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AppNotification && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
+
+  @override
+  String toString() {
+    return 'AppNotification(id: $id, type: $type, status: $status, title: $title)';
+  }
+} 

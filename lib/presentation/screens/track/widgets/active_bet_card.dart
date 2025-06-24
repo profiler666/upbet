@@ -97,7 +97,11 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
       _optimisticBet = _currentBet.copyWith(
         lastCheckIn: DateTime.now(),
         streakCount: _currentBet.streakCount + 1,
+        completionCount: _currentBet.completionCount + 1,
       );
+
+      // Update UI immediately with optimistic data
+      setState(() {});
 
       // Perform check-in
       await widget.onCheckIn(_currentBet.id);
@@ -399,7 +403,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                   children: [
                     // Completion Ratio
                     Text(
-                      '${_currentBet.completionCount}/$totalWindows days',
+                      '${_currentBet.completionCount}/$totalWindows',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

@@ -27,155 +27,159 @@ class SettingsScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
           ),
         ),
-        body: SafeArea(
-          child: ListView(
-            children: [
-              // Account Section
-              const ListTile(
-                title: Text('Account', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              FutureBuilder<AuthState>(
-                future: authService.getAuthState(),
-                builder: (context, snapshot) {
-                  final authState = snapshot.data;
-                  final isAnonymous = authState?.provider == AuthProvider.anonymous;
+        body: ListView(
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + kToolbarHeight + 16,
+            left: 16,
+            right: 16,
+            bottom: 16,
+          ),
+          children: [
+            // Account Section
+            const ListTile(
+              title: Text('Account', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            FutureBuilder<AuthState>(
+              future: authService.getAuthState(),
+              builder: (context, snapshot) {
+                final authState = snapshot.data;
+                final isAnonymous = authState?.provider == AuthProvider.anonymous;
 
-                  return Column(
-                    children: [
-                      // View Profile option - available for all users
+                return Column(
+                  children: [
+                    // View Profile option - available for all users
+                    ListTile(
+                      leading: const Icon(Icons.person),
+                      title: const Text('View Profile'),
+                      onTap: () {
+                        context.goToUserProfile();
+                      },
+                    ),
+                    if (isAnonymous) ...[
                       ListTile(
-                        leading: const Icon(Icons.person),
-                        title: const Text('View Profile'),
-                        onTap: () {
-                          context.goToUserProfile();
+                        leading: const Icon(Icons.person_add),
+                        title: const Text('Sign in with Google'),
+                        onTap: () async {
+                          try {
+                            await authService.signInWithGoogle();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Signed in with Google')),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error: $e')),
+                              );
+                            }
+                          }
                         },
                       ),
-                      if (isAnonymous) ...[
-                        ListTile(
-                          leading: const Icon(Icons.person_add),
-                          title: const Text('Sign in with Google'),
-                          onTap: () async {
-                            try {
-                              await authService.signInWithGoogle();
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Signed in with Google')),
-                                );
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error: $e')),
-                                );
-                              }
+                    ] else ...[
+                      ListTile(
+                        leading: const Icon(Icons.logout),
+                        title: const Text('Sign Out'),
+                        onTap: () async {
+                          try {
+                            await authService.signOut();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Signed out')),
+                              );
                             }
-                          },
-                        ),
-                      ] else ...[
-                        ListTile(
-                          leading: const Icon(Icons.logout),
-                          title: const Text('Sign Out'),
-                          onTap: () async {
-                            try {
-                              await authService.signOut();
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Signed out')),
-                                );
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error: $e')),
-                                );
-                              }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Error: $e')),
+                              );
                             }
-                          },
-                        ),
-                      ],
-                    ],
-                  );
-                },
-              ),
-              const Divider(),
-
-              // App Settings Section
-              const ListTile(
-                title: Text('App Settings', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.notifications),
-                title: const Text('Notifications'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  // TODO: Navigate to notifications settings
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.dark_mode),
-                title: const Text('Theme'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  // TODO: Navigate to theme settings
-                },
-              ),
-              const Divider(),
-
-              // Development Section (only show in debug mode)
-              if (const bool.fromEnvironment('dart.vm.product') == false) ...[
-                const ListTile(
-                  title: Text('Development', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
-                ),
-                // Test User Switcher
-                _buildTestUserSwitcher(context),
-                // Cleanup option
-                ListTile(
-                  leading: const Icon(Icons.delete_sweep, color: Colors.orange),
-                  title: const Text('Clean Up Test Data'),
-                  subtitle: const Text('Delete bets, rewards, friendships, check-ins'),
-                  onTap: () => _showCleanupDialog(context),
-                ),
-                const Divider(),
-              ],
-
-              // About Section
-              const ListTile(
-                title: Text('About', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              ListTile(
-                leading: const Icon(Icons.info),
-                title: const Text('About BetPot'),
-                onTap: () {
-                  showAboutDialog(
-                    context: context,
-                    applicationName: 'BetPot',
-                    applicationVersion: '1.0.0',
-                    applicationLegalese: '© 2024 BetPot',
-                    children: const [
-                      Text(
-                        'BetPot is a social goal-setting app where users create challenges '
-                        '("bets") for themselves or others.',
+                          }
+                        },
                       ),
                     ],
-                  );
-                },
+                  ],
+                );
+              },
+            ),
+            const Divider(),
+
+            // App Settings Section
+            const ListTile(
+              title: Text('App Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications),
+              title: const Text('Notifications'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                // TODO: Navigate to notifications settings
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.dark_mode),
+              title: const Text('Theme'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                // TODO: Navigate to theme settings
+              },
+            ),
+            const Divider(),
+
+            // Development Section (only show in debug mode)
+            if (const bool.fromEnvironment('dart.vm.product') == false) ...[
+              const ListTile(
+                title: Text('Development', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange)),
               ),
+              // Test User Switcher
+              _buildTestUserSwitcher(context),
+              // Cleanup option
               ListTile(
-                leading: const Icon(Icons.privacy_tip),
-                title: const Text('Privacy Policy'),
-                onTap: () {
-                  // TODO: Navigate to privacy policy
-                },
+                leading: const Icon(Icons.delete_sweep, color: Colors.orange),
+                title: const Text('Clean Up Test Data'),
+                subtitle: const Text('Delete bets, rewards, friendships, check-ins'),
+                onTap: () => _showCleanupDialog(context),
               ),
-              ListTile(
-                leading: const Icon(Icons.description),
-                title: const Text('Terms of Service'),
-                onTap: () {
-                  // TODO: Navigate to terms of service
-                },
-              ),
+              const Divider(),
             ],
-          ),
+
+            // About Section
+            const ListTile(
+              title: Text('About', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.info),
+              title: const Text('About BetPot'),
+              onTap: () {
+                showAboutDialog(
+                  context: context,
+                  applicationName: 'BetPot',
+                  applicationVersion: '1.0.0',
+                  applicationLegalese: '© 2024 BetPot',
+                  children: const [
+                    Text(
+                      'BetPot is a social goal-setting app where users create challenges '
+                      '("bets") for themselves or others.',
+                    ),
+                  ],
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.privacy_tip),
+              title: const Text('Privacy Policy'),
+              onTap: () {
+                // TODO: Navigate to privacy policy
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.description),
+              title: const Text('Terms of Service'),
+              onTap: () {
+                // TODO: Navigate to terms of service
+              },
+            ),
+          ],
         ),
       ),
     );

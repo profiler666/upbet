@@ -1973,3 +1973,28 @@ To determine if there's a check-in in the current window, compare `lastCheckIn` 
 - `lastCheckIn` time is only updated when a new check-in is performed
 
 **NEVER** update `lastCheckIn` during window transitions - this field should only change when a user actually performs a check-in.
+
+
+
+
+
+# Debug Test Mode
+
+BetPot includes a debug test mode that converts time windows from days to minutes for faster testing during development.
+
+## Default Behavior
+
+By default, debug test mode is **disabled**. When you run:
+```bash
+flutter run
+```
+
+The app will use normal time windows:
+- Daily bets: 24-hour windows
+- Weekly bets: 7-day windows
+
+## Enabling Debug Test Mode
+
+To enable debug test mode go like:
+
+flutter run --dart-define=ENABLE_TEST_MODE=true
