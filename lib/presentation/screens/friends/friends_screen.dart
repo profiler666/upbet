@@ -67,7 +67,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
 
   Future<void> _loadFriendBets(String friendId) async {
     try {
-      final bets = await widget.userRepository.getUserBets(friendId);
+      final bets = await widget.userRepository.getUserParticipantBets(friendId);
       setState(() => _friendBets[friendId] = bets);
     } catch (e) {
       if (mounted) {

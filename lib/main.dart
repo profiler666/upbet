@@ -117,6 +117,7 @@ void main() async {
     );
     final authRepository = FirestoreAuthRepository(
       userRepository: userRepository,
+      prefs: prefs,
       auth: auth,
     );
     final betRepository = FirestoreBetRepository(apiClient);

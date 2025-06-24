@@ -14,31 +14,31 @@ class User {
   /// The user's unique ID (from Firebase Auth)
   final String id;
 
-  /// The user's username (unique)
+  /// The user's username (unique, required)
   final String username;
 
-  /// The user's display name
+  /// The user's display name (optional)
   final String? displayName;
 
-  /// The user's profile photo URL
+  /// The user's profile photo URL (optional)
   final String? photoUrl;
 
-  /// The user's avatar URL (fallback to UI Avatars)
+  /// The user's avatar URL (required, fallback to UI Avatars)
   final String avatarUrl;
 
-  /// The type of account
+  /// The type of account (required)
   final AccountType accountType;
 
-  /// Number of friends the user has
+  /// Number of friends the user has (default: 0)
   final int friendCount;
 
-  /// When the user was created
+  /// When the user was created (required)
   final DateTime createdAt;
 
-  /// When the user was last active
+  /// When the user was last active (optional)
   final DateTime? lastActive;
 
-  /// When the user was last updated
+  /// When the user was last updated (optional)
   final DateTime? updatedAt;
 
   /// Create a new instance of User
@@ -55,21 +55,64 @@ class User {
     this.updatedAt,
   });
 
-  /// Create a User from a Firestore document
+  /// Create a User from a Firestore document with robust fallbacks
   factory User.fromFirestore(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    
+    // Generate a fallback username if missing
+    String getUsername() {
+      final storedUsername = data['username'] as String?;
+      if (storedUsername != null && storedUsername.isNotEmpty) {
+        return storedUsername;
+      }
+      // Generate username from ID
+      return 'user_${doc.id.substring(0, 8)}';
+    }
+
+    // Generate a fallback avatar URL if missing
+    String getAvatarUrl() {
+      final storedAvatarUrl = data['avatarUrl'] as String?;
+      if (storedAvatarUrl != null && storedAvatarUrl.isNotEmpty) {
+        return storedAvatarUrl;
+      }
+      // Use UI Avatars as fallback
+      final displayName = data['displayName'] as String? ?? 'User';
+      return 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(displayName)}&background=random';
+    }
+
+    // Determine account type with fallback
+    AccountType getAccountType() {
+      final accountTypeStr = data['accountType'] as String?;
+      if (accountTypeStr != null) {
+        try {
+          return AccountType.values.firstWhere((e) => e.name == accountTypeStr);
+        } catch (e) {
+          // Fallback to guest if invalid
+          return AccountType.guest;
+        }
+      }
+      return AccountType.guest;
+    }
+
+    // Get creation date with fallback
+    DateTime getCreatedAt() {
+      final timestamp = data['createdAt'] as Timestamp?;
+      if (timestamp != null) {
+        return timestamp.toDate();
+      }
+      // Fallback to current time if missing
+      return DateTime.now();
+    }
+
     return User(
       id: doc.id,
-      username: data['username'] as String,
+      username: getUsername(),
       displayName: data['displayName'] as String?,
       photoUrl: data['photoUrl'] as String?,
-      avatarUrl: data['avatarUrl'] as String,
-      accountType: AccountType.values.firstWhere(
-        (e) => e.name == data['accountType'],
-        orElse: () => AccountType.guest,
-      ),
+      avatarUrl: getAvatarUrl(),
+      accountType: getAccountType(),
       friendCount: data['friendCount'] as int? ?? 0,
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: getCreatedAt(),
       lastActive: (data['lastActive'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
     );
@@ -116,6 +159,17 @@ class User {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  /// Validate that this user has all required fields
+  bool get isValid {
+    return id.isNotEmpty && 
+           username.isNotEmpty && 
+           avatarUrl.isNotEmpty &&
+           createdAt.isBefore(DateTime.now().add(const Duration(days: 1)));
+  }
+
+  /// Get a user-friendly display name
+  String get displayNameOrUsername => displayName ?? username;
 
   @override
   bool operator ==(Object other) =>

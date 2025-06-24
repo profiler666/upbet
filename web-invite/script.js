@@ -102,13 +102,31 @@ async function loadBetDataFromFirebase(inviteCode) {
         
         console.log('🎁 Reward count:', rewardCount);
         
+        // Get the first reward details (invite bets start with 1 reward)
+        let rewardData = null;
+        if (!rewardsSnapshot.empty) {
+            const rewardDoc = rewardsSnapshot.docs[0];
+            rewardData = rewardDoc.data();
+            console.log('🎁 Reward data:', rewardData);
+        }
+        
+        // Validate reward data
+        if (!rewardData || !rewardData.title || !rewardData.category) {
+            console.warn('⚠️ Invalid or missing reward data:', rewardData);
+            rewardData = {
+                title: 'Mystery Reward',
+                category: 'selfCare'
+            };
+        }
+        
         // Format the data for display
         const displayData = {
             challengeText: betData.challengeText,
             frequency: betData.frequency === 'daily' ? 'Daily' : 'Weekly',
             duration: `${betData.durationInWeeks} ${betData.durationInWeeks === 1 ? 'week' : 'weeks'}`,
             category: formatCategory(betData.category),
-            rewardCount: rewardCount,
+            rewardTitle: rewardData.title,
+            rewardCategory: formatRewardCategory(rewardData.category),
             expiryTime: formatExpiryTime(betData.inviteCodeExpiry),
             creatorId: betData.creatorId,
             betId: betDoc.id
@@ -120,6 +138,10 @@ async function loadBetDataFromFirebase(inviteCode) {
         updateUI(displayData);
         
         console.log('✅ UI updated successfully');
+        console.log('🎁 Reward display updated:', {
+            title: displayData.rewardTitle,
+            category: displayData.rewardCategory
+        });
         
         // Track successful page view
         trackEvent('invite_page_view', { 
@@ -156,6 +178,18 @@ function formatCategory(category) {
     return categories[category] || 'Other';
 }
 
+function formatRewardCategory(category) {
+    const rewardCategories = {
+        'selfCare': 'Self Care',
+        'adventure': 'Adventure',
+        'experience': 'Experience',
+        'lifestyle': 'Lifestyle',
+        'celebration': 'Celebration',
+        'cash': 'Cash'
+    };
+    return rewardCategories[category] || 'Self Care';
+}
+
 function formatExpiryTime(expiryDate) {
     if (!expiryDate) return '48 hours';
     
@@ -175,11 +209,83 @@ function updateUI(betData) {
     document.getElementById('frequency').textContent = betData.frequency;
     document.getElementById('duration').textContent = betData.duration;
     document.getElementById('category').textContent = betData.category;
-    document.getElementById('rewardCount').textContent = `${betData.rewardCount} ${betData.rewardCount === 1 ? 'reward' : 'rewards'}`;
+    document.getElementById('rewardTitle').textContent = betData.rewardTitle;
+    
+    const rewardCategoryElement = document.getElementById('rewardCategory');
+    rewardCategoryElement.textContent = betData.rewardCategory;
+    
+    // Apply category-specific styling
+    rewardCategoryElement.className = 'reward-category';
+    const categoryClass = betData.rewardCategory.toLowerCase().replace(' ', '-');
+    rewardCategoryElement.classList.add(categoryClass);
+    
     document.getElementById('expiryTime').textContent = betData.expiryTime;
+    
+    // Update invite code display
+    document.getElementById('inviteCodeText').textContent = inviteCode;
     
     // Store bet data for join function
     window.currentBetData = betData;
+}
+
+function copyInviteCode() {
+    const inviteCodeText = document.getElementById('inviteCodeText').textContent;
+    const copyFeedback = document.getElementById('copyFeedback');
+    
+    // Use the modern Clipboard API if available
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(inviteCodeText).then(() => {
+            showCopyFeedback('Copied to clipboard!', true);
+        }).catch(() => {
+            // Fallback to older method
+            fallbackCopyTextToClipboard(inviteCodeText);
+        });
+    } else {
+        // Fallback for older browsers or non-secure contexts
+        fallbackCopyTextToClipboard(inviteCodeText);
+    }
+    
+    // Track copy event
+    trackEvent('invite_code_copied', { 
+        inviteCode,
+        betId: window.currentBetData?.betId 
+    });
+}
+
+function fallbackCopyTextToClipboard(text) {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-999999px';
+    textArea.style.top = '-999999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    
+    try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+            showCopyFeedback('Copied to clipboard!', true);
+        } else {
+            showCopyFeedback('Failed to copy', false);
+        }
+    } catch (err) {
+        showCopyFeedback('Failed to copy', false);
+    }
+    
+    document.body.removeChild(textArea);
+}
+
+function showCopyFeedback(message, isSuccess) {
+    const copyFeedback = document.getElementById('copyFeedback');
+    copyFeedback.textContent = message;
+    copyFeedback.style.color = isSuccess ? '#43A047' : '#E53935';
+    copyFeedback.classList.add('show');
+    
+    // Hide feedback after 2 seconds
+    setTimeout(() => {
+        copyFeedback.classList.remove('show');
+    }, 2000);
 }
 
 function showLoading(show) {

@@ -85,9 +85,31 @@
                         <span id="category">Fitness</span>
                     </div>
                 </div>
-                <div class="reward-info">
-                    <span>🎁</span>
-                    <span id="rewardCount">1 reward</span> in the pot
+                <div class="reward-section">
+                    <div class="reward-header">
+                        <span class="reward-icon">🎁</span>
+                        <span class="reward-label">Reward</span>
+                    </div>
+                    <div class="reward-content">
+                        <div class="reward-title" id="rewardTitle">Loading reward...</div>
+                        <div class="reward-category" id="rewardCategory">Self Care</div>
+                    </div>
+                </div>
+
+                <div class="invite-code-section">
+                    <div class="invite-code-header">
+                        <span class="invite-code-icon">🔗</span>
+                        <span class="invite-code-label">Invite Code</span>
+                    </div>
+                    <div class="invite-code-content">
+                        <div class="invite-code-display">
+                            <span class="invite-code-text" id="inviteCodeText">Loading...</span>
+                            <button class="copy-button" id="copyButton" onclick="copyInviteCode()">
+                                <span class="copy-icon">📋</span>
+                            </button>
+                        </div>
+                        <div class="copy-feedback" id="copyFeedback"></div>
+                    </div>
                 </div>
             </div>
 

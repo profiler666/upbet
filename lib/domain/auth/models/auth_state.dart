@@ -7,6 +7,9 @@ enum AuthProvider {
 
   /// Google authentication
   google,
+
+  /// Email/password authentication
+  emailPassword,
 }
 
 /// Represents the current authentication state

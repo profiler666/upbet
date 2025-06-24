@@ -55,7 +55,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
       }
 
       // Load friend's bets
-      final bets = await widget.userRepository.getUserBets(widget.friendId);
+      final bets = await widget.userRepository.getUserParticipantBets(widget.friendId);
       
       // Filter bets based on visibility and status
       final visibleBets = bets.where((bet) {

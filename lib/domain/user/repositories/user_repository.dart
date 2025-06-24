@@ -88,6 +88,16 @@ abstract class UserRepository {
   /// Sorted by creation date (newest first)
   Future<List<Bet>> getUserBets(String userId);
 
+  /// Get bets where a user is the participant (not the creator)
+  /// 
+  /// This is used for the Friends screen to show what challenges
+  /// a friend is actively working on or has completed
+  /// 
+  /// Returns:
+  /// - Bets where user is the participant
+  /// - Sorted by creation date (newest first)
+  Future<List<Bet>> getUserParticipantBets(String userId);
+
   // Validation Methods
   /// Validate a display name
   /// 

@@ -1,26 +1,45 @@
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../user/models/user.dart' as user;
 import '../../user/repositories/user_repository.dart';
 import '../models/auth_state.dart';
 import 'auth_repository.dart';
 import '../../../core/utils/error_handling.dart';
-import '../../../core/utils/anon_profile_picker.dart';
+import '../../../user/services/anon_profile_picker.dart';
 
 /// Firebase implementation of AuthRepository
 class FirestoreAuthRepository implements AuthRepository {
   final firebase_auth.FirebaseAuth _auth;
   final GoogleSignIn _googleSignIn;
   final UserRepository _userRepository;
+  final SharedPreferences _prefs;
 
   /// Create a new instance of FirestoreAuthRepository
   FirestoreAuthRepository({
     required UserRepository userRepository,
+    required SharedPreferences prefs,
     firebase_auth.FirebaseAuth? auth,
     GoogleSignIn? googleSignIn,
   })  : _auth = auth ?? firebase_auth.FirebaseAuth.instance,
         _googleSignIn = googleSignIn ?? GoogleSignIn(),
-        _userRepository = userRepository;
+        _userRepository = userRepository,
+        _prefs = prefs;
+
+  /// Get the stored persistent anonymous UID
+  String? _getStoredAnonymousUid() {
+    return _prefs.getString('persistent_anonymous_uid');
+  }
+
+  /// Store the persistent anonymous UID
+  Future<void> _storeAnonymousUid(String uid) async {
+    await _prefs.setString('persistent_anonymous_uid', uid);
+  }
+
+  /// Clear the stored anonymous UID (when user signs in with Google)
+  Future<void> _clearStoredAnonymousUid() async {
+    await _prefs.remove('persistent_anonymous_uid');
+  }
 
   @override
   Future<AuthState> getAuthState() async {
@@ -44,11 +63,47 @@ class FirestoreAuthRepository implements AuthRepository {
   @override
   Future<AuthState> signInAnonymously() async {
     try {
+      // Check if we have a stored anonymous UID
+      String? storedUid = _getStoredAnonymousUid();
+      
+      if (storedUid != null) {
+        // Try to sign in with the stored UID by checking if the user exists
+        try {
+          // Check if the user document exists in Firestore
+          final existingUser = await _userRepository.getUser(storedUid);
+          if (existingUser != null) {
+            // The stored UID exists, we can use it
+            // Note: Firebase Auth doesn't allow us to sign in with a specific UID,
+            // so we'll create a new anonymous user but use the stored UID for the profile
+            final firebaseUser = await _auth.signInAnonymously();
+            
+            // Create user profile using the stored UID
+            await _createOrUpdateUserProfile(
+              id: storedUid,
+              accountType: user.AccountType.guest,
+            );
+
+            return AuthState.authenticated(
+              firebaseUser: firebaseUser.user!,
+              provider: AuthProvider.anonymous,
+            );
+          }
+        } catch (e) {
+          // If there's an error, fall back to creating a new anonymous user
+          print('Error using stored UID, creating new anonymous user: $e');
+        }
+      }
+
+      // No stored UID or it doesn't exist, create a new one
       final firebaseUser = await _auth.signInAnonymously();
+      final newUid = firebaseUser.user!.uid;
+      
+      // Store the new UID for future use
+      await _storeAnonymousUid(newUid);
       
       // Create user profile
       await _createOrUpdateUserProfile(
-        id: firebaseUser.user!.uid,
+        id: newUid,
         accountType: user.AccountType.guest,
       );
 
@@ -181,6 +236,9 @@ class FirestoreAuthRepository implements AuthRepository {
     if (user.isAnonymous) return AuthProvider.anonymous;
     if (user.providerData.any((info) => info.providerId == 'google.com')) {
       return AuthProvider.google;
+    }
+    if (user.providerData.any((info) => info.providerId == 'password')) {
+      return AuthProvider.emailPassword;
     }
     return null;
   }

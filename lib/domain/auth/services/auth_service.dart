@@ -25,7 +25,7 @@ class AuthService {
     if (authState.isAuthenticated) {
       var userProfile = await _userRepository.getUser(authState.firebaseUser!.uid);
       if (userProfile == null) {
-        // Try to create the user profile now
+        // Create the user profile with consistent structure
         try {
           final now = DateTime.now();
           final anonProfile = await AnonProfilePicker.getRandomProfile();
@@ -39,6 +39,7 @@ class AuthService {
             friendCount: 0,
             createdAt: now,
             lastActive: now,
+            updatedAt: now,
           );
           await _userRepository.createUser(newUser);
           userProfile = newUser;
@@ -58,7 +59,7 @@ class AuthService {
     if (authState.isAuthenticated) {
       var userProfile = await _userRepository.getUser(authState.firebaseUser!.uid);
       if (userProfile == null) {
-        // Try to create the user profile now
+        // Create the user profile with consistent structure
         try {
           final now = DateTime.now();
           final firebaseUser = authState.firebaseUser!;
@@ -67,11 +68,12 @@ class AuthService {
             username: 'user_${firebaseUser.uid.substring(0, 8)}',
             displayName: firebaseUser.displayName ?? 'User',
             photoUrl: firebaseUser.photoURL,
-            avatarUrl: firebaseUser.photoURL ?? 'https://ui-avatars.com/api/?name=User&background=random',
+            avatarUrl: firebaseUser.photoURL ?? 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(firebaseUser.displayName ?? 'User')}&background=random',
             accountType: user.AccountType.google,
             friendCount: 0,
             createdAt: now,
             lastActive: now,
+            updatedAt: now,
           );
           await _userRepository.createUser(newUser);
           userProfile = newUser;

@@ -160,9 +160,9 @@ class Bet {
     final data = doc.data() as Map<String, dynamic>;
     return Bet(
       id: doc.id,
-      creatorId: data['creatorId'] as String,
+      creatorId: data['creatorId'] as String? ?? '',
       participantId: data['participantId'] as String?,
-      challengeText: data['challengeText'] as String,
+      challengeText: data['challengeText'] as String? ?? 'Unknown Challenge',
       category: BetCategory.values.firstWhere(
         (e) => e.toString().split('.').last == data['category'],
         orElse: () => BetCategory.routine,
@@ -171,7 +171,7 @@ class Bet {
         (e) => e.toString().split('.').last == data['frequency'],
         orElse: () => BetFrequency.daily,
       ),
-      durationInWeeks: data['durationInWeeks'] as int,
+      durationInWeeks: data['durationInWeeks'] as int? ?? 1,
       status: BetStatus.values.firstWhere(
         (e) => e.toString().split('.').last == data['status'],
         orElse: () => BetStatus.pending,
@@ -180,8 +180,8 @@ class Bet {
         (e) => e.toString().split('.').last == data['visibility'],
         orElse: () => BetVisibility.private,
       ),
-      activatedAt: (data['activatedAt'] as Timestamp).toDate(),
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      activatedAt: (data['activatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       completedAt: (data['completedAt'] as Timestamp?)?.toDate(),
       failedAt: (data['failedAt'] as Timestamp?)?.toDate(),
       streakCount: data['streakCount'] as int? ?? 0,
@@ -190,9 +190,9 @@ class Bet {
       lastCheckIn: (data['lastCheckIn'] as Timestamp?)?.toDate(),
       rewardCount: data['rewardCount'] as int? ?? 0,
       isJoined: data['isJoined'] as bool? ?? false,
-      windowStart: (data['windowStart'] as Timestamp).toDate(),
-      windowEnd: (data['windowEnd'] as Timestamp).toDate(),
-      nextWindowStart: (data['nextWindowStart'] as Timestamp).toDate(),
+      windowStart: (data['windowStart'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      windowEnd: (data['windowEnd'] as Timestamp?)?.toDate() ?? DateTime.now().add(const Duration(days: 1)),
+      nextWindowStart: (data['nextWindowStart'] as Timestamp?)?.toDate() ?? DateTime.now().add(const Duration(days: 1)),
       inviteCode: data['inviteCode'] as String?,
       inviteCodeExpiry: (data['inviteCodeExpiry'] as Timestamp?)?.toDate(),
     );

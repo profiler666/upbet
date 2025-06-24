@@ -274,6 +274,29 @@ class FirestoreUserRepository implements UserRepository {
   }
 
   @override
+  Future<List<Bet>> getUserParticipantBets(String userId) async {
+    try {
+      // Get only bets where user is the participant (not the creator)
+      final participantSnapshot = await _firestore
+          .collection('bets')
+          .where('participantId', isEqualTo: userId)
+          .get();
+
+      final bets = participantSnapshot.docs
+          .map((doc) => Bet.fromFirestore(doc))
+          .toList();
+
+      // Sort by creation date (newest first)
+      return bets..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    } catch (e) {
+      throw AppError.network(
+        'Failed to get user participant bets',
+        e,
+      );
+    }
+  }
+
+  @override
   Future<User> createUser(User user) async {
     try {
       // Validate inputs

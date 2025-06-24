@@ -421,12 +421,22 @@ GoRouter createAppRouter({
           // Settings screen
           GoRoute(
             path: '/settings',
-            builder: (context, state) => AuthWrapper(
-              authService: authService,
-              authenticatedBuilder: (userId) => SettingsScreen(
+            pageBuilder: (context, state) => CustomTransitionPage(
+              key: state.pageKey,
+              child: AuthWrapper(
                 authService: authService,
-                userId: userId,
+                authenticatedBuilder: (userId) => SettingsScreen(
+                  authService: authService,
+                  userId: userId,
+                ),
               ),
+              transitionsBuilder: (context, animation, secondaryAnimation, child) {
+                return FadeTransition(
+                  opacity: animation,
+                  child: child,
+                );
+              },
+              fullscreenDialog: true,
             ),
           ),
           

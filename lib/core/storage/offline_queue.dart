@@ -47,7 +47,7 @@ class OfflineAction {
         type: json['type'] as String,
         data: json['data'] as Map<String, dynamic>,
         timestamp: DateTime.parse(json['timestamp'] as String),
-        retryCount: json['retryCount'] as int,
+        retryCount: json['retryCount'] as int? ?? 0,
         status: SyncStatus.values.firstWhere(
           (e) => e.name == json['status'],
           orElse: () => SyncStatus.pending,

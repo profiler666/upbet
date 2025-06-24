@@ -89,9 +89,9 @@ class FriendService {
     return _repository.areFriends(userId1, userId2);
   }
 
-  /// Get a friend's active bets
+  /// Get a friend's active participant bets
   /// 
-  /// Returns a list of active bets for the specified friend.
+  /// Returns a list of active bets where the specified friend is the participant.
   /// Only works if the current user is friends with the specified user.
   /// 
   /// Throws [AppError] if:
@@ -112,8 +112,8 @@ class FriendService {
       throw AppError.permission('Not authorized to view friend\'s bets');
     }
 
-    // Get friend's bets and filter for active ones
-    final bets = await _repository.getUserBets(friendId);
+    // Get friend's participant bets and filter for active ones
+    final bets = await _repository.getUserParticipantBets(friendId);
     return bets.where((bet) => bet.status == BetStatus.active).toList();
   }
 } 

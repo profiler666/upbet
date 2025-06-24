@@ -51,14 +51,15 @@ class CheckIn {
     final data = doc.data() as Map<String, dynamic>;
     return CheckIn(
       id: doc.id,
-      betId: data['betId'] as String,
-      userId: data['userId'] as String,
-      timestamp: (data['timestamp'] as Timestamp).toDate(),
+      betId: data['betId'] as String? ?? '',
+      userId: data['userId'] as String? ?? '',
+      timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
       status: CheckInStatus.values.firstWhere(
         (e) => e.toString().split('.').last == data['status'],
+        orElse: () => CheckInStatus.success,
       ),
-      windowStart: (data['windowStart'] as Timestamp).toDate(),
-      windowEnd: (data['windowEnd'] as Timestamp).toDate(),
+      windowStart: (data['windowStart'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      windowEnd: (data['windowEnd'] as Timestamp?)?.toDate() ?? DateTime.now().add(const Duration(days: 1)),
     );
   }
 

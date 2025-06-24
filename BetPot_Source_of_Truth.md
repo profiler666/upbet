@@ -741,6 +741,56 @@ Features are integrated through:
 
 BetPot uses a comprehensive testing strategy that covers all layers of the application. Tests are organized to match the project structure and follow best practices for Flutter testing.
 
+### Test User Switching System
+
+For development and testing purposes, BetPot includes a simple test user switching system that allows developers to quickly switch between different user accounts using email/password authentication.
+
+#### How It Works
+
+1. **Test User Accounts**: Pre-configured test users with email/password authentication
+2. **Simple Switching**: Direct sign out and sign in with email/password
+3. **Automatic Profile Management**: User profiles are created/updated automatically
+4. **Development Only**: Only available in debug builds
+
+#### Available Test Users
+
+- **Donut** (`donut@test.com` / `testpassword`)
+  - Username: `donut`
+  - Display Name: `Donut`
+  - Account Type: Google
+
+- **Caramelo** (`caramelo@test.com` / `testpassword`)
+  - Username: `caramelo`
+  - Display Name: `Caramelo`
+  - Account Type: Google
+
+- **Waffle** (`waffle@test.com` / `testpassword`)
+  - Username: `waffle`
+  - Display Name: `Waffle`
+  - Account Type: Google
+
+#### Usage
+
+1. **Access**: Go to Settings → Development section (debug builds only)
+2. **Switch User**: Tap "Switch" next to any test user
+3. **Switch Back**: Tap "Switch to Anonymous" to return to anonymous mode
+4. **Profile View**: Test users can view their profiles normally
+
+#### Technical Implementation
+
+- **TestUserSwitcher**: Simple email/password authentication
+- **Firebase Auth**: Uses standard email/password sign-in
+- **Profile Management**: Automatically creates/updates user profiles in Firestore
+- **No Complex Persistence**: Relies on Firebase Auth's built-in persistence
+
+#### Important Notes
+
+- Test users must be created in Firebase Auth before use
+- Profiles are automatically created on first switch
+- Switching preserves all user data (bets, rewards, friendships)
+- Simple and reliable - no custom persistence logic
+- No impact on production builds or user experience
+
 ### Test Organization
 
 ```
