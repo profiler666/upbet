@@ -13,7 +13,6 @@ import '../screens/track/track_screen.dart';
 import '../screens/friends/friends_screen.dart';
 import '../screens/friends/friend_profile_screen.dart';
 import '../screens/profile/user_profile_screen.dart';
-import '../shared/common.dart';
 import '../../features/create_bet/presentation/screens/create_bet_screen.dart';
 import '../../features/join_bet/presentation/screens/join_bet_screen.dart';
 import '../../features/view_progress/presentation/screens/view_progress_screen.dart';
@@ -371,7 +370,7 @@ GoRouter createAppRouter({
                           
                           return AuthWrapper(
                             authService: authService,
-                            authenticatedBuilder: (userId) => Provider(
+                            authenticatedBuilder: (userId) => ChangeNotifierProvider(
                               create: (_) => AddRewardState(betService),
                               child: AddRewardScreen(
                                 betId: betId,
@@ -425,6 +424,7 @@ GoRouter createAppRouter({
                 userId: userId,
                 userRepository: userRepository,
                 betRepository: betRepository,
+                rewardService: Provider.of<RewardService>(context, listen: false),
               ),
             ),
             routes: [
@@ -442,6 +442,7 @@ GoRouter createAppRouter({
                       userRepository: userRepository,
                       betRepository: betRepository,
                       betService: betService,
+                      rewardService: Provider.of<RewardService>(context, listen: false),
                     ),
                   );
                 },

@@ -4,8 +4,9 @@ import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
+import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/presentation/shared/common.dart';
-import 'package:betpot/presentation/shared/cards.dart';
+import 'package:betpot/presentation/screens/friends/widgets/friend_bet_card.dart';
 
 class FriendProfileScreen extends StatefulWidget {
   final String userId;
@@ -13,6 +14,7 @@ class FriendProfileScreen extends StatefulWidget {
   final UserRepository userRepository;
   final BetRepository betRepository;
   final BetLifecycleService betService;
+  final RewardService rewardService;
 
   const FriendProfileScreen({
     super.key,
@@ -21,6 +23,7 @@ class FriendProfileScreen extends StatefulWidget {
     required this.userRepository,
     required this.betRepository,
     required this.betService,
+    required this.rewardService,
   });
 
   @override
@@ -198,12 +201,15 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                       horizontal: 16,
                       vertical: 4,
                     ),
-                    child: BetCard(
+                    child: FriendBetCard(
                       bet: _activeBets[index],
                       onTap: () => Navigator.pushNamed(
                         context,
                         '/bet/${_activeBets[index].id}',
                       ),
+                      rewardService: widget.rewardService,
+                      userRepository: widget.userRepository,
+                      currentUserId: widget.userId,
                     ),
                   ),
                   childCount: _activeBets.length,
@@ -229,12 +235,15 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                       horizontal: 16,
                       vertical: 4,
                     ),
-                    child: BetCard(
+                    child: FriendBetCard(
                       bet: _completedBets[index],
                       onTap: () => Navigator.pushNamed(
                         context,
                         '/bet/${_completedBets[index].id}',
                       ),
+                      rewardService: widget.rewardService,
+                      userRepository: widget.userRepository,
+                      currentUserId: widget.userId,
                     ),
                   ),
                   childCount: _completedBets.length,
@@ -260,12 +269,15 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                       horizontal: 16,
                       vertical: 4,
                     ),
-                    child: BetCard(
+                    child: FriendBetCard(
                       bet: _failedBets[index],
                       onTap: () => Navigator.pushNamed(
                         context,
                         '/bet/${_failedBets[index].id}',
                       ),
+                      rewardService: widget.rewardService,
+                      userRepository: widget.userRepository,
+                      currentUserId: widget.userId,
                     ),
                   ),
                   childCount: _failedBets.length,
