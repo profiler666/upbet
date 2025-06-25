@@ -2,13 +2,18 @@ import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
+import 'package:betpot/domain/notification/services/notification_service.dart';
 import 'package:betpot/core/utils/error_handling.dart';
 
 /// Service for managing rewards
 class RewardService {
   final BetRepository _repository;
+  final NotificationService? _notificationService;
 
-  const RewardService(this._repository);
+  const RewardService(
+    this._repository, {
+    NotificationService? notificationService,
+  }) : _notificationService = notificationService;
 
   /// Add a new reward to a bet
   Future<void> addReward({
@@ -30,6 +35,25 @@ class RewardService {
       );
 
       await _repository.addReward(betId, reward);
+      
+      // Create notification for the bet participant
+      if (_notificationService != null) {
+        try {
+          final bet = await _repository.getBet(betId);
+          if (bet != null && bet.participantId != null && bet.participantId != userId) {
+            await _notificationService!.createRewardNotification(
+              betId: betId,
+              rewardTitle: title,
+              addedByUserId: userId,
+              participantUserId: bet.participantId!,
+              challengeText: bet.challengeText,
+            );
+          }
+        } catch (e) {
+          // Don't fail the reward addition if notification fails
+          print('Warning: Failed to create reward notification: $e');
+        }
+      }
     } catch (e) {
       throw AppError(
         message: 'Failed to add reward: $e',

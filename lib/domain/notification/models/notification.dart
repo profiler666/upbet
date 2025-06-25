@@ -4,6 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 enum NotificationType {
   /// Check-in reminder
   checkInReminder,
+  
+  /// Reward added by another user
+  rewardAdded,
 }
 
 /// Status of notification

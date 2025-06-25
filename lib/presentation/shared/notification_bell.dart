@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../domain/notification/data/notification_state.dart';
 import '../../domain/notification/services/notification_service.dart';
 import '../../domain/notification/models/notification.dart';
+import '../../domain/notification/providers/notification_provider.dart';
 
 /// Notification bell widget for the app bar
 class NotificationBell extends StatelessWidget {
@@ -17,8 +18,18 @@ class NotificationBell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<NotificationState>(
-      builder: (context, state, child) {
+    return Consumer<NotificationProvider>(
+      builder: (context, provider, child) {
+        if (provider == null) {
+          return const IconButton(
+            icon: Icon(Icons.notifications_outlined),
+            onPressed: null,
+            tooltip: 'Notifications',
+          );
+        }
+        
+        final state = provider.state;
+        
         return Stack(
           children: [
             IconButton(
@@ -252,6 +263,8 @@ class _NotificationTile extends StatelessWidget {
     switch (type) {
       case NotificationType.checkInReminder:
         return Colors.orange;
+      case NotificationType.rewardAdded:
+        return Colors.green;
     }
   }
 
@@ -259,6 +272,8 @@ class _NotificationTile extends StatelessWidget {
     switch (type) {
       case NotificationType.checkInReminder:
         return Icons.access_time;
+      case NotificationType.rewardAdded:
+        return Icons.card_giftcard;
     }
   }
 

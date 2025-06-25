@@ -7,6 +7,8 @@ import '../../domain/bet/services/lifecycle_service.dart';
 import '../../domain/bet/repositories/bet_repository.dart';
 import '../../domain/user/repositories/user_repository.dart';
 import '../../domain/notification/services/notification_service.dart';
+import '../../domain/notification/providers/notification_provider.dart';
+import '../shared/notification_bell.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/explore/explore_screen.dart';
 import '../screens/track/track_screen.dart';
@@ -71,57 +73,32 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   
-  // Define tab paths and their corresponding indices
-  static const _tabs = [
-    _Tab(path: '/', label: 'Explore', icon: Icons.explore_outlined, selectedIcon: Icons.explore),
-    _Tab(path: '/track', label: 'Track', icon: Icons.check_box, selectedIcon: Icons.check_box),
-    _Tab(path: '/join', label: 'Join', icon: Icons.key_outlined, selectedIcon: Icons.key),
-    _Tab(path: '/friends', label: 'Friends', icon: Icons.people_outline, selectedIcon: Icons.people),
+  final List<_TabItem> _tabs = [
+    _TabItem(path: '/', label: 'Explore', icon: Icons.explore),
+    _TabItem(path: '/track', label: 'Track', icon: Icons.track_changes),
+    _TabItem(path: '/join', label: 'Join', icon: Icons.person_add),
+    _TabItem(path: '/friends', label: 'Friends', icon: Icons.people),
   ];
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _updateIndexFromRoute());
+    // Use post-frame callback to avoid accessing GoRouterState before widget is built
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _updateCurrentIndex();
+    });
   }
 
-  void _updateIndexFromRoute() {
+  void _updateCurrentIndex() {
+    if (!mounted) return;
+    
     final currentPath = GoRouterState.of(context).uri.path;
-    for (var i = 0; i < _tabs.length; i++) {
-      final tab = _tabs[i];
-      if (_isPathInTab(currentPath, tab.path)) {
-        if (_currentIndex != i) {
-          setState(() => _currentIndex = i);
-        }
-        break;
-      }
+    final index = _tabs.indexWhere((tab) => tab.path == currentPath);
+    if (index != -1 && index != _currentIndex) {
+      setState(() {
+        _currentIndex = index;
+      });
     }
-  }
-
-  bool _isPathInTab(String currentPath, String tabPath) {
-    if (currentPath == tabPath) return true;
-    if (tabPath == '/') {
-      // Root tab includes bet details
-      return currentPath.startsWith('/bet/');
-    }
-    if (tabPath == '/friends') {
-      // Friends tab includes friend profiles
-      return currentPath.startsWith('/friends/');
-    }
-    return currentPath.startsWith(tabPath) && tabPath != '/';
-  }
-
-  void _onTabTapped(int index) {
-    if (_currentIndex != index) {
-      setState(() => _currentIndex = index);
-      context.go(_tabs[index].path);
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _updateIndexFromRoute();
   }
 
   @override
@@ -144,16 +121,36 @@ class _MainShellState extends State<MainShell> {
       appBar: AppBar(
         title: Text(_tabs[_currentIndex].label),
         actions: [
-          // Simple notification bell for now
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () {
-              // TODO: Show notification drawer
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Notifications coming soon!')),
+          // Notification bell with real functionality
+          Consumer<NotificationProvider>(
+            builder: (context, notificationProvider, child) {
+              return FutureBuilder<AuthState>(
+                future: widget.authService.getAuthState(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const IconButton(
+                      icon: Icon(Icons.notifications_outlined),
+                      onPressed: null,
+                      tooltip: 'Notifications',
+                    );
+                  }
+                  
+                  final userId = snapshot.data?.firebaseUser?.uid ?? '';
+                  if (userId.isEmpty) {
+                    return const IconButton(
+                      icon: Icon(Icons.notifications_outlined),
+                      onPressed: null,
+                      tooltip: 'Notifications',
+                    );
+                  }
+                  
+                  return NotificationBell(
+                    userId: userId,
+                    notificationService: widget.notificationService,
+                  );
+                },
               );
             },
-            tooltip: 'Notifications',
           ),
           IconButton(
             icon: const Icon(Icons.settings),
@@ -172,11 +169,10 @@ class _MainShellState extends State<MainShell> {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: showBottomNav ? NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: _onTabTapped,
+        onDestinationSelected: (index) => context.go(_tabs[index].path),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         destinations: _tabs.map((tab) => NavigationDestination(
           icon: Icon(tab.icon),
-          selectedIcon: Icon(tab.selectedIcon),
           label: tab.label,
         )).toList(),
       ) : null,
@@ -185,17 +181,15 @@ class _MainShellState extends State<MainShell> {
 }
 
 /// Tab configuration for the main navigation
-class _Tab {
+class _TabItem {
   final String path;
   final String label;
   final IconData icon;
-  final IconData selectedIcon;
 
-  const _Tab({
+  const _TabItem({
     required this.path,
     required this.label,
     required this.icon,
-    required this.selectedIcon,
   });
 }
 

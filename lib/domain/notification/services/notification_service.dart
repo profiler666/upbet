@@ -39,6 +39,34 @@ class NotificationService {
     );
 
     await _localNotifications.initialize(initSettings);
+
+    // Create notification channels for Android
+    await _createNotificationChannels();
+  }
+
+  /// Create notification channels for Android
+  Future<void> _createNotificationChannels() async {
+    const androidReminderChannel = AndroidNotificationChannel(
+      'betpot_reminders',
+      'BetPot Reminders',
+      description: 'Reminders for bet check-ins',
+      importance: Importance.high,
+    );
+
+    const androidRewardChannel = AndroidNotificationChannel(
+      'betpot_rewards',
+      'BetPot Rewards',
+      description: 'Notifications when rewards are added to your bets',
+      importance: Importance.high,
+    );
+
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(androidReminderChannel);
+
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(androidRewardChannel);
   }
 
   /// Schedule a check-in reminder for a bet
@@ -67,14 +95,17 @@ class NotificationService {
         return;
       }
 
-      // Check if we already have a pending reminder for this bet
+      // Check if we already have a pending reminder for this bet and window
       final existingNotifications = await _repository.getPendingNotifications(userId);
       final hasExistingReminder = existingNotifications.any(
-        (n) => n.betId == bet.id && n.type == NotificationType.checkInReminder,
+        (n) => n.betId == bet.id && 
+               n.type == NotificationType.checkInReminder &&
+               n.scheduledAt.isAfter(bet.windowStart) &&
+               n.scheduledAt.isBefore(bet.windowEnd),
       );
 
       if (hasExistingReminder) {
-        return; // Already have a reminder scheduled
+        return; // Already have a reminder scheduled for this window
       }
 
       // Create notification
@@ -98,6 +129,76 @@ class NotificationService {
     } catch (e) {
       throw AppError.state('Failed to schedule check-in reminder: $e');
     }
+  }
+
+  /// Create a reward notification when someone adds a reward to a bet
+  Future<void> createRewardNotification({
+    required String betId,
+    required String rewardTitle,
+    required String addedByUserId,
+    required String participantUserId,
+    required String challengeText,
+  }) async {
+    try {
+      // Don't notify if the user is adding a reward to their own bet
+      if (addedByUserId == participantUserId) {
+        return;
+      }
+
+      // Get user info for the notification
+      // Note: In a real implementation, you'd want to get the user's display name
+      // For now, we'll use a generic message
+      
+      final notification = AppNotification(
+        id: _uuid.v4(),
+        userId: participantUserId,
+        betId: betId,
+        type: NotificationType.rewardAdded,
+        status: NotificationStatus.sent, // Send immediately
+        title: 'New Reward Added!',
+        body: 'Someone added "$rewardTitle" to your bet "$challengeText"',
+        scheduledAt: DateTime.now().toUtc(),
+        createdAt: DateTime.now().toUtc(),
+        sentAt: DateTime.now().toUtc(),
+      );
+
+      // Save to repository
+      await _repository.createNotification(notification);
+
+      // Show immediate local notification
+      await _showImmediateNotification(notification);
+    } catch (e) {
+      throw AppError.state('Failed to create reward notification: $e');
+    }
+  }
+
+  /// Show an immediate notification (for reward notifications)
+  Future<void> _showImmediateNotification(AppNotification notification) async {
+    const androidDetails = AndroidNotificationDetails(
+      'betpot_rewards',
+      'BetPot Rewards',
+      channelDescription: 'Notifications when rewards are added to your bets',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    );
+
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+
+    await _localNotifications.show(
+      int.parse(notification.id.hashCode.toString().replaceAll('-', '')),
+      notification.title,
+      notification.body,
+      details,
+    );
   }
 
   /// Reschedule all pending notifications (called when app resumes)
@@ -187,7 +288,7 @@ class NotificationService {
 
   /// Schedule a local notification
   Future<void> _scheduleLocalNotification(AppNotification notification) async {
-    final androidDetails = AndroidNotificationDetails(
+    const androidDetails = AndroidNotificationDetails(
       'betpot_reminders',
       'BetPot Reminders',
       channelDescription: 'Reminders for bet check-ins',
@@ -195,13 +296,13 @@ class NotificationService {
       priority: Priority.high,
     );
 
-    final iosDetails = const DarwinNotificationDetails(
+    const iosDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
       presentSound: true,
     );
 
-    final details = NotificationDetails(
+    const details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
     );

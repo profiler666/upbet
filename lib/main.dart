@@ -19,6 +19,7 @@ import 'core/network/api_client.dart';
 import 'presentation/app/app.dart';
 import 'core/storage/offline_queue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'domain/notification/providers/notification_provider.dart';
 
 /// Error screen shown when app initialization fails
 class ErrorScreen extends StatelessWidget {
@@ -145,19 +146,28 @@ void main() async {
     final userId = currentUser?.uid ?? 'anonymous';
     
     // Create BetLifecycleService after OfflineQueue is initialized
+    final notificationRepository = FirestoreNotificationRepository();
+    final notificationService = NotificationService(repository: notificationRepository);
+    await notificationService.initialize();
+    
+    final rewardService = RewardService(
+      betRepository,
+      notificationService: notificationService,
+    );
+    
+    // Create notification provider
+    final notificationProvider = NotificationProvider(
+      notificationService: notificationService,
+      userId: userId,
+    );
+    
     final betService = BetLifecycleService(
       repository: betRepository,
       userRepository: userRepository,
       offlineQueue: offlineQueue,
       userId: userId,
+      notificationService: notificationService,
     );
-    
-    final rewardService = RewardService(betRepository);
-    
-    // Initialize notification service
-    final notificationRepository = FirestoreNotificationRepository();
-    final notificationService = NotificationService(repository: notificationRepository);
-    await notificationService.initialize();
     
     // Run app with providers
     runApp(
@@ -174,6 +184,7 @@ void main() async {
           Provider<FirebaseAuth>.value(value: auth),
           Provider<FirebaseFirestore>.value(value: firestore),
           Provider<NotificationService>.value(value: notificationService),
+          ChangeNotifierProvider<NotificationProvider>.value(value: notificationProvider),
         ],
         child: const BetPotApp(),
       ),

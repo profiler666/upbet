@@ -136,7 +136,7 @@ class FriendBetCard extends StatelessWidget {
                       value: bet.durationInWeeks * (bet.frequency == BetFrequency.daily ? 7 : 1) > 0
                           ? bet.completionCount / (bet.durationInWeeks * (bet.frequency == BetFrequency.daily ? 7 : 1))
                           : 0.0,
-                      backgroundColor: theme.colorScheme.surfaceVariant,
+                      backgroundColor: theme.colorScheme.surfaceContainerHighest,
                       valueColor: AlwaysStoppedAnimation<Color>(
                         bet.status == BetStatus.completed
                             ? Colors.green

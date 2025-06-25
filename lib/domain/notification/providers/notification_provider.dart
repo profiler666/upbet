@@ -102,6 +102,30 @@ class NotificationProvider extends ChangeNotifier {
     }
   }
 
+  /// Create a reward notification
+  Future<void> createRewardNotification({
+    required String betId,
+    required String rewardTitle,
+    required String addedByUserId,
+    required String challengeText,
+  }) async {
+    try {
+      await _notificationService.createRewardNotification(
+        betId: betId,
+        rewardTitle: rewardTitle,
+        addedByUserId: addedByUserId,
+        participantUserId: _userId,
+        challengeText: challengeText,
+      );
+      
+      // Refresh notifications to show the new one
+      await refresh();
+    } catch (e) {
+      _state = _state.copyWith(error: e.toString());
+      notifyListeners();
+    }
+  }
+
   /// Clear error state
   void clearError() {
     if (_state.error != null) {
