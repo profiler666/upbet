@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../data/notification_state.dart';
 import '../services/notification_service.dart';
+import '../models/notification.dart';
 import '../../bet/models/bet.dart';
 
 /// Provider for notification state management
@@ -15,6 +16,7 @@ class NotificationProvider extends ChangeNotifier {
     required String userId,
   }) : _notificationService = notificationService,
        _userId = userId {
+    print('🔔 [NotificationProvider] Initializing for user: $userId');
     _loadNotifications();
   }
 
@@ -24,11 +26,14 @@ class NotificationProvider extends ChangeNotifier {
   /// Load notifications for the user
   Future<void> _loadNotifications() async {
     try {
+      print('🔔 [NotificationProvider] Loading notifications for user: $_userId');
       _state = _state.copyWith(isLoading: true, error: null);
       notifyListeners();
 
       final notifications = await _notificationService.getUserNotifications(_userId);
       final unreadCount = await _notificationService.getUnreadCount(_userId);
+
+      print('🔔 [NotificationProvider] Loaded ${notifications.length} notifications, unread count: $unreadCount');
 
       _state = _state.copyWith(
         notifications: notifications,
@@ -37,6 +42,7 @@ class NotificationProvider extends ChangeNotifier {
       );
       notifyListeners();
     } catch (e) {
+      print('❌ [NotificationProvider] Error loading notifications: $e');
       _state = _state.copyWith(
         isLoading: false,
         error: e.toString(),
@@ -47,17 +53,23 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Refresh notifications
   Future<void> refresh() async {
+    print('🔔 [NotificationProvider] Refreshing notifications for user: $_userId');
     await _loadNotifications();
   }
 
   /// Dismiss a notification
   Future<void> dismissNotification(String notificationId) async {
     try {
+      print('🔔 [NotificationProvider] Dismissing notification: $notificationId');
       await _notificationService.dismissNotification(notificationId);
+      print('🔔 [NotificationProvider] Notification dismissed successfully');
       
       // Update state immediately for better UX
       final updatedNotifications = _state.notifications.where((n) => n.id != notificationId).toList();
       final newCount = await _notificationService.getUnreadCount(_userId);
+      
+      print('🔔 [NotificationProvider] Updated notifications count: ${updatedNotifications.length}');
+      print('🔔 [NotificationProvider] New unread count: $newCount');
       
       _state = _state.copyWith(
         notifications: updatedNotifications,
@@ -65,7 +77,9 @@ class NotificationProvider extends ChangeNotifier {
         error: null,
       );
       notifyListeners();
+      print('🔔 [NotificationProvider] State updated and listeners notified');
     } catch (e) {
+      print('❌ [NotificationProvider] Error dismissing notification: $e');
       _state = _state.copyWith(error: e.toString());
       notifyListeners();
     }
@@ -130,6 +144,92 @@ class NotificationProvider extends ChangeNotifier {
   void clearError() {
     if (_state.error != null) {
       _state = _state.copyWith(error: null);
+      notifyListeners();
+    }
+  }
+
+  /// Mark notifications as read when user opens the notification drawer
+  Future<void> markNotificationsAsRead() async {
+    try {
+      print('🔔 [NotificationProvider] Marking notifications as read');
+      
+      // Get all unread notifications
+      final unreadNotifications = _state.notifications.where((n) => 
+        n.status == NotificationStatus.sent || n.status == NotificationStatus.pending
+      ).toList();
+      
+      if (unreadNotifications.isEmpty) {
+        print('🔔 [NotificationProvider] No unread notifications to mark');
+        return;
+      }
+      
+      // Mark each notification as read
+      for (final notification in unreadNotifications) {
+        await _notificationService.updateNotificationStatus(notification.id, NotificationStatus.read);
+      }
+      
+      // Update local state
+      final updatedNotifications = _state.notifications.map((n) {
+        if (n.status == NotificationStatus.sent || n.status == NotificationStatus.pending) {
+          return n.copyWith(status: NotificationStatus.read);
+        }
+        return n;
+      }).toList();
+      
+      _state = _state.copyWith(
+        notifications: updatedNotifications,
+        unreadCount: 0, // All notifications are now read
+        error: null,
+      );
+      notifyListeners();
+      
+      print('🔔 [NotificationProvider] Marked ${unreadNotifications.length} notifications as read');
+    } catch (e) {
+      print('❌ [NotificationProvider] Error marking notifications as read: $e');
+      _state = _state.copyWith(error: e.toString());
+      notifyListeners();
+    }
+  }
+
+  /// Mark all notifications as read
+  Future<void> markAllAsRead() async {
+    try {
+      print('🔔 [NotificationProvider] Marking all notifications as read');
+      
+      // Get all unread notifications
+      final unreadNotifications = _state.notifications.where((n) => 
+        n.status == NotificationStatus.sent || n.status == NotificationStatus.pending
+      ).toList();
+      
+      if (unreadNotifications.isEmpty) {
+        print('🔔 [NotificationProvider] No unread notifications to mark');
+        return;
+      }
+      
+      // Mark each notification as read
+      for (final notification in unreadNotifications) {
+        await _notificationService.updateNotificationStatus(notification.id, NotificationStatus.read);
+      }
+      
+      // Update local state
+      final updatedNotifications = _state.notifications.map((n) {
+        if (n.status == NotificationStatus.sent || n.status == NotificationStatus.pending) {
+          return n.copyWith(status: NotificationStatus.read);
+        }
+        return n;
+      }).toList();
+      
+      _state = _state.copyWith(
+        notifications: updatedNotifications,
+        unreadCount: 0, // All notifications are now read
+        error: null,
+      );
+      notifyListeners();
+      
+      print('🔔 [NotificationProvider] Marked all notifications as read');
+    } catch (e) {
+      print('❌ [NotificationProvider] Error marking all notifications as read: $e');
+      _state = _state.copyWith(error: e.toString());
       notifyListeners();
     }
   }

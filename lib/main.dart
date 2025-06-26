@@ -147,18 +147,22 @@ void main() async {
     
     // Create BetLifecycleService after OfflineQueue is initialized
     final notificationRepository = FirestoreNotificationRepository();
-    final notificationService = NotificationService(repository: notificationRepository);
-    await notificationService.initialize();
-    
-    final rewardService = RewardService(
-      betRepository,
-      notificationService: notificationService,
+    final notificationService = NotificationService(
+      repository: notificationRepository,
+      userRepository: userRepository,
     );
+    await notificationService.initialize();
     
     // Create notification provider
     final notificationProvider = NotificationProvider(
       notificationService: notificationService,
       userId: userId,
+    );
+    
+    final rewardService = RewardService(
+      betRepository,
+      notificationService: notificationService,
+      notificationProvider: notificationProvider,
     );
     
     final betService = BetLifecycleService(

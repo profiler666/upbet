@@ -7,6 +7,12 @@ enum NotificationType {
   
   /// Reward added by another user
   rewardAdded,
+
+  /// Reward needs to be fulfilled by the rewarder
+  rewardToFulfill,
+
+  /// Reward has been fulfilled and needs confirmation by the rewarded
+  rewardFulfilled,
 }
 
 /// Status of notification
@@ -14,8 +20,11 @@ enum NotificationStatus {
   /// Notification is pending (not sent yet)
   pending,
 
-  /// Notification has been sent
+  /// Notification has been sent but not read
   sent,
+
+  /// Notification has been read by the user
+  read,
 
   /// Notification has been dismissed
   dismissed,
@@ -111,7 +120,7 @@ class AppNotification {
     };
   }
 
-  /// Create a copy with updated fields
+  /// Create a copy of this notification with some fields replaced
   AppNotification copyWith({
     String? id,
     String? userId,

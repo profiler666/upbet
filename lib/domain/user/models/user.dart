@@ -32,6 +32,9 @@ class User {
   /// Number of friends the user has (default: 0)
   final int friendCount;
 
+  /// Karma points earned from fulfilled rewards (default: 0, max: 9999)
+  final int karmaPoints;
+
   /// When the user was created (required)
   final DateTime createdAt;
 
@@ -48,6 +51,7 @@ class User {
     required this.avatarUrl,
     required this.accountType,
     required this.friendCount,
+    required this.karmaPoints,
     required this.createdAt,
     this.displayName,
     this.photoUrl,
@@ -112,6 +116,7 @@ class User {
       avatarUrl: getAvatarUrl(),
       accountType: getAccountType(),
       friendCount: data['friendCount'] as int? ?? 0,
+      karmaPoints: data['karmaPoints'] as int? ?? 0,
       createdAt: getCreatedAt(),
       lastActive: (data['lastActive'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
@@ -127,6 +132,7 @@ class User {
       'avatarUrl': avatarUrl,
       'accountType': accountType.name,
       'friendCount': friendCount,
+      'karmaPoints': karmaPoints,
       'createdAt': Timestamp.fromDate(createdAt),
       if (lastActive != null) 'lastActive': Timestamp.fromDate(lastActive!),
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
@@ -142,6 +148,7 @@ class User {
     String? avatarUrl,
     AccountType? accountType,
     int? friendCount,
+    int? karmaPoints,
     DateTime? createdAt,
     DateTime? lastActive,
     DateTime? updatedAt,
@@ -154,6 +161,7 @@ class User {
       avatarUrl: avatarUrl ?? this.avatarUrl,
       accountType: accountType ?? this.accountType,
       friendCount: friendCount ?? this.friendCount,
+      karmaPoints: karmaPoints ?? this.karmaPoints,
       createdAt: createdAt ?? this.createdAt,
       lastActive: lastActive ?? this.lastActive,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -183,6 +191,7 @@ class User {
           avatarUrl == other.avatarUrl &&
           accountType == other.accountType &&
           friendCount == other.friendCount &&
+          karmaPoints == other.karmaPoints &&
           createdAt == other.createdAt &&
           lastActive == other.lastActive &&
           updatedAt == other.updatedAt;
@@ -196,6 +205,7 @@ class User {
       avatarUrl.hashCode ^
       accountType.hashCode ^
       friendCount.hashCode ^
+      karmaPoints.hashCode ^
       createdAt.hashCode ^
       lastActive.hashCode ^
       updatedAt.hashCode;

@@ -1,6 +1,7 @@
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/check_in.dart';
+import 'package:betpot/domain/bet/models/reward_fulfillment.dart';
 
 /// Core repository interface for bet operations
 /// Kept minimal but maintainable for a solid app
@@ -84,6 +85,26 @@ abstract class BetRepository {
   /// Update the last active timestamp for a user
   /// This is used to track user activity and handle offline/online transitions
   Future<void> updateUserLastActive(String userId);
+
+  // Reward Fulfillment Methods
+
+  /// Create a new reward fulfillment
+  Future<void> createRewardFulfillment(RewardFulfillment fulfillment);
+
+  /// Get a reward fulfillment by ID
+  Future<RewardFulfillment?> getRewardFulfillment(String fulfillmentId);
+
+  /// Update a reward fulfillment
+  Future<void> updateRewardFulfillment(RewardFulfillment fulfillment);
+
+  /// Get all reward fulfillments for a bet
+  Stream<List<RewardFulfillment>> getRewardFulfillments(String betId);
+
+  /// Get reward fulfillments by rewarder (user who needs to fulfill)
+  Stream<List<RewardFulfillment>> getRewardFulfillmentsByRewarder(String rewarderId);
+
+  /// Get reward fulfillments by rewarded (user who needs to confirm)
+  Stream<List<RewardFulfillment>> getRewardFulfillmentsByRewarded(String rewardedId);
 }
 
 /// Interface for bet transactions

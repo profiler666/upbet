@@ -27,13 +27,37 @@ class FriendsScreen extends StatefulWidget {
 class _FriendsScreenState extends State<FriendsScreen> {
   User? _selectedFriend;
   List<User> _friends = [];
+  List<User> _filteredFriends = [];
   final Map<String, List<Bet>> _friendBets = {};
   final Map<String, int> _activeBetCounts = {};
+  final TextEditingController _searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _loadFriends();
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    final query = _searchController.text.toLowerCase();
+    setState(() {
+      if (query.isEmpty) {
+        _filteredFriends = _friends;
+      } else {
+        _filteredFriends = _friends.where((friend) {
+          final displayName = friend.displayName?.toLowerCase() ?? '';
+          final username = friend.username.toLowerCase();
+          return displayName.contains(query) || username.contains(query);
+        }).toList();
+      }
+    });
   }
 
   Future<void> _loadFriends() async {
@@ -49,7 +73,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
       users.sort((a, b) => (b.lastActive ?? b.createdAt)
           .compareTo(a.lastActive ?? a.createdAt));
       
-      setState(() => _friends = users);
+      setState(() {
+        _friends = users;
+        _filteredFriends = users; // Initialize filtered list with all friends
+      });
       
       // Load active bet counts for all friends
       for (final friend in users) {
@@ -163,7 +190,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
               margin: const EdgeInsets.symmetric(horizontal: 16),
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -192,6 +219,10 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           rewardService: widget.rewardService,
                           userRepository: widget.userRepository,
                           currentUserId: widget.userId,
+                          onRewardAdded: () {
+                            // Refresh the friend's bets after adding a reward
+                            _loadFriendBets(_selectedFriend!.id);
+                          },
                         );
                       },
                     ),
@@ -204,35 +235,65 @@ class _FriendsScreenState extends State<FriendsScreen> {
     return Scaffold(
       body: Column(
         children: [
-          // Header
+          // Search header
           Container(
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
                 Icon(
-                  Icons.people,
-                  color: theme.colorScheme.primary,
-                  size: 24,
+                  Icons.search,
+                  color: theme.colorScheme.onSurfaceVariant,
+                  size: 20,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  'Friends',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Search friends by name or username',
+                      hintStyle: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 16,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                    style: theme.textTheme.bodyLarge,
                   ),
                 ),
+                if (_searchController.text.isNotEmpty)
+                  IconButton(
+                    icon: const Icon(Icons.clear, size: 20),
+                    onPressed: () {
+                      _searchController.clear();
+                    },
+                    tooltip: 'Clear search',
+                  ),
               ],
             ),
           ),
           
+          // Divider
+          Divider(
+            height: 1,
+            color: theme.colorScheme.outline.withOpacity(0.2),
+          ),
+          
           // Friends list
           Expanded(
-            child: _friends.isEmpty
-                ? _buildEmptyState('No friends yet', Icons.people_outline)
+            child: _filteredFriends.isEmpty
+                ? _buildEmptyState(
+                    _searchController.text.isEmpty 
+                        ? 'No friends yet' 
+                        : 'No friends found',
+                    _searchController.text.isEmpty 
+                        ? Icons.people_outline 
+                        : Icons.search_off,
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _friends.length,
-                    itemBuilder: (context, index) => _buildFriendCard(_friends[index]),
+                    itemCount: _filteredFriends.length,
+                    itemBuilder: (context, index) => _buildFriendCard(_filteredFriends[index]),
                   ),
           ),
         ],

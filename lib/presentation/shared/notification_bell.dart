@@ -8,33 +8,23 @@ import '../../domain/notification/providers/notification_provider.dart';
 /// Notification bell widget for the app bar
 class NotificationBell extends StatelessWidget {
   final String userId;
-  final NotificationService notificationService;
 
   const NotificationBell({
     super.key,
     required this.userId,
-    required this.notificationService,
   });
 
   @override
   Widget build(BuildContext context) {
     return Consumer<NotificationProvider>(
       builder: (context, provider, child) {
-        if (provider == null) {
-          return const IconButton(
-            icon: Icon(Icons.notifications_outlined),
-            onPressed: null,
-            tooltip: 'Notifications',
-          );
-        }
-        
         final state = provider.state;
         
         return Stack(
           children: [
             IconButton(
               icon: const Icon(Icons.notifications_outlined),
-              onPressed: () => _showNotificationDrawer(context, state),
+              onPressed: () => _showNotificationDrawer(context, state, provider),
               tooltip: 'Notifications',
             ),
             if (state.unreadCount > 0)
@@ -68,7 +58,10 @@ class NotificationBell extends StatelessWidget {
     );
   }
 
-  void _showNotificationDrawer(BuildContext context, NotificationState state) {
+  void _showNotificationDrawer(BuildContext context, NotificationState state, NotificationProvider provider) {
+    // Mark notifications as read when drawer is opened
+    provider.markNotificationsAsRead();
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -79,15 +72,24 @@ class NotificationBell extends StatelessWidget {
         notifications: state.notifications,
         onDismiss: (notificationId) async {
           try {
-            await notificationService.dismissNotification(notificationId);
-            // Refresh notifications
-            if (context.mounted) {
-              // The state will be updated by the provider
-            }
+            // Use the notification provider to dismiss the notification
+            await provider.dismissNotification(notificationId);
+            // The state will be updated by the provider automatically
           } catch (e) {
             if (context.mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(content: Text('Failed to dismiss notification: $e')),
+              );
+            }
+          }
+        },
+        onMarkAllAsRead: () async {
+          try {
+            await provider.markAllAsRead();
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Failed to mark all as read: $e')),
               );
             }
           }
@@ -101,10 +103,12 @@ class NotificationBell extends StatelessWidget {
 class _NotificationDrawer extends StatelessWidget {
   final List<AppNotification> notifications;
   final Function(String) onDismiss;
+  final Function() onMarkAllAsRead;
 
   const _NotificationDrawer({
     required this.notifications,
     required this.onDismiss,
+    required this.onMarkAllAsRead,
   });
 
   @override
@@ -145,11 +149,15 @@ class _NotificationDrawer extends StatelessWidget {
                     const Spacer(),
                     if (notifications.isNotEmpty)
                       TextButton(
-                        onPressed: () {
-                          // TODO: Implement "Mark all as read"
-                        },
+                        onPressed: onMarkAllAsRead,
                         child: const Text('Mark all read'),
                       ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Close',
+                    ),
                   ],
                 ),
               ),
@@ -209,6 +217,8 @@ class _NotificationTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isRead = notification.status == NotificationStatus.read;
+    
     return Dismissible(
       key: Key(notification.id),
       direction: DismissDirection.endToStart,
@@ -226,7 +236,7 @@ class _NotificationTile extends StatelessWidget {
       },
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: _getNotificationColor(notification.type),
+          backgroundColor: isRead ? Colors.grey : _getNotificationColor(notification.type),
           child: Icon(
             _getNotificationIcon(notification.type),
             color: Colors.white,
@@ -235,12 +245,20 @@ class _NotificationTile extends StatelessWidget {
         ),
         title: Text(
           notification.title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+            color: isRead ? Colors.grey[600] : null,
+          ),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(notification.body),
+            Text(
+              notification.body,
+              style: TextStyle(
+                color: isRead ? Colors.grey[600] : null,
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               _formatTime(notification.createdAt),
@@ -265,6 +283,10 @@ class _NotificationTile extends StatelessWidget {
         return Colors.orange;
       case NotificationType.rewardAdded:
         return Colors.green;
+      case NotificationType.rewardToFulfill:
+        return Colors.blue;
+      case NotificationType.rewardFulfilled:
+        return Colors.purple;
     }
   }
 
@@ -274,6 +296,10 @@ class _NotificationTile extends StatelessWidget {
         return Icons.access_time;
       case NotificationType.rewardAdded:
         return Icons.card_giftcard;
+      case NotificationType.rewardToFulfill:
+        return Icons.task_alt;
+      case NotificationType.rewardFulfilled:
+        return Icons.check_circle;
     }
   }
 

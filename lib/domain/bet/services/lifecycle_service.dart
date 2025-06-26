@@ -17,7 +17,7 @@ import '../../../../core/storage/offline_queue.dart';
 import 'package:flutter/foundation.dart';
 import 'package:betpot/core/utils/validation.dart';
 import '../../notification/services/notification_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'karma_service.dart';
 
 /// Service for managing bet lifecycle and business rules
 /// Focused on core operations: create, join, check-in, and rewards

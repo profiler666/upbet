@@ -1,17 +1,16 @@
 import 'package:flutter/foundation.dart';
-import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
-import 'package:betpot/domain/bet/services/lifecycle_service.dart';
+import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/core/utils/error_handling.dart';
 
 /// State management for the add reward feature
 class AddRewardState extends ChangeNotifier {
-  final BetLifecycleService _lifecycleService;
+  final RewardService _rewardService;
   
   bool _isLoading = false;
   String? _error;
 
-  AddRewardState(this._lifecycleService);
+  AddRewardState(this._rewardService);
 
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -29,12 +28,12 @@ class AddRewardState extends ChangeNotifier {
       _error = null;
       notifyListeners();
 
-      await _lifecycleService.addReward(
-        betId,
-        userId,
-        title,
-        description,
-        category,
+      await _rewardService.addReward(
+        betId: betId,
+        userId: userId,
+        title: title,
+        description: description,
+        category: category,
       );
     } on AppError catch (e) {
       _error = e.message;

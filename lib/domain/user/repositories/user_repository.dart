@@ -33,6 +33,7 @@ abstract class UserRepository {
     String userId, {
     required String? displayName,
     String? photoUrl,
+    int? karmaPoints,
   });
 
   /// Delete a user and all their data

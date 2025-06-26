@@ -76,7 +76,7 @@ class _MainShellState extends State<MainShell> {
   final List<_TabItem> _tabs = [
     _TabItem(path: '/', label: 'Explore', icon: Icons.explore),
     _TabItem(path: '/track', label: 'Track', icon: Icons.track_changes),
-    _TabItem(path: '/join', label: 'Join', icon: Icons.person_add),
+    _TabItem(path: '/join', label: 'Join', icon: Icons.key),
     _TabItem(path: '/friends', label: 'Friends', icon: Icons.people),
   ];
 
@@ -85,20 +85,47 @@ class _MainShellState extends State<MainShell> {
     super.initState();
     // Use post-frame callback to avoid accessing GoRouterState before widget is built
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _updateCurrentIndex();
+      _updateIndexFromRoute();
     });
   }
 
-  void _updateCurrentIndex() {
-    if (!mounted) return;
-    
+  void _updateIndexFromRoute() {
     final currentPath = GoRouterState.of(context).uri.path;
-    final index = _tabs.indexWhere((tab) => tab.path == currentPath);
-    if (index != -1 && index != _currentIndex) {
-      setState(() {
-        _currentIndex = index;
-      });
+    for (var i = 0; i < _tabs.length; i++) {
+      final tab = _tabs[i];
+      if (_isPathInTab(currentPath, tab.path)) {
+        if (_currentIndex != i) {
+          setState(() => _currentIndex = i);
+        }
+        break;
+      }
     }
+  }
+
+  bool _isPathInTab(String currentPath, String tabPath) {
+    if (currentPath == tabPath) return true;
+    if (tabPath == '/') {
+      // Root tab includes bet details
+      return currentPath.startsWith('/bet/');
+    }
+    if (tabPath == '/friends') {
+      // Friends tab includes friend profiles
+      return currentPath.startsWith('/friends/');
+    }
+    return currentPath.startsWith(tabPath) && tabPath != '/';
+  }
+
+  void _onTabTapped(int index) {
+    if (_currentIndex != index) {
+      setState(() => _currentIndex = index);
+      context.go(_tabs[index].path);
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _updateIndexFromRoute();
   }
 
   @override
@@ -146,7 +173,6 @@ class _MainShellState extends State<MainShell> {
                   
                   return NotificationBell(
                     userId: userId,
-                    notificationService: widget.notificationService,
                   );
                 },
               );
@@ -169,7 +195,7 @@ class _MainShellState extends State<MainShell> {
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
       bottomNavigationBar: showBottomNav ? NavigationBar(
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => context.go(_tabs[index].path),
+        onDestinationSelected: _onTabTapped,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
         destinations: _tabs.map((tab) => NavigationDestination(
           icon: Icon(tab.icon),
@@ -365,7 +391,7 @@ GoRouter createAppRouter({
                           return AuthWrapper(
                             authService: authService,
                             authenticatedBuilder: (userId) => ChangeNotifierProvider(
-                              create: (_) => AddRewardState(betService),
+                              create: (_) => AddRewardState(Provider.of<RewardService>(context, listen: false)),
                               child: AddRewardScreen(
                                 betId: betId,
                                 userId: userId,

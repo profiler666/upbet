@@ -11,20 +11,22 @@ import 'dart:async';
 /// A card widget for displaying an active bet with check-in controls
 class ActiveBetCard extends StatefulWidget {
   final Bet bet;
-  final Future<void> Function(String) onCheckIn;
+  final WindowState? windowState;
+  final Function(String) onCheckIn;
   final VoidCallback onAddReward;
   final RewardService rewardService;
   final UserRepository userRepository;
-  final WindowState? windowState;
+  final Function(Bet)? onBetCompleted;
 
   const ActiveBetCard({
     super.key,
     required this.bet,
+    this.windowState,
     required this.onCheckIn,
     required this.onAddReward,
     required this.rewardService,
     required this.userRepository,
-    this.windowState,
+    this.onBetCompleted,
   });
 
   @override
@@ -32,14 +34,17 @@ class ActiveBetCard extends StatefulWidget {
 }
 
 class _ActiveBetCardState extends State<ActiveBetCard> {
+  late Bet _currentBet;
   bool _isCheckingIn = false;
   Bet? _optimisticBet;
 
-  Bet get _currentBet => _optimisticBet ?? widget.bet;
+  // Getter for current bet (optimistic or actual)
+  Bet get _currentBetValue => _optimisticBet ?? _currentBet;
 
   @override
   void initState() {
     super.initState();
+    _currentBet = widget.bet;
     debugPrint('🎯 [ActiveBetCard] Initializing for bet ${widget.bet.id}');
   }
 
@@ -52,26 +57,34 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
   @override
   void didUpdateWidget(ActiveBetCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    
+    // Simple completion detection: check if bet status changed to completed
+    if (oldWidget.bet.status == BetStatus.active && 
+        widget.bet.status == BetStatus.completed &&
+        widget.bet.completedAt != null) {
+      
+      debugPrint('🎉 [ActiveBetCard] Bet ${widget.bet.id} was just completed!');
+      
+      // Trigger completion callback
+      widget.onBetCompleted?.call(widget.bet);
+    }
+    
+    // Update current bet
+    _currentBet = widget.bet;
+    
     debugPrint('''
 🔄 [ActiveBetCard] Widget updated for bet ${widget.bet.id}:
-  Old Window State: ${oldWidget.windowState == null ? 'NULL' : (oldWidget.windowState!.isActive ? 'ACTIVE' : 'EXPIRED')}
-  New Window State: ${widget.windowState == null ? 'NULL' : (widget.windowState!.isActive ? 'ACTIVE' : 'EXPIRED')}
-  Old Bet Status: ${oldWidget.bet.status}
-  New Bet Status: ${widget.bet.status}
-  Old Last Check-in: ${oldWidget.bet.lastCheckIn?.toIso8601String() ?? 'None'}
-  New Last Check-in: ${widget.bet.lastCheckIn?.toIso8601String() ?? 'None'}
-  Old Streak: ${oldWidget.bet.streakCount}
-  New Streak: ${widget.bet.streakCount}
-  Old Jokers: ${oldWidget.bet.jokerCount}
-  New Jokers: ${widget.bet.jokerCount}
+  Old status: ${oldWidget.bet.status}
+  New status: ${widget.bet.status}
+  Old completion: ${oldWidget.bet.completionCount}
+  New completion: ${widget.bet.completionCount}
+  Old streak: ${oldWidget.bet.streakCount}
+  New streak: ${widget.bet.streakCount}
+  Old jokers: ${oldWidget.bet.jokerCount}
+  New jokers: ${widget.bet.jokerCount}
+  Old last check-in: ${oldWidget.bet.lastCheckIn?.toIso8601String() ?? 'None'}
+  New last check-in: ${widget.bet.lastCheckIn?.toIso8601String() ?? 'None'}
 ''');
-    if (oldWidget.bet.id != widget.bet.id) {
-      debugPrint('🔄 [ActiveBetCard] Bet ID changed from ${oldWidget.bet.id} to ${widget.bet.id}');
-    }
-    // Reset optimistic update when we get a new bet from the stream
-    if (widget.bet != oldWidget.bet) {
-      _optimisticBet = null;
-    }
   }
 
   Future<void> _handleCheckIn() async {
@@ -82,21 +95,10 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     });
 
     try {
-      debugPrint('''
-🎯 [ActiveBetCard] Starting check-in for bet ${_currentBet.id}:
-  Time: ${DateTime.now().toIso8601String()}
-  Window start: ${_currentBet.windowStart.toIso8601String()}
-  Window end: ${_currentBet.windowEnd.toIso8601String()}
-  Last check-in: ${_currentBet.lastCheckIn?.toIso8601String() ?? 'None'}
-  Streak count: ${_currentBet.streakCount}
-  Joker count: ${_currentBet.jokerCount}
-  Status: ${_currentBet.status}
-''');
-
-      // Optimistic update
+      // Create optimistic bet update
       _optimisticBet = _currentBet.copyWith(
-        lastCheckIn: DateTime.now(),
         streakCount: _currentBet.streakCount + 1,
+        lastCheckIn: DateTime.now().toUtc(),
         completionCount: _currentBet.completionCount + 1,
       );
 
@@ -174,7 +176,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     final tomorrow = now.add(const Duration(days: 1));
     
     // Only show time messages for active bets
-    if (_currentBet.status != BetStatus.active) {
+    if (_currentBetValue.status != BetStatus.active) {
       return '';
     }
 
@@ -206,8 +208,8 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
     }
 
     // Fallback to basic window state if no window state is available
-    if (_currentBet.lastCheckIn != null) {
-      final nextWindowStart = _currentBet.nextWindowStart;
+    if (_currentBetValue.lastCheckIn != null) {
+      final nextWindowStart = _currentBetValue.nextWindowStart;
       
       // If we're in the next window already, show current window info
       if (now.isAfter(nextWindowStart)) {
@@ -259,26 +261,26 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
         // Use window state from props
         final windowState = widget.windowState;
         debugPrint('''
-🎯 [ActiveBetCard] Building card for bet ${_currentBet.id}:
+🎯 [ActiveBetCard] Building card for bet ${_currentBetValue.id}:
   Time: ${now.toIso8601String()}
-  Status: ${_currentBet.status}
-  Window: ${_currentBet.windowStart.toIso8601String()} to ${_currentBet.windowEnd.toIso8601String()}
-  Last check-in: ${_currentBet.lastCheckIn?.toIso8601String() ?? 'None'}
+  Status: ${_currentBetValue.status}
+  Window: ${_currentBetValue.windowStart.toIso8601String()} to ${_currentBetValue.windowEnd.toIso8601String()}
+  Last check-in: ${_currentBetValue.lastCheckIn?.toIso8601String() ?? 'None'}
   Window state: ${windowState?.isActive == true ? 'ACTIVE' : 'EXPIRED'}
   Time until end: ${windowState?.timeUntilEnd.inMinutes ?? 'N/A'} minutes
   Time remaining: ${windowState?.timeRemaining.inMinutes ?? 'N/A'} minutes
 ''');
         
-        final isInWindow = windowState?.isActive ?? (now.isAfter(_currentBet.windowStart) && now.isBefore(_currentBet.windowEnd));
-        final hasCheckedIn = _currentBet.lastCheckIn != null && 
-            _currentBet.lastCheckIn!.isAfter(_currentBet.windowStart) && 
-            _currentBet.lastCheckIn!.isBefore(_currentBet.windowEnd);
+        final isInWindow = windowState?.isActive ?? (now.isAfter(_currentBetValue.windowStart) && now.isBefore(_currentBetValue.windowEnd));
+        final hasCheckedIn = _currentBetValue.lastCheckIn != null && 
+            _currentBetValue.lastCheckIn!.isAfter(_currentBetValue.windowStart) && 
+            _currentBetValue.lastCheckIn!.isBefore(_currentBetValue.windowEnd);
         
         // Calculate if button should be enabled
-        final canCheckIn = isInWindow && !hasCheckedIn && !_isCheckingIn && _currentBet.status == BetStatus.active;
+        final canCheckIn = isInWindow && !hasCheckedIn && !_isCheckingIn && _currentBetValue.status == BetStatus.active;
 
         debugPrint('''
-🎯 [ActiveBetCard] Button state for bet ${_currentBet.id}:
+🎯 [ActiveBetCard] Button state for bet ${_currentBetValue.id}:
   Is in window: $isInWindow
   Has checked in: $hasCheckedIn
   Is checking in: $_isCheckingIn
@@ -289,18 +291,18 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
 ''');
 
         // Get window status message
-        final windowMessage = _getWindowStatusMessage(isInWindow, _currentBet.windowStart, _currentBet.windowEnd);
+        final windowMessage = _getWindowStatusMessage(isInWindow, _currentBetValue.windowStart, _currentBetValue.windowEnd);
         debugPrint('''
-🎯 [ActiveBetCard] Window message for bet ${_currentBet.id}:
+🎯 [ActiveBetCard] Window message for bet ${_currentBetValue.id}:
   Message: $windowMessage
   Is in window: $isInWindow
-  Window start: ${_currentBet.windowStart.toIso8601String()}
-  Window end: ${_currentBet.windowEnd.toIso8601String()}
+  Window start: ${_currentBetValue.windowStart.toIso8601String()}
+  Window end: ${_currentBetValue.windowEnd.toIso8601String()}
 ''');
 
-        final totalWindows = _currentBet.durationInWeeks * 
-            (_currentBet.frequency == BetFrequency.daily ? 7 : 1);
-        final progress = _currentBet.completionCount / totalWindows;
+        final totalWindows = _currentBetValue.durationInWeeks * 
+            (_currentBetValue.frequency == BetFrequency.daily ? 7 : 1);
+        final progress = _currentBetValue.completionCount / totalWindows;
 
         return Card(
           elevation: 0,
@@ -325,13 +327,13 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            _getCategoryIcon(_currentBet.category),
+                            _getCategoryIcon(_currentBetValue.category),
                             size: 16,
                             color: theme.colorScheme.onPrimaryContainer,
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _currentBet.category.name.toUpperCase(),
+                            _currentBetValue.category.name.toUpperCase(),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onPrimaryContainer,
                               fontWeight: FontWeight.w600,
@@ -343,7 +345,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                     // Info Button
                     IconButton(
                       icon: const Icon(Icons.info_outline),
-                      onPressed: () => context.push('/bet/${_currentBet.id}'),
+                      onPressed: () => context.push('/bet/${_currentBetValue.id}'),
                       tooltip: 'View bet details',
                     ),
                   ],
@@ -352,7 +354,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
 
                 // Challenge Title
                 Text(
-                  _currentBet.challengeText,
+                  _currentBetValue.challengeText,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -364,7 +366,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                 Row(
                   children: [
                     Icon(
-                      _currentBet.frequency == BetFrequency.daily 
+                      _currentBetValue.frequency == BetFrequency.daily 
                           ? Icons.calendar_today_rounded
                           : Icons.calendar_view_week_rounded,
                       size: 14,
@@ -372,7 +374,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      _currentBet.frequency == BetFrequency.daily ? 'Daily' : 'Weekly',
+                      _currentBetValue.frequency == BetFrequency.daily ? 'Daily' : 'Weekly',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -403,7 +405,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                   children: [
                     // Completion Ratio
                     Text(
-                      '${_currentBet.completionCount}/$totalWindows',
+                      '${_currentBetValue.completionCount}/$totalWindows',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -415,14 +417,14 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                         // Streak Counter
                         _StatPill(
                           icon: '🔥',
-                          label: '${_currentBet.streakCount}',
+                          label: '${_currentBetValue.streakCount}',
                           tooltip: 'Current streak',
                         ),
                         const SizedBox(width: 8),
                         // Joker Counter
                         _StatPill(
                           icon: '🃏',
-                          label: '${_currentBet.jokerCount}',
+                          label: '${_currentBetValue.jokerCount}',
                           tooltip: 'Available jokers',
                         ),
                       ],
@@ -439,7 +441,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                     Tooltip(
                       message: 'View rewards',
                       child: InkWell(
-                        onTap: () => context.push('/bet/${_currentBet.id}/rewards'),
+                        onTap: () => context.push('/bet/${_currentBetValue.id}/rewards'),
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -457,7 +459,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                '${_currentBet.rewardCount}',
+                                '${_currentBetValue.rewardCount}',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: theme.colorScheme.primary,
                                   fontWeight: FontWeight.bold,
@@ -472,7 +474,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                     Tooltip(
                       message: 'Add reward',
                       child: InkWell(
-                        onTap: () => context.push('/bet/${_currentBet.id}/rewards/add'),
+                        onTap: () => context.push('/bet/${_currentBetValue.id}/rewards/add'),
                         borderRadius: BorderRadius.circular(8),
                         child: Container(
                           padding: const EdgeInsets.all(8),
@@ -493,7 +495,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                 const SizedBox(height: 16),
 
                 // Next check-in text
-                if (_currentBet.status == BetStatus.active)
+                if (_currentBetValue.status == BetStatus.active)
                   Text(
                     windowMessage,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -503,7 +505,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
                 const SizedBox(height: 16),
 
                 // Check-in button
-                if (_currentBet.status == BetStatus.active)
+                if (_currentBetValue.status == BetStatus.active)
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
@@ -606,7 +608,7 @@ class _ActiveBetCardState extends State<ActiveBetCard> {
         maxChildSize: 0.9,
         expand: false,
         builder: (context, scrollController) => RewardList(
-          betId: _currentBet.id,
+          betId: _currentBetValue.id,
           rewardService: widget.rewardService,
           userRepository: widget.userRepository,
         ),

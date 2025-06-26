@@ -7,6 +7,7 @@ import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/auth/services/auth_service.dart';
 import 'package:betpot/core/utils/error_handling.dart';
 import 'package:betpot/presentation/shared/common.dart';
+import 'package:betpot/presentation/shared/dialogs.dart';
 import 'package:betpot/presentation/screens/track/widgets/active_bet_card.dart';
 import 'package:betpot/domain/bet/services/window_manager.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
@@ -86,6 +87,23 @@ class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
         }
       }
     }
+  }
+
+  /// Show the completion dialog for a completed bet
+  void _showCompletionDialog(Bet completedBet) {
+    showDialog(
+      context: context,
+      barrierDismissible: false, // Only dismissible with X button
+      builder: (context) => CompletionDialog(
+        betTitle: completedBet.challengeText,
+        betId: completedBet.id,
+        rewardService: widget.rewardService,
+        userRepository: widget.userRepository,
+        onDismiss: () {
+          Navigator.of(context).pop();
+        },
+      ),
+    );
   }
 
   Future<void> _loadBets() async {
@@ -323,6 +341,10 @@ class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
               onAddReward: () => context.push('/bet/${bet.id}/rewards/add'),
               rewardService: Provider.of<RewardService>(context, listen: false),
               userRepository: Provider.of<UserRepository>(context, listen: false),
+              onBetCompleted: (Bet completedBet) {
+                // Show completion dialog
+                _showCompletionDialog(completedBet);
+              },
             );
           },
         );

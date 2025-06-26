@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
-import 'package:betpot/presentation/shared/cards.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
-import 'package:go_router/go_router.dart';
 
 /// A specialized card widget for displaying bets in friend profile screen
 /// Includes an "Add Reward" button for active bets
@@ -15,6 +13,7 @@ class FriendBetCard extends StatelessWidget {
   final RewardService rewardService;
   final UserRepository userRepository;
   final String currentUserId;
+  final VoidCallback? onRewardAdded;
 
   const FriendBetCard({
     super.key,
@@ -23,6 +22,7 @@ class FriendBetCard extends StatelessWidget {
     required this.rewardService,
     required this.userRepository,
     required this.currentUserId,
+    this.onRewardAdded,
   });
 
   @override
@@ -270,6 +270,7 @@ class FriendBetCard extends StatelessWidget {
         userId: currentUserId,
         rewardService: rewardService,
         userRepository: userRepository,
+        onRewardAdded: onRewardAdded,
       ),
     );
   }
@@ -342,12 +343,14 @@ class _AddRewardDialog extends StatefulWidget {
   final String userId;
   final RewardService rewardService;
   final UserRepository userRepository;
+  final VoidCallback? onRewardAdded;
 
   const _AddRewardDialog({
     required this.betId,
     required this.userId,
     required this.rewardService,
     required this.userRepository,
+    this.onRewardAdded,
   });
 
   @override
@@ -392,6 +395,9 @@ class _AddRewardDialogState extends State<_AddRewardDialog> {
             backgroundColor: Colors.green,
           ),
         );
+        if (widget.onRewardAdded != null) {
+          widget.onRewardAdded!();
+        }
       }
     } catch (e) {
       if (mounted) {

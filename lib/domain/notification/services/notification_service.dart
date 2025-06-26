@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../models/notification.dart';
 import '../repositories/notification_repository.dart';
 import '../../bet/models/bet.dart';
+import '../../user/repositories/user_repository.dart';
 import '../../../core/utils/error_handling.dart';
 
 /// Service for managing notifications
@@ -12,14 +13,17 @@ class NotificationService {
   final NotificationRepository _repository;
   final FlutterLocalNotificationsPlugin _localNotifications;
   final Uuid _uuid;
+  final UserRepository? _userRepository;
 
   NotificationService({
     required NotificationRepository repository,
     FlutterLocalNotificationsPlugin? localNotifications,
     Uuid? uuid,
+    UserRepository? userRepository,
   }) : _repository = repository,
        _localNotifications = localNotifications ?? FlutterLocalNotificationsPlugin(),
-       _uuid = uuid ?? const Uuid();
+       _uuid = uuid ?? const Uuid(),
+       _userRepository = userRepository;
 
   /// Initialize the notification service
   Future<void> initialize() async {
@@ -140,14 +144,32 @@ class NotificationService {
     required String challengeText,
   }) async {
     try {
+      print('🔔 [NotificationService] Creating reward notification');
+      print('🔔 [NotificationService] Bet ID: $betId');
+      print('🔔 [NotificationService] Reward title: $rewardTitle');
+      print('🔔 [NotificationService] Added by user: $addedByUserId');
+      print('🔔 [NotificationService] Participant user: $participantUserId');
+      print('🔔 [NotificationService] Challenge text: $challengeText');
+      
       // Don't notify if the user is adding a reward to their own bet
       if (addedByUserId == participantUserId) {
+        print('🔔 [NotificationService] Skipping notification - user is adding to their own bet');
         return;
       }
 
-      // Get user info for the notification
-      // Note: In a real implementation, you'd want to get the user's display name
-      // For now, we'll use a generic message
+      // Get the user's display name for the notification
+      String addedByUserName = 'Someone';
+      if (_userRepository != null) {
+        try {
+          final user = await _userRepository.getUser(addedByUserId);
+          if (user != null && user.displayName != null && user.displayName!.isNotEmpty) {
+            addedByUserName = user.displayName!;
+          }
+        } catch (e) {
+          print('🔔 [NotificationService] Warning: Failed to get user name: $e');
+          // Fall back to "Someone" if we can't get the user name
+        }
+      }
       
       final notification = AppNotification(
         id: _uuid.v4(),
@@ -156,49 +178,74 @@ class NotificationService {
         type: NotificationType.rewardAdded,
         status: NotificationStatus.sent, // Send immediately
         title: 'New Reward Added!',
-        body: 'Someone added "$rewardTitle" to your bet "$challengeText"',
+        body: '$addedByUserName added "$rewardTitle" to your bet "$challengeText"',
         scheduledAt: DateTime.now().toUtc(),
         createdAt: DateTime.now().toUtc(),
         sentAt: DateTime.now().toUtc(),
       );
 
+      print('🔔 [NotificationService] Created notification object: ${notification.id}');
+      print('🔔 [NotificationService] Notification user ID: ${notification.userId}');
+      print('🔔 [NotificationService] Notification title: ${notification.title}');
+      print('🔔 [NotificationService] Notification body: ${notification.body}');
+
       // Save to repository
       await _repository.createNotification(notification);
+      print('🔔 [NotificationService] Notification saved to repository');
 
       // Show immediate local notification
       await _showImmediateNotification(notification);
+      print('🔔 [NotificationService] Local notification shown');
     } catch (e) {
+      print('❌ [NotificationService] Error creating reward notification: $e');
+      print('❌ [NotificationService] Error stack trace: ${StackTrace.current}');
       throw AppError.state('Failed to create reward notification: $e');
     }
   }
 
   /// Show an immediate notification (for reward notifications)
   Future<void> _showImmediateNotification(AppNotification notification) async {
-    const androidDetails = AndroidNotificationDetails(
-      'betpot_rewards',
-      'BetPot Rewards',
-      channelDescription: 'Notifications when rewards are added to your bets',
-      importance: Importance.high,
-      priority: Priority.high,
-    );
+    try {
+      print('🔔 [NotificationService] Showing immediate notification');
+      print('🔔 [NotificationService] Notification ID: ${notification.id}');
+      print('🔔 [NotificationService] Title: ${notification.title}');
+      print('🔔 [NotificationService] Body: ${notification.body}');
+      
+      const androidDetails = AndroidNotificationDetails(
+        'betpot_rewards',
+        'BetPot Rewards',
+        channelDescription: 'Notifications when rewards are added to your bets',
+        importance: Importance.high,
+        priority: Priority.high,
+      );
 
-    const iosDetails = DarwinNotificationDetails(
-      presentAlert: true,
-      presentBadge: true,
-      presentSound: true,
-    );
+      const iosDetails = DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      );
 
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: iosDetails,
-    );
+      const details = NotificationDetails(
+        android: androidDetails,
+        iOS: iosDetails,
+      );
 
-    await _localNotifications.show(
-      int.parse(notification.id.hashCode.toString().replaceAll('-', '')),
-      notification.title,
-      notification.body,
-      details,
-    );
+      final notificationId = int.parse(notification.id.hashCode.toString().replaceAll('-', ''));
+      print('🔔 [NotificationService] Using notification ID: $notificationId');
+
+      await _localNotifications.show(
+        notificationId,
+        notification.title,
+        notification.body,
+        details,
+      );
+      
+      print('🔔 [NotificationService] Local notification show() completed successfully');
+    } catch (e) {
+      print('❌ [NotificationService] Error showing immediate notification: $e');
+      print('❌ [NotificationService] Error details: ${e.toString()}');
+      rethrow;
+    }
   }
 
   /// Reschedule all pending notifications (called when app resumes)
@@ -331,5 +378,103 @@ class NotificationService {
     // This ensures notifications fire at the correct local time
     final localTime = dateTime.toLocal();
     return tz.TZDateTime.from(localTime, tz.local);
+  }
+
+  /// Update notification status
+  Future<void> updateNotificationStatus(String notificationId, NotificationStatus status) async {
+    try {
+      await _repository.updateNotificationStatus(notificationId, status);
+    } catch (e) {
+      throw AppError.state('Failed to update notification status: $e');
+    }
+  }
+
+  /// Create a notification for rewarder to fulfill a reward
+  Future<void> createRewardToFulfillNotification({
+    required String betId,
+    required String rewardTitle,
+    required String rewarderId,
+    required String challengeText,
+  }) async {
+    try {
+      print('🔔 [NotificationService] Creating reward to fulfill notification');
+      print('🔔 [NotificationService] Bet ID: $betId');
+      print('🔔 [NotificationService] Reward title: $rewardTitle');
+      print('🔔 [NotificationService] Rewarder ID: $rewarderId');
+      
+      final notification = AppNotification(
+        id: _uuid.v4(),
+        userId: rewarderId,
+        betId: betId,
+        type: NotificationType.rewardToFulfill,
+        status: NotificationStatus.sent,
+        title: 'Reward to Fulfill!',
+        body: 'Time to fulfill your reward "$rewardTitle" for the bet "$challengeText"',
+        scheduledAt: DateTime.now().toUtc(),
+        createdAt: DateTime.now().toUtc(),
+        sentAt: DateTime.now().toUtc(),
+      );
+
+      // Save to repository
+      await _repository.createNotification(notification);
+
+      // Show immediate local notification
+      await _showImmediateNotification(notification);
+    } catch (e) {
+      print('❌ [NotificationService] Error creating reward to fulfill notification: $e');
+      throw AppError.state('Failed to create reward to fulfill notification: $e');
+    }
+  }
+
+  /// Create a notification for rewarded to confirm a reward
+  Future<void> createRewardFulfilledNotification({
+    required String betId,
+    required String rewardTitle,
+    required String rewardedId,
+    required String rewarderId,
+  }) async {
+    try {
+      print('🔔 [NotificationService] Creating reward fulfilled notification');
+      print('🔔 [NotificationService] Bet ID: $betId');
+      print('🔔 [NotificationService] Reward title: $rewardTitle');
+      print('🔔 [NotificationService] Rewarded ID: $rewardedId');
+      print('🔔 [NotificationService] Rewarder ID: $rewarderId');
+      
+      // Get the rewarder's display name for the notification
+      String rewarderName = 'Someone';
+      if (_userRepository != null) {
+        try {
+          final user = await _userRepository.getUser(rewarderId);
+          if (user != null && user.displayName != null && user.displayName!.isNotEmpty) {
+            rewarderName = user.displayName!;
+          }
+        } catch (e) {
+          print('🔔 [NotificationService] Warning: Failed to get rewarder name: $e');
+          // Fall back to "Someone" if we can't get the user name
+        }
+      }
+      
+      final notification = AppNotification(
+        id: _uuid.v4(),
+        userId: rewardedId,
+        betId: betId,
+        type: NotificationType.rewardFulfilled,
+        status: NotificationStatus.sent,
+        title: 'Reward Fulfilled!',
+        body: '$rewarderName has fulfilled your reward "$rewardTitle". Tap to confirm receipt!',
+        scheduledAt: DateTime.now().toUtc(),
+        createdAt: DateTime.now().toUtc(),
+        sentAt: DateTime.now().toUtc(),
+      );
+
+      // Save to repository
+      await _repository.createNotification(notification);
+
+      // Show immediate local notification
+      await _showImmediateNotification(notification);
+    } catch (e) {
+      print('❌ [NotificationService] Error creating reward fulfilled notification: $e');
+      throw AppError.state('Failed to create reward fulfilled notification: $e');
+    }
   }
 } 
