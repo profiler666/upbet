@@ -76,6 +76,74 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
+/// A karma points badge widget
+class KarmaPointsBadge extends StatelessWidget {
+  final int karmaPoints;
+  final double size;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
+
+  const KarmaPointsBadge({
+    super.key,
+    required this.karmaPoints,
+    this.size = 20.0,
+    this.backgroundColor,
+    this.foregroundColor,
+  });
+
+  /// Format karma points for display
+  String _formatKarmaPoints(int points) {
+    if (points < 1000) {
+      return points.toString();
+    } else if (points < 10000) {
+      return '${(points / 1000).toStringAsFixed(1)}K';
+    } else {
+      return '${(points / 1000).round()}K';
+    }
+  }
+
+  /// Get the appropriate font size based on the formatted text length
+  double _getFontSize(String text) {
+    if (text.length <= 2) {
+      return size * 0.4; // Normal size for 0-99
+    } else if (text.length <= 3) {
+      return size * 0.35; // Slightly smaller for 100-999
+    } else {
+      return size * 0.3; // Smaller for 1K, 5K, etc.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final formattedText = _formatKarmaPoints(karmaPoints);
+    final fontSize = _getFontSize(formattedText);
+    
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: backgroundColor ?? theme.colorScheme.tertiary,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: theme.colorScheme.surface,
+          width: 1.5,
+        ),
+      ),
+      child: Center(
+        child: Text(
+          formattedText,
+          style: TextStyle(
+            color: foregroundColor ?? theme.colorScheme.onTertiary,
+            fontSize: fontSize,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// An avatar widget with optional badge
 class BetPotAvatar extends StatelessWidget {
   final String? imageUrl;
@@ -84,6 +152,7 @@ class BetPotAvatar extends StatelessWidget {
   final Color? backgroundColor;
   final Color? foregroundColor;
   final Widget? badge;
+  final int? karmaPoints;
 
   const BetPotAvatar({
     super.key,
@@ -93,6 +162,7 @@ class BetPotAvatar extends StatelessWidget {
     this.backgroundColor,
     this.foregroundColor,
     this.badge,
+    this.karmaPoints,
   }) : assert(imageUrl != null || initials != null);
 
   @override
@@ -113,7 +183,12 @@ class BetPotAvatar extends StatelessWidget {
           : null,
     );
 
-    if (badge == null) return avatar;
+    // Use karma points badge if provided and no custom badge
+    final effectiveBadge = badge ?? (karmaPoints != null 
+        ? KarmaPointsBadge(karmaPoints: karmaPoints!)
+        : null);
+
+    if (effectiveBadge == null) return avatar;
 
     return Stack(
       children: [
@@ -121,7 +196,7 @@ class BetPotAvatar extends StatelessWidget {
         Positioned(
           right: 0,
           bottom: 0,
-          child: badge!,
+          child: effectiveBadge,
         ),
       ],
     );
@@ -199,7 +274,7 @@ class BetPotProgressBar extends StatelessWidget {
           borderRadius: borderRadius ?? BorderRadius.circular(height / 2),
           child: LinearProgressIndicator(
             value: progress,
-            backgroundColor: backgroundColor ?? theme.colorScheme.surfaceVariant,
+            backgroundColor: backgroundColor ?? theme.colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation<Color>(
               progressColor ?? theme.colorScheme.primary,
             ),

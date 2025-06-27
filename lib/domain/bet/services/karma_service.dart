@@ -1,248 +1,334 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
-import '../../../core/utils/error_handling.dart';
 import '../models/reward_fulfillment.dart';
-import '../models/bet.dart';
-import '../repositories/bet_repository.dart';
-import '../../user/repositories/user_repository.dart';
+import '../../notification/models/notification.dart';
 import '../../notification/services/notification_service.dart';
-import '../../notification/providers/notification_provider.dart';
+import '../../user/repositories/user_repository.dart';
+import '../../../core/utils/error_handling.dart';
 
 /// Service for managing karma points and reward fulfillment
 class KarmaService {
-  final BetRepository _betRepository;
+  final FirebaseFirestore _firestore;
+  final NotificationService _notificationService;
   final UserRepository _userRepository;
-  final NotificationService? _notificationService;
-  final NotificationProvider? _notificationProvider;
-  final _uuid = const Uuid();
+  final Uuid _uuid;
 
-  const KarmaService(
-    this._betRepository,
-    this._userRepository, {
-    NotificationService? notificationService,
-    NotificationProvider? notificationProvider,
-  }) : _notificationService = notificationService,
-       _notificationProvider = notificationProvider;
+  KarmaService({
+    required FirebaseFirestore firestore,
+    required NotificationService notificationService,
+    required UserRepository userRepository,
+    Uuid? uuid,
+  }) : _firestore = firestore,
+       _notificationService = notificationService,
+       _userRepository = userRepository,
+       _uuid = uuid ?? const Uuid();
 
   /// Create reward fulfillments when a bet is completed
-  /// This is called by the bet lifecycle service when a bet status changes to completed
   Future<void> createRewardFulfillments(String betId) async {
     try {
-      // Get the bet and all its rewards
-      final bet = await _betRepository.getBet(betId);
-      if (bet == null) {
+      // Get the bet and its rewards
+      final betDoc = await _firestore.collection('bets').doc(betId).get();
+      if (!betDoc.exists) {
         throw AppError.notFound('Bet not found');
       }
 
-      if (bet.status != BetStatus.completed) {
-        throw AppError.state('Can only create fulfillments for completed bets');
+      final betData = betDoc.data()!;
+      final participantId = betData['participantId'] as String?;
+      if (participantId == null) {
+        throw AppError.state('Bet has no participant');
       }
 
-      final rewards = await _betRepository.getRewards(betId).first;
-      
-      // Create fulfillments for all rewards (excluding rewards added by the participant to their own bet)
-      for (final reward in rewards) {
-        // Skip rewards added by the participant to their own bet
-        // This covers the case where someone adds a reward to their own bet
-        if (reward.userId == bet.participantId) {
-          print('🔄 [KarmaService] Skipping fulfillment for reward added by participant to their own bet');
+      // Get all rewards for this bet
+      final rewardsQuery = await _firestore
+          .collection('rewards')
+          .where('betId', isEqualTo: betId)
+          .get();
+
+      final rewards = rewardsQuery.docs;
+      if (rewards.isEmpty) {
+        return; // No rewards to fulfill
+      }
+
+      final batch = _firestore.batch();
+
+      for (final rewardDoc in rewards) {
+        final rewardData = rewardDoc.data();
+        final rewarderId = rewardData['userId'] as String;
+        final rewardTitle = rewardData['title'] as String;
+
+        // Skip if rewarder is the same as participant (no karma earned)
+        if (rewarderId == participantId) {
           continue;
         }
 
-        // Skip rewards added by the creator to their own bet (self-bet)
-        // This covers the case where creator creates a bet for themselves and adds rewards
-        if (bet.creatorId == bet.participantId && reward.userId == bet.creatorId) {
-          print('🔄 [KarmaService] Skipping fulfillment for reward added by creator to their own bet');
-          continue;
-        }
-
-        print('🔄 [KarmaService] Creating fulfillment for reward: ${reward.title} by user: ${reward.userId}');
-        
+        // Create fulfillment record
+        final fulfillmentId = _uuid.v4();
         final fulfillment = RewardFulfillment(
-          id: _uuid.v4(),
+          id: fulfillmentId,
           betId: betId,
-          rewardId: reward.id,
-          rewarderId: reward.userId,
-          rewardedId: bet.participantId!,
-          rewardTitle: reward.title,
+          rewardId: rewardDoc.id,
+          rewarderId: rewarderId,
+          rewardedId: participantId,
+          rewardTitle: rewardTitle,
           status: FulfillmentStatus.pending,
           createdAt: DateTime.now(),
         );
 
-        // Save fulfillment
-        await _betRepository.createRewardFulfillment(fulfillment);
+        batch.set(
+          _firestore.collection('reward_fulfillments').doc(fulfillmentId),
+          fulfillment.toFirestore(),
+        );
 
-        // Create notification for the rewarder
-        await _createRewardToFulfillNotification(fulfillment, bet);
+        // Create notification for rewarder to fulfill
+        await _notificationService.createRewardToFulfillNotification(
+          betId: betId,
+          rewardTitle: rewardTitle,
+          rewarderId: rewarderId,
+          challengeText: betData['challengeText'] as String? ?? 'Unknown Challenge',
+          fulfillmentId: fulfillmentId,
+        );
+
+        // Create notification for rewarded to confirm
+        await _notificationService.createRewardFulfilledNotification(
+          betId: betId,
+          rewardTitle: rewardTitle,
+          rewardedId: participantId,
+          rewarderId: rewarderId,
+          fulfillmentId: fulfillmentId,
+        );
       }
+
+      // Commit batch
+      await batch.commit();
+
     } catch (e) {
-      throw AppError.state('Failed to create reward fulfillments: $e');
+      if (e is AppError) rethrow;
+      throw AppError.network('Failed to create reward fulfillments: $e');
     }
   }
 
   /// Mark a reward as fulfilled by the rewarder
   Future<void> markRewardAsFulfilled(String fulfillmentId, String rewarderId) async {
     try {
-      final fulfillment = await _betRepository.getRewardFulfillment(fulfillmentId);
-      if (fulfillment == null) {
-        throw AppError.notFound('Reward fulfillment not found');
+      final fulfillmentDoc = await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillmentId)
+          .get();
+
+      if (!fulfillmentDoc.exists) {
+        throw AppError.notFound('Fulfillment not found');
       }
 
+      final fulfillment = RewardFulfillment.fromFirestore(fulfillmentDoc);
+
+      // Validate that the user is the rewarder
       if (fulfillment.rewarderId != rewarderId) {
-        throw AppError.permission('Only the rewarder can mark the reward as fulfilled');
+        throw AppError.permission('Only the rewarder can mark as fulfilled');
       }
 
-      if (!fulfillment.canBeFulfilled) {
-        throw AppError.state('Reward cannot be fulfilled in its current status');
+      // Check if already fulfilled
+      if (fulfillment.status != FulfillmentStatus.pending) {
+        throw AppError.state('Reward already fulfilled or processed');
       }
 
+      // Update fulfillment status
       final updatedFulfillment = fulfillment.copyWith(
         status: FulfillmentStatus.fulfilled,
         fulfilledAt: DateTime.now(),
       );
 
-      await _betRepository.updateRewardFulfillment(updatedFulfillment);
+      await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillmentId)
+          .update(updatedFulfillment.toFirestore());
 
-      // Create notification for the rewarded
-      await _createRewardFulfilledNotification(updatedFulfillment);
+      // Update notification for rewarded user
+      await _notificationService.updateNotificationStatus(
+        fulfillmentId,
+        NotificationStatus.sent,
+      );
+
     } catch (e) {
-      throw AppError.state('Failed to mark reward as fulfilled: $e');
+      if (e is AppError) rethrow;
+      throw AppError.network('Failed to mark reward as fulfilled: $e');
     }
   }
 
-  /// Confirm a reward as received by the rewarded
+  /// Confirm reward received by the rewarded user
   Future<void> confirmRewardReceived(String fulfillmentId, String rewardedId) async {
     try {
-      final fulfillment = await _betRepository.getRewardFulfillment(fulfillmentId);
-      if (fulfillment == null) {
-        throw AppError.notFound('Reward fulfillment not found');
+      final fulfillmentDoc = await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillmentId)
+          .get();
+
+      if (!fulfillmentDoc.exists) {
+        throw AppError.notFound('Fulfillment not found');
       }
 
+      final fulfillment = RewardFulfillment.fromFirestore(fulfillmentDoc);
+
+      // Validate that the user is the rewarded
       if (fulfillment.rewardedId != rewardedId) {
-        throw AppError.permission('Only the rewarded can confirm receipt');
+        throw AppError.permission('Only the rewarded user can confirm receipt');
       }
 
-      if (!fulfillment.canBeConfirmed) {
-        throw AppError.state('Reward cannot be confirmed in its current status');
+      // Check if already confirmed
+      if (fulfillment.status == FulfillmentStatus.confirmed) {
+        throw AppError.state('Reward already confirmed');
       }
 
+      // Check if reward was fulfilled first
+      if (fulfillment.status != FulfillmentStatus.fulfilled) {
+        throw AppError.state('Reward must be fulfilled before confirmation');
+      }
+
+      // Update fulfillment status
       final updatedFulfillment = fulfillment.copyWith(
         status: FulfillmentStatus.confirmed,
         confirmedAt: DateTime.now(),
       );
 
-      await _betRepository.updateRewardFulfillment(updatedFulfillment);
+      await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillmentId)
+          .update(updatedFulfillment.toFirestore());
 
-      // Award karma point to the rewarder
-      await _awardKarmaPoint(fulfillment.rewarderId);
+      // Award karma points to rewarder (if not the same user)
+      if (fulfillment.rewarderId != fulfillment.rewardedId) {
+        await _awardKarmaPoints(fulfillment.rewarderId);
+        
+        // Send notification to rewarder about karma earned
+        await _notificationService.createKarmaEarnedNotification(
+          userId: fulfillment.rewarderId,
+          rewardTitle: fulfillment.rewardTitle,
+          rewarderName: 'You', // The rewarder is earning karma for themselves
+        );
+      }
+
+      // Update notification status
+      await _notificationService.updateNotificationStatus(
+        fulfillmentId,
+        NotificationStatus.read,
+      );
+
     } catch (e) {
-      throw AppError.state('Failed to confirm reward receipt: $e');
+      if (e is AppError) rethrow;
+      throw AppError.network('Failed to confirm reward receipt: $e');
     }
   }
 
   /// Cancel reward fulfillments when a bet fails
   Future<void> cancelRewardFulfillments(String betId) async {
     try {
-      final fulfillments = await _betRepository.getRewardFulfillments(betId).first;
-      
-      for (final fulfillment in fulfillments) {
-        if (fulfillment.status == FulfillmentStatus.pending) {
-          final updatedFulfillment = fulfillment.copyWith(
-            status: FulfillmentStatus.cancelled,
-            cancelledAt: DateTime.now(),
-          );
-          await _betRepository.updateRewardFulfillment(updatedFulfillment);
-        }
+      final fulfillmentsQuery = await _firestore
+          .collection('reward_fulfillments')
+          .where('betId', isEqualTo: betId)
+          .where('status', whereIn: ['pending', 'fulfilled'])
+          .get();
+
+      if (fulfillmentsQuery.docs.isEmpty) {
+        return; // No fulfillments to cancel
       }
+
+      final batch = _firestore.batch();
+      final now = DateTime.now();
+
+      for (final doc in fulfillmentsQuery.docs) {
+        final fulfillment = RewardFulfillment.fromFirestore(doc);
+        final updatedFulfillment = fulfillment.copyWith(
+          status: FulfillmentStatus.cancelled,
+          cancelledAt: now,
+        );
+
+        batch.update(doc.reference, updatedFulfillment.toFirestore());
+      }
+
+      await batch.commit();
+
     } catch (e) {
-      throw AppError.state('Failed to cancel reward fulfillments: $e');
+      if (e is AppError) rethrow;
+      throw AppError.network('Failed to cancel reward fulfillments: $e');
     }
   }
 
   /// Get pending fulfillments for a user (rewards they need to fulfill)
   Future<List<RewardFulfillment>> getPendingFulfillments(String userId) async {
     try {
-      final fulfillments = await _betRepository.getRewardFulfillmentsByRewarder(userId).first;
-      return fulfillments.where((f) => f.status == FulfillmentStatus.pending).toList();
+      final query = await _firestore
+          .collection('reward_fulfillments')
+          .where('rewarderId', isEqualTo: userId)
+          .where('status', isEqualTo: 'pending')
+          .orderBy('createdAt', descending: true)
+          .get();
+
+      return query.docs
+          .map((doc) => RewardFulfillment.fromFirestore(doc))
+          .toList();
+
     } catch (e) {
+      if (e is AppError) rethrow;
       throw AppError.network('Failed to get pending fulfillments: $e');
     }
   }
 
-  /// Get fulfillments waiting for confirmation by a user (rewards they need to confirm)
+  /// Get fulfillments to confirm for a user (rewards they need to confirm receipt)
   Future<List<RewardFulfillment>> getFulfillmentsToConfirm(String userId) async {
     try {
-      final fulfillments = await _betRepository.getRewardFulfillmentsByRewarded(userId).first;
-      return fulfillments.where((f) => f.status == FulfillmentStatus.fulfilled).toList();
+      final query = await _firestore
+          .collection('reward_fulfillments')
+          .where('rewardedId', isEqualTo: userId)
+          .where('status', isEqualTo: 'fulfilled')
+          .orderBy('fulfilledAt', descending: true)
+          .get();
+
+      return query.docs
+          .map((doc) => RewardFulfillment.fromFirestore(doc))
+          .toList();
+
     } catch (e) {
+      if (e is AppError) rethrow;
       throw AppError.network('Failed to get fulfillments to confirm: $e');
     }
   }
 
-  /// Award a karma point to a user
-  Future<void> _awardKarmaPoint(String userId) async {
-    try {
-      final user = await _userRepository.getUser(userId);
-      if (user == null) {
-        throw AppError.notFound('User not found');
+  /// Award karma points to a user with retry logic
+  Future<void> _awardKarmaPoints(String userId) async {
+    const maxRetries = 3;
+    const retryDelay = Duration(seconds: 1);
+
+    for (int attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        // Get current user
+        final user = await _userRepository.getUser(userId);
+        if (user == null) {
+          throw AppError.notFound('User not found');
+        }
+
+        // Calculate new karma points (capped at 9999)
+        final currentKarma = user.karmaPoints;
+        final newKarma = (currentKarma + 1).clamp(0, 9999);
+
+        // Update user karma points
+        await _userRepository.updateUser(
+          userId,
+          displayName: null,
+          photoUrl: null,
+          karmaPoints: newKarma,
+        );
+
+        return; // Success, exit retry loop
+
+      } catch (e) {
+        if (attempt == maxRetries) {
+          // Final attempt failed
+          if (e is AppError) rethrow;
+          throw AppError.network('Failed to award karma points after $maxRetries attempts: $e');
+        }
+
+        // Wait before retry
+        await Future.delayed(retryDelay * attempt);
       }
-
-      // Cap karma points at 9999
-      final newKarmaPoints = (user.karmaPoints + 1).clamp(0, 9999);
-      
-      final updatedUser = user.copyWith(
-        karmaPoints: newKarmaPoints,
-        updatedAt: DateTime.now(),
-      );
-
-      await _userRepository.updateUser(
-        userId,
-        displayName: updatedUser.displayName,
-        photoUrl: updatedUser.photoUrl,
-        karmaPoints: newKarmaPoints,
-      );
-    } catch (e) {
-      throw AppError.state('Failed to award karma point: $e');
-    }
-  }
-
-  /// Create notification for rewarder to fulfill a reward
-  Future<void> _createRewardToFulfillNotification(
-    RewardFulfillment fulfillment,
-    Bet bet,
-  ) async {
-    if (_notificationService == null) return;
-
-    try {
-      await _notificationService.createRewardToFulfillNotification(
-        betId: fulfillment.betId,
-        rewardTitle: fulfillment.rewardTitle,
-        rewarderId: fulfillment.rewarderId,
-        challengeText: bet.challengeText,
-        fulfillmentId: fulfillment.id,
-      );
-    } catch (e) {
-      // Don't fail the fulfillment creation if notification fails
-      print('Warning: Failed to create reward to fulfill notification: $e');
-    }
-  }
-
-  /// Create notification for rewarded to confirm a reward
-  Future<void> _createRewardFulfilledNotification(
-    RewardFulfillment fulfillment,
-  ) async {
-    if (_notificationService == null) return;
-
-    try {
-      await _notificationService.createRewardFulfilledNotification(
-        betId: fulfillment.betId,
-        rewardTitle: fulfillment.rewardTitle,
-        rewardedId: fulfillment.rewardedId,
-        rewarderId: fulfillment.rewarderId,
-        fulfillmentId: fulfillment.id,
-      );
-    } catch (e) {
-      // Don't fail the fulfillment if notification fails
-      print('Warning: Failed to create reward fulfilled notification: $e');
     }
   }
 } 

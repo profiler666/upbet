@@ -4,6 +4,7 @@ import 'package:betpot/domain/user/models/user.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/features/view_progress/presentation/widgets/bet_list.dart';
+import 'package:betpot/presentation/shared/common.dart';
 
 /// Screen that displays the user's profile and their active bets
 class ProfileScreen extends StatelessWidget {
@@ -93,17 +94,40 @@ class ProfileScreen extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Row(
                         children: [
-                          Text(
-                            user.displayName ?? user.username,
-                            style: Theme.of(context).textTheme.headlineSmall,
+                          BetPotAvatar(
+                            imageUrl: user.photoUrl,
+                            initials: user.displayNameOrUsername.substring(0, 1).toUpperCase(),
+                            size: 60,
+                            karmaPoints: user.karmaPoints,
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            '@${user.username}',
-                            style: Theme.of(context).textTheme.bodyMedium,
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  user.displayNameOrUsername,
+                                  style: Theme.of(context).textTheme.headlineSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '@${user.username}',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Karma Points: ${user.karmaPoints}',
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context).colorScheme.tertiary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

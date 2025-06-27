@@ -167,10 +167,9 @@ void main() async {
     );
     
     final karmaService = KarmaService(
-      betRepository,
-      userRepository,
+      firestore: firestore,
       notificationService: notificationService,
-      notificationProvider: notificationProvider,
+      userRepository: userRepository,
     );
     
     final betService = BetLifecycleService(

@@ -5,7 +5,7 @@ enum NotificationType {
   /// Check-in reminder
   checkInReminder,
   
-  /// Reward added by another user
+  /// Reward added by another user (ephemeral)
   rewardAdded,
 
   /// Reward needs to be fulfilled by the rewarder
@@ -13,6 +13,9 @@ enum NotificationType {
 
   /// Reward has been fulfilled and needs confirmation by the rewarded
   rewardFulfilled,
+
+  /// Karma point earned (ephemeral)
+  karmaEarned,
 }
 
 /// Status of notification
@@ -28,6 +31,9 @@ enum NotificationStatus {
 
   /// Notification has been dismissed
   dismissed,
+
+  /// Notification has expired (ephemeral notifications only)
+  expired,
 }
 
 /// Represents a notification in the app
@@ -68,6 +74,9 @@ class AppNotification {
   /// When the notification was dismissed (if dismissed)
   final DateTime? dismissedAt;
 
+  /// When the notification expires (for ephemeral notifications)
+  final DateTime? expiresAt;
+
   /// Create a new instance of AppNotification
   const AppNotification({
     required this.id,
@@ -82,7 +91,27 @@ class AppNotification {
     required this.createdAt,
     this.sentAt,
     this.dismissedAt,
+    this.expiresAt,
   });
+
+  /// Check if this notification is ephemeral (can be dismissed)
+  bool get isEphemeral {
+    return type == NotificationType.rewardAdded || 
+           type == NotificationType.karmaEarned ||
+           type == NotificationType.checkInReminder;
+  }
+
+  /// Check if this notification requires confirmation
+  bool get requiresConfirmation {
+    return type == NotificationType.rewardToFulfill || 
+           type == NotificationType.rewardFulfilled;
+  }
+
+  /// Check if this notification has expired
+  bool get isExpired {
+    if (expiresAt == null) return false;
+    return DateTime.now().isAfter(expiresAt!);
+  }
 
   /// Create an AppNotification from a Firestore document
   factory AppNotification.fromFirestore(DocumentSnapshot doc) {
@@ -106,6 +135,7 @@ class AppNotification {
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       sentAt: (data['sentAt'] as Timestamp?)?.toDate(),
       dismissedAt: (data['dismissedAt'] as Timestamp?)?.toDate(),
+      expiresAt: (data['expiresAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -123,6 +153,7 @@ class AppNotification {
       'createdAt': Timestamp.fromDate(createdAt),
       'sentAt': sentAt != null ? Timestamp.fromDate(sentAt!) : null,
       'dismissedAt': dismissedAt != null ? Timestamp.fromDate(dismissedAt!) : null,
+      'expiresAt': expiresAt != null ? Timestamp.fromDate(expiresAt!) : null,
     };
   }
 
@@ -140,6 +171,7 @@ class AppNotification {
     DateTime? createdAt,
     DateTime? sentAt,
     DateTime? dismissedAt,
+    DateTime? expiresAt,
   }) {
     return AppNotification(
       id: id ?? this.id,
@@ -154,6 +186,7 @@ class AppNotification {
       createdAt: createdAt ?? this.createdAt,
       sentAt: sentAt ?? this.sentAt,
       dismissedAt: dismissedAt ?? this.dismissedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
     );
   }
 

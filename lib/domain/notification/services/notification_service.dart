@@ -135,7 +135,7 @@ class NotificationService {
     }
   }
 
-  /// Create a reward notification when someone adds a reward to a bet
+  /// Create a reward notification
   Future<void> createRewardNotification({
     required String betId,
     required String rewardTitle,
@@ -171,6 +171,10 @@ class NotificationService {
         }
       }
       
+      // Set expiry for ephemeral notifications (7 days from now)
+      final now = DateTime.now().toUtc();
+      final expiresAt = now.add(const Duration(days: 7));
+      
       final notification = AppNotification(
         id: _uuid.v4(),
         userId: participantUserId,
@@ -179,15 +183,17 @@ class NotificationService {
         status: NotificationStatus.sent, // Send immediately
         title: 'New Reward Added!',
         body: '$addedByUserName added "$rewardTitle" to your bet "$challengeText"',
-        scheduledAt: DateTime.now().toUtc(),
-        createdAt: DateTime.now().toUtc(),
-        sentAt: DateTime.now().toUtc(),
+        scheduledAt: now,
+        createdAt: now,
+        sentAt: now,
+        expiresAt: expiresAt, // Ephemeral notification expires in 7 days
       );
 
       print('🔔 [NotificationService] Created notification object: ${notification.id}');
       print('🔔 [NotificationService] Notification user ID: ${notification.userId}');
       print('🔔 [NotificationService] Notification title: ${notification.title}');
       print('🔔 [NotificationService] Notification body: ${notification.body}');
+      print('🔔 [NotificationService] Notification expires at: ${notification.expiresAt}');
 
       // Save to repository
       await _repository.createNotification(notification);
@@ -481,6 +487,52 @@ class NotificationService {
     } catch (e) {
       print('❌ [NotificationService] Error creating reward fulfilled notification: $e');
       throw AppError.state('Failed to create reward fulfilled notification: $e');
+    }
+  }
+
+  /// Create a karma earned notification (ephemeral)
+  Future<void> createKarmaEarnedNotification({
+    required String userId,
+    required String rewardTitle,
+    required String rewarderName,
+  }) async {
+    try {
+      print('🔔 [NotificationService] Creating karma earned notification');
+      print('🔔 [NotificationService] User ID: $userId');
+      print('🔔 [NotificationService] Reward title: $rewardTitle');
+      print('🔔 [NotificationService] Rewarder name: $rewarderName');
+      
+      // Set expiry for ephemeral notifications (7 days from now)
+      final now = DateTime.now().toUtc();
+      final expiresAt = now.add(const Duration(days: 7));
+      
+      final notification = AppNotification(
+        id: _uuid.v4(),
+        userId: userId,
+        betId: '', // Not associated with a specific bet
+        type: NotificationType.karmaEarned,
+        status: NotificationStatus.sent,
+        title: 'Karma Point Earned!',
+        body: 'You earned 1 karma point for confirming receipt of "$rewardTitle" from $rewarderName',
+        scheduledAt: now,
+        createdAt: now,
+        sentAt: now,
+        expiresAt: expiresAt, // Ephemeral notification expires in 7 days
+      );
+
+      print('🔔 [NotificationService] Created karma notification: ${notification.id}');
+      print('🔔 [NotificationService] Notification expires at: ${notification.expiresAt}');
+
+      // Save to repository
+      await _repository.createNotification(notification);
+      print('🔔 [NotificationService] Karma notification saved to repository');
+
+      // Show immediate local notification
+      await _showImmediateNotification(notification);
+      print('🔔 [NotificationService] Karma notification shown');
+    } catch (e) {
+      print('❌ [NotificationService] Error creating karma notification: $e');
+      // Don't throw - karma notifications are not critical
     }
   }
 } 

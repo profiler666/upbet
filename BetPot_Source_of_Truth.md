@@ -1983,19 +1983,31 @@ BetPot includes a Karma Points system that rewards users for fulfilling rewards 
 1. **Earning Karma Points:**
    - Users earn 1 karma point (KP) for each reward they fulfill for another user
    - Karma points are only awarded when the rewarded user confirms they received the reward
+   - Karma points are NOT awarded when the rewarder marks the reward as fulfilled
+   - Karma points are only earned by users other than the bet participant (the rewarded user)
+   - If a participant adds a reward to their own bet, they won't earn karma points
+   - If a bet fails, no rewards need to be fulfilled, so no karma points are earned
    - Maximum karma points: 9999 per user
+   - Minimum karma points: 0
+   - If users were created before the karma system and karma value is null, null becomes 0
+   - Karma points are not meant to decrease or be lost
+   - No karma point expiration
 
 2. **Reward Fulfillment Flow:**
    - When a bet is completed, all rewarders (users who added rewards) are notified
    - Rewarders must mark their rewards as "fulfilled" 
    - The rewarded user (bet participant) must confirm they received the reward
    - Only after confirmation does the rewarder earn 1 karma point
+   - When a participant user completes a bet, they receive a notification for every reward in the pot asking to confirm receipt
+   - Meanwhile, other users who added rewards to that pot receive 1 notification per reward they added asking them to fulfill the specific reward
 
 3. **Key Rules:**
    - Users cannot earn karma from rewards they added to their own bets
    - If a bet fails, no rewards need to be fulfilled
    - If a rewarded user never confirms, the rewarder loses their chance to earn karma
    - Karma points are permanent and cumulative
+   - It should not be possible to confirm the same reward multiple times
+   - Users who added rewards to their own bets should not receive notifications about those in the first place
 
 ### Data Models
 
@@ -2003,6 +2015,7 @@ BetPot includes a Karma Points system that rewards users for fulfilling rewards 
 The `User` model now includes:
 ```dart
 /// Karma points earned from fulfilled rewards (default: 0, max: 9999)
+/// If null (users created before karma system), treat as 0
 final int karmaPoints;
 ```
 
@@ -2040,9 +2053,10 @@ The notification system includes new types for reward fulfillment:
 ```dart
 enum NotificationType {
   checkInReminder,
-  rewardAdded,
+  rewardAdded,        // Ephemeral notification
   rewardToFulfill,    // For rewarder to fulfill
   rewardFulfilled,    // For rewarded to confirm
+  karmaEarned,        // Ephemeral notification for rewarded user
 }
 ```
 
@@ -2079,14 +2093,15 @@ Future<User> updateUser(
 
 #### Karma Display
 Karma points are displayed:
-- In the profile screen next to the user's avatar
-- In friend lists next to friend avatars
-- Format: "KP: 42" or similar
+- On user avatars (bottom-right corner) as a simple total
+- Updates as soon as possible but optimized for data consumption
+- Simple total display only, no history or transaction logs
 
 #### Notification Integration
 - Rewarders receive "Reward to Fulfill!" notifications
 - Rewarded users receive "Reward Fulfilled!" notifications
 - Both include action buttons for fulfillment/confirmation
+- Rewarders are notified when the rewarded confirms their reward (which makes the rewarder earn karma)
 
 ### Database Collections
 
@@ -2110,6 +2125,8 @@ The karma system includes robust error handling:
 - Network failures don't break bet completion
 - Invalid operations throw appropriate `AppError` types
 - Graceful degradation when karma service is unavailable
+- Basic retry system for failed karma point updates
+- Data consistency through atomic operations where possible
 
 ### Future Enhancements
 

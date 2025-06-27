@@ -30,11 +30,73 @@ class FirestoreNotificationRepository implements NotificationRepository {
           .orderBy('createdAt', descending: true)
           .get();
 
-      return snapshot.docs
+      final notifications = snapshot.docs
           .map((doc) => AppNotification.fromFirestore(doc))
           .toList();
+
+      // Filter out expired notifications
+      final now = DateTime.now();
+      final validNotifications = notifications.where((notification) {
+        if (notification.expiresAt == null) return true;
+        return now.isBefore(notification.expiresAt!);
+      }).toList();
+
+      // If we filtered out expired notifications, mark them as expired in the database
+      final expiredNotifications = notifications.where((notification) {
+        if (notification.expiresAt == null) return false;
+        return now.isAfter(notification.expiresAt!);
+      }).toList();
+
+      if (expiredNotifications.isNotEmpty) {
+        await _markNotificationsAsExpired(expiredNotifications.map((n) => n.id).toList());
+      }
+
+      return validNotifications;
     } catch (e) {
       throw AppError.network('Failed to get user notifications: $e');
+    }
+  }
+
+  /// Mark notifications as expired
+  Future<void> _markNotificationsAsExpired(List<String> notificationIds) async {
+    try {
+      final batch = _firestore.batch();
+      for (final id in notificationIds) {
+        batch.update(_notifications.doc(id), {
+          'status': NotificationStatus.expired.toString().split('.').last,
+        });
+      }
+      await batch.commit();
+    } catch (e) {
+      // Don't throw - this is cleanup, not critical
+      print('Warning: Failed to mark notifications as expired: $e');
+    }
+  }
+
+  /// Clean up expired notifications (called periodically)
+  Future<void> cleanupExpiredNotifications() async {
+    try {
+      final now = DateTime.now();
+      final snapshot = await _notifications
+          .where('expiresAt', isLessThan: now)
+          .where('status', whereIn: [
+            NotificationStatus.sent.toString().split('.').last,
+            NotificationStatus.read.toString().split('.').last,
+          ])
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        final batch = _firestore.batch();
+        for (final doc in snapshot.docs) {
+          batch.update(doc.reference, {
+            'status': NotificationStatus.expired.toString().split('.').last,
+          });
+        }
+        await batch.commit();
+        print('Cleaned up ${snapshot.docs.length} expired notifications');
+      }
+    } catch (e) {
+      print('Warning: Failed to cleanup expired notifications: $e');
     }
   }
 

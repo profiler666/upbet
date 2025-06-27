@@ -5,6 +5,7 @@ import '../../../domain/bet/models/bet.dart';
 import '../../../domain/bet/repositories/bet_repository.dart';
 import '../../../domain/bet/services/reward_service.dart';
 import 'widgets/friend_bet_card.dart';
+import '../../shared/common.dart';
 
 class FriendsScreen extends StatefulWidget {
   final String userId;
@@ -151,15 +152,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
                     icon: const Icon(Icons.arrow_back),
                     onPressed: _onBackPressed,
                   ),
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundImage: _selectedFriend!.photoUrl != null
-                        ? NetworkImage(_selectedFriend!.photoUrl!)
-                        : null,
-                    child: _selectedFriend!.photoUrl == null && 
-                           _selectedFriend!.displayName?.isNotEmpty == true
-                        ? Text(_selectedFriend!.displayName![0].toUpperCase())
-                        : null,
+                  BetPotAvatar(
+                    imageUrl: _selectedFriend!.photoUrl,
+                    initials: _selectedFriend!.displayNameOrUsername.substring(0, 1).toUpperCase(),
+                    size: 40,
+                    karmaPoints: _selectedFriend!.karmaPoints,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -167,7 +164,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _selectedFriend!.displayName ?? '',
+                          _selectedFriend!.displayNameOrUsername,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -348,7 +345,6 @@ class _FriendsScreenState extends State<FriendsScreen> {
   Widget _buildFriendCard(User friend) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final activeCount = _activeBetCounts[friend.id] ?? 0;
     
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -359,42 +355,12 @@ class _FriendsScreenState extends State<FriendsScreen> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              // Avatar with progress indicator
-              Stack(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundImage: friend.photoUrl != null
-                        ? NetworkImage(friend.photoUrl!)
-                        : null,
-                    child: friend.photoUrl == null && friend.displayName?.isNotEmpty == true
-                        ? Text(friend.displayName![0].toUpperCase())
-                        : null,
-                  ),
-                  if (activeCount > 0)
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: colorScheme.surface,
-                            width: 2,
-                          ),
-                        ),
-                        child: Text(
-                          activeCount.toString(),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+              // Avatar with karma points
+              BetPotAvatar(
+                imageUrl: friend.photoUrl,
+                initials: friend.displayNameOrUsername.substring(0, 1).toUpperCase(),
+                size: 48,
+                karmaPoints: friend.karmaPoints,
               ),
               const SizedBox(width: 16),
               
@@ -403,52 +369,11 @@ class _FriendsScreenState extends State<FriendsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            friend.displayName ?? '',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (friend.karmaPoints > 0) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: Colors.amber.withValues(alpha: 0.3),
-                                width: 1,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.star,
-                                  size: 12,
-                                  color: Colors.amber[700],
-                                ),
-                                const SizedBox(width: 2),
-                                Text(
-                                  friend.karmaPoints.toString(),
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: Colors.amber[700],
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
+                    Text(
+                      friend.displayNameOrUsername,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     Text(
                       '@${friend.username}',

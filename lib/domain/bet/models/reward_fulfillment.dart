@@ -2,16 +2,16 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Status of reward fulfillment
 enum FulfillmentStatus {
-  /// Reward needs to be fulfilled by the rewarder
+  /// Reward needs to be fulfilled by rewarder
   pending,
 
-  /// Reward has been marked as fulfilled by the rewarder
+  /// Reward has been marked as fulfilled by rewarder
   fulfilled,
 
-  /// Reward has been confirmed as received by the rewarded
+  /// Reward has been confirmed as received by rewarded
   confirmed,
 
-  /// Reward fulfillment was cancelled (bet failed, etc.)
+  /// Reward fulfillment was cancelled (bet failed)
   cancelled,
 }
 
@@ -38,16 +38,16 @@ class RewardFulfillment {
   /// Current status of the fulfillment
   final FulfillmentStatus status;
 
-  /// When the fulfillment was created (when bet was completed)
+  /// When the fulfillment was created
   final DateTime createdAt;
 
-  /// When the reward was marked as fulfilled by the rewarder
+  /// When the reward was marked as fulfilled by rewarder
   final DateTime? fulfilledAt;
 
-  /// When the reward was confirmed as received by the rewarded
+  /// When the reward was confirmed as received by rewarded
   final DateTime? confirmedAt;
 
-  /// When the fulfillment was cancelled (if applicable)
+  /// When the fulfillment was cancelled (bet failed)
   final DateTime? cancelledAt;
 
   /// Create a new instance of RewardFulfillment
@@ -68,18 +68,18 @@ class RewardFulfillment {
   /// Create a RewardFulfillment from a Firestore document
   factory RewardFulfillment.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
-    
     return RewardFulfillment(
       id: doc.id,
-      betId: data['betId'] as String,
-      rewardId: data['rewardId'] as String,
-      rewarderId: data['rewarderId'] as String,
-      rewardedId: data['rewardedId'] as String,
-      rewardTitle: data['rewardTitle'] as String,
+      betId: data['betId'] as String? ?? '',
+      rewardId: data['rewardId'] as String? ?? '',
+      rewarderId: data['rewarderId'] as String? ?? '',
+      rewardedId: data['rewardedId'] as String? ?? '',
+      rewardTitle: data['rewardTitle'] as String? ?? '',
       status: FulfillmentStatus.values.firstWhere(
-        (e) => e.name == data['status'],
+        (e) => e.toString().split('.').last == data['status'],
+        orElse: () => FulfillmentStatus.pending,
       ),
-      createdAt: (data['createdAt'] as Timestamp).toDate(),
+      createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       fulfilledAt: (data['fulfilledAt'] as Timestamp?)?.toDate(),
       confirmedAt: (data['confirmedAt'] as Timestamp?)?.toDate(),
       cancelledAt: (data['cancelledAt'] as Timestamp?)?.toDate(),
@@ -94,15 +94,15 @@ class RewardFulfillment {
       'rewarderId': rewarderId,
       'rewardedId': rewardedId,
       'rewardTitle': rewardTitle,
-      'status': status.name,
+      'status': status.toString().split('.').last,
       'createdAt': Timestamp.fromDate(createdAt),
-      if (fulfilledAt != null) 'fulfilledAt': Timestamp.fromDate(fulfilledAt!),
-      if (confirmedAt != null) 'confirmedAt': Timestamp.fromDate(confirmedAt!),
-      if (cancelledAt != null) 'cancelledAt': Timestamp.fromDate(cancelledAt!),
+      'fulfilledAt': fulfilledAt != null ? Timestamp.fromDate(fulfilledAt!) : null,
+      'confirmedAt': confirmedAt != null ? Timestamp.fromDate(confirmedAt!) : null,
+      'cancelledAt': cancelledAt != null ? Timestamp.fromDate(cancelledAt!) : null,
     };
   }
 
-  /// Create a copy of this RewardFulfillment with some fields replaced
+  /// Create a copy of this fulfillment with some fields replaced
   RewardFulfillment copyWith({
     String? id,
     String? betId,
@@ -131,44 +131,23 @@ class RewardFulfillment {
     );
   }
 
-  /// Check if the fulfillment is in a final state (confirmed or cancelled)
-  bool get isFinalized => status == FulfillmentStatus.confirmed || 
-                         status == FulfillmentStatus.cancelled;
+  /// Check if this fulfillment is completed (confirmed)
+  bool get isCompleted => status == FulfillmentStatus.confirmed;
 
-  /// Check if the rewarder can still fulfill this reward
-  bool get canBeFulfilled => status == FulfillmentStatus.pending;
+  /// Check if this fulfillment is cancelled
+  bool get isCancelled => status == FulfillmentStatus.cancelled;
 
-  /// Check if the rewarded can confirm this reward
-  bool get canBeConfirmed => status == FulfillmentStatus.fulfilled;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RewardFulfillment &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          betId == other.betId &&
-          rewardId == other.rewardId &&
-          rewarderId == other.rewarderId &&
-          rewardedId == other.rewardedId &&
-          rewardTitle == other.rewardTitle &&
-          status == other.status &&
-          createdAt == other.createdAt &&
-          fulfilledAt == other.fulfilledAt &&
-          confirmedAt == other.confirmedAt &&
-          cancelledAt == other.cancelledAt;
+  /// Check if the rewarder can earn karma from this fulfillment
+  bool get canEarnKarma => 
+      isCompleted && 
+      rewarderId != rewardedId; // Rewarder cannot earn karma from their own rewards
 
   @override
-  int get hashCode =>
-      id.hashCode ^
-      betId.hashCode ^
-      rewardId.hashCode ^
-      rewarderId.hashCode ^
-      rewardedId.hashCode ^
-      rewardTitle.hashCode ^
-      status.hashCode ^
-      createdAt.hashCode ^
-      fulfilledAt.hashCode ^
-      confirmedAt.hashCode ^
-      cancelledAt.hashCode;
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is RewardFulfillment && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
 } 

@@ -369,10 +369,17 @@ class _NotificationTile extends StatelessWidget {
                   
                   // Dismiss button
                   IconButton(
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: () => onDismiss(notification.id),
+                    icon: Icon(
+                      notification.requiresConfirmation ? Icons.check_circle : Icons.close,
+                      size: 16,
+                    ),
+                    onPressed: () => notification.requiresConfirmation 
+                        ? _handleConfirmation(context, notification)
+                        : onDismiss(notification.id),
                     style: IconButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                      foregroundColor: notification.requiresConfirmation
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                       padding: const EdgeInsets.all(4),
                       minimumSize: const Size(24, 24),
                     ),
@@ -393,16 +400,6 @@ class _NotificationTile extends StatelessWidget {
                   ),
                 ),
               ],
-              
-              // Action buttons for reward fulfillment notifications
-              if (notification.type == NotificationType.rewardToFulfill ||
-                  notification.type == NotificationType.rewardFulfilled) ...[
-                const SizedBox(height: 12),
-                _ActionButton(
-                  notification: notification,
-                  userId: userId,
-                ),
-              ],
             ],
           ),
         ),
@@ -420,6 +417,8 @@ class _NotificationTile extends StatelessWidget {
         return Colors.blue;
       case NotificationType.rewardFulfilled:
         return Colors.purple;
+      case NotificationType.karmaEarned:
+        return Colors.green;
     }
   }
 
@@ -433,6 +432,8 @@ class _NotificationTile extends StatelessWidget {
         return Icons.task_alt;
       case NotificationType.rewardFulfilled:
         return Icons.check_circle;
+      case NotificationType.karmaEarned:
+        return Icons.star;
     }
   }
 
@@ -452,106 +453,8 @@ class _NotificationTile extends StatelessWidget {
       return '${(difference.inDays / 7).floor()}w ago';
     }
   }
-}
 
-/// Action button widget for reward fulfillment notifications
-class _ActionButton extends StatelessWidget {
-  final AppNotification notification;
-  final String userId;
-
-  const _ActionButton({
-    required this.notification,
-    required this.userId,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (notification.type == NotificationType.rewardToFulfill) {
-      return SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: () => _handleRewardFulfillment(context),
-          icon: const Icon(Icons.task_alt, size: 18),
-          label: const Text('Mark as Done'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.blue,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            elevation: 0,
-          ),
-        ),
-      );
-    }
-    
-    if (notification.type == NotificationType.rewardFulfilled) {
-      return SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: () => _handleRewardConfirmation(context),
-          icon: const Icon(Icons.check_circle, size: 18),
-          label: const Text('Confirm Receipt'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.purple,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            elevation: 0,
-          ),
-        ),
-      );
-    }
-    
-    return const SizedBox.shrink();
-  }
-
-  void _handleRewardFulfillment(BuildContext context) async {
-    final karmaService = Provider.of<KarmaService>(context, listen: false);
-    final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
-    final fulfillmentId = notification.fulfillmentId;
-    
-    if (fulfillmentId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Missing fulfillment ID.')),
-      );
-      return;
-    }
-    
-    try {
-      // Show loading state
-      _showLoadingDialog(context);
-      
-      await karmaService.markRewardAsFulfilled(fulfillmentId, userId);
-      
-      if (context.mounted) {
-        Navigator.of(context).pop(); // Close loading dialog
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reward marked as fulfilled!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await notificationProvider.dismissNotification(notification.id);
-        await notificationProvider.refresh();
-      }
-    } catch (e) {
-      if (context.mounted) {
-        Navigator.of(context).pop(); // Close loading dialog
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to mark as fulfilled: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
-  void _handleRewardConfirmation(BuildContext context) async {
+  void _handleConfirmation(BuildContext context, AppNotification notification) async {
     final karmaService = Provider.of<KarmaService>(context, listen: false);
     final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
     final fulfillmentId = notification.fulfillmentId;
