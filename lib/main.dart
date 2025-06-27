@@ -10,6 +10,7 @@ import 'domain/user/repositories/user_repository.dart';
 import 'domain/user/repositories/firestore_user_repository.dart';
 import 'domain/bet/services/lifecycle_service.dart';
 import 'domain/bet/services/reward_service.dart';
+import 'domain/bet/services/karma_service.dart';
 import 'domain/bet/repositories/bet_repository.dart';
 import 'domain/bet/repositories/firestore_bet_repository.dart';
 import 'domain/notification/services/notification_service.dart';
@@ -165,12 +166,20 @@ void main() async {
       notificationProvider: notificationProvider,
     );
     
+    final karmaService = KarmaService(
+      betRepository,
+      userRepository,
+      notificationService: notificationService,
+      notificationProvider: notificationProvider,
+    );
+    
     final betService = BetLifecycleService(
       repository: betRepository,
       userRepository: userRepository,
       offlineQueue: offlineQueue,
       userId: userId,
       notificationService: notificationService,
+      karmaService: karmaService,
     );
     
     // Run app with providers
@@ -180,6 +189,7 @@ void main() async {
           Provider<AuthService>.value(value: authService),
           Provider<BetLifecycleService>.value(value: betService),
           Provider<RewardService>.value(value: rewardService),
+          Provider<KarmaService>.value(value: karmaService),
           Provider<BetRepository>.value(value: betRepository),
           Provider<UserRepository>.value(value: userRepository),
           Provider<OfflineQueue>.value(value: offlineQueue),

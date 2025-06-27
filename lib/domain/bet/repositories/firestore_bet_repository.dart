@@ -5,6 +5,7 @@ import '../models/bet.dart';
 import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/invite_code.dart';
+import '../models/reward_fulfillment.dart';
 import 'bet_repository.dart';
 import 'package:flutter/foundation.dart';
 
@@ -547,6 +548,86 @@ class FirestoreBetRepository implements BetRepository {
       rethrow;
     } catch (e) {
       throw AppError.network('Failed to update user last active time', e);
+    }
+  }
+
+  // Reward Fulfillment Methods
+  @override
+  Future<void> createRewardFulfillment(RewardFulfillment fulfillment) async {
+    try {
+      await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillment.id)
+          .set(fulfillment.toFirestore());
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      throw AppError.network('Failed to create reward fulfillment', e);
+    }
+  }
+
+  @override
+  Future<RewardFulfillment?> getRewardFulfillment(String fulfillmentId) async {
+    try {
+      final doc = await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillmentId)
+          .get();
+      if (!doc.exists) return null;
+      return RewardFulfillment.fromFirestore(doc);
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      throw AppError.network('Failed to get reward fulfillment', e);
+    }
+  }
+
+  @override
+  Stream<List<RewardFulfillment>> getRewardFulfillments(String betId) {
+    return _firestore
+        .collection('reward_fulfillments')
+        .where('betId', isEqualTo: betId)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => RewardFulfillment.fromFirestore(doc))
+            .toList());
+  }
+
+  @override
+  Stream<List<RewardFulfillment>> getRewardFulfillmentsByRewarded(String rewardedId) {
+    return _firestore
+        .collection('reward_fulfillments')
+        .where('rewardedId', isEqualTo: rewardedId)
+        .where('status', isEqualTo: FulfillmentStatus.fulfilled.toString().split('.').last)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => RewardFulfillment.fromFirestore(doc))
+            .toList());
+  }
+
+  @override
+  Stream<List<RewardFulfillment>> getRewardFulfillmentsByRewarder(String rewarderId) {
+    return _firestore
+        .collection('reward_fulfillments')
+        .where('rewarderId', isEqualTo: rewarderId)
+        .where('status', isEqualTo: FulfillmentStatus.pending.toString().split('.').last)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => RewardFulfillment.fromFirestore(doc))
+            .toList());
+  }
+
+  @override
+  Future<void> updateRewardFulfillment(RewardFulfillment fulfillment) async {
+    try {
+      await _firestore
+          .collection('reward_fulfillments')
+          .doc(fulfillment.id)
+          .update(fulfillment.toFirestore());
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      throw AppError.network('Failed to update reward fulfillment', e);
     }
   }
 }

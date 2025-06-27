@@ -1974,9 +1974,153 @@ To determine if there's a check-in in the current window, compare `lastCheckIn` 
 
 **NEVER** update `lastCheckIn` during window transitions - this field should only change when a user actually performs a check-in.
 
+## Karma Points System
 
+BetPot includes a Karma Points system that rewards users for fulfilling rewards they added to other users' bets. This system encourages community engagement and accountability.
 
+### Core Concept
 
+1. **Earning Karma Points:**
+   - Users earn 1 karma point (KP) for each reward they fulfill for another user
+   - Karma points are only awarded when the rewarded user confirms they received the reward
+   - Maximum karma points: 9999 per user
+
+2. **Reward Fulfillment Flow:**
+   - When a bet is completed, all rewarders (users who added rewards) are notified
+   - Rewarders must mark their rewards as "fulfilled" 
+   - The rewarded user (bet participant) must confirm they received the reward
+   - Only after confirmation does the rewarder earn 1 karma point
+
+3. **Key Rules:**
+   - Users cannot earn karma from rewards they added to their own bets
+   - If a bet fails, no rewards need to be fulfilled
+   - If a rewarded user never confirms, the rewarder loses their chance to earn karma
+   - Karma points are permanent and cumulative
+
+### Data Models
+
+#### User Model Updates
+The `User` model now includes:
+```dart
+/// Karma points earned from fulfilled rewards (default: 0, max: 9999)
+final int karmaPoints;
+```
+
+#### RewardFulfillment Model
+New model to track the fulfillment process:
+```dart
+class RewardFulfillment {
+  final String id;
+  final String betId;
+  final String rewardId;
+  final String rewarderId;      // User who added the reward
+  final String rewardedId;      // User who should receive the reward
+  final String rewardTitle;
+  final FulfillmentStatus status;
+  final DateTime createdAt;
+  final DateTime? fulfilledAt;  // When rewarder marked as fulfilled
+  final DateTime? confirmedAt;  // When rewarded confirmed receipt
+  final DateTime? cancelledAt;  // When bet failed
+}
+```
+
+#### FulfillmentStatus Enum
+```dart
+enum FulfillmentStatus {
+  pending,    // Reward needs to be fulfilled by rewarder
+  fulfilled,  // Reward has been marked as fulfilled by rewarder
+  confirmed,  // Reward has been confirmed as received by rewarded
+  cancelled,  // Reward fulfillment was cancelled (bet failed)
+}
+```
+
+### Notification Types
+
+The notification system includes new types for reward fulfillment:
+```dart
+enum NotificationType {
+  checkInReminder,
+  rewardAdded,
+  rewardToFulfill,    // For rewarder to fulfill
+  rewardFulfilled,    // For rewarded to confirm
+}
+```
+
+### Services
+
+#### KarmaService
+Handles all karma-related operations:
+- `createRewardFulfillments(String betId)` - Called when bet is completed
+- `markRewardAsFulfilled(String fulfillmentId, String rewarderId)` - Rewarder marks as done
+- `confirmRewardReceived(String fulfillmentId, String rewardedId)` - Rewarded confirms receipt
+- `cancelRewardFulfillments(String betId)` - Called when bet fails
+- `getPendingFulfillments(String userId)` - Get rewards user needs to fulfill
+- `getFulfillmentsToConfirm(String userId)` - Get rewards user needs to confirm
+
+### Integration Points
+
+#### Bet Lifecycle Service
+The `BetLifecycleService` integrates with the karma system:
+- When a bet is completed: Calls `KarmaService.createRewardFulfillments()`
+- When a bet fails: Calls `KarmaService.cancelRewardFulfillments()`
+
+#### User Repository
+Updated to support karma points:
+```dart
+Future<User> updateUser(
+  String userId, {
+  required String? displayName,
+  String? photoUrl,
+  int? karmaPoints,  // New parameter
+});
+```
+
+### UI Integration
+
+#### Karma Display
+Karma points are displayed:
+- In the profile screen next to the user's avatar
+- In friend lists next to friend avatars
+- Format: "KP: 42" or similar
+
+#### Notification Integration
+- Rewarders receive "Reward to Fulfill!" notifications
+- Rewarded users receive "Reward Fulfilled!" notifications
+- Both include action buttons for fulfillment/confirmation
+
+### Database Collections
+
+#### New Collection: reward_fulfillments
+Stores all reward fulfillment records with fields:
+- `id` - Unique fulfillment ID
+- `betId` - Associated bet
+- `rewardId` - Associated reward
+- `rewarderId` - User who needs to fulfill
+- `rewardedId` - User who needs to confirm
+- `rewardTitle` - Title of the reward
+- `status` - Current fulfillment status
+- `createdAt` - When fulfillment was created
+- `fulfilledAt` - When marked as fulfilled
+- `confirmedAt` - When confirmed as received
+- `cancelledAt` - When cancelled
+
+### Error Handling
+
+The karma system includes robust error handling:
+- Network failures don't break bet completion
+- Invalid operations throw appropriate `AppError` types
+- Graceful degradation when karma service is unavailable
+
+### Future Enhancements
+
+Potential future improvements:
+- Karma point history/transactions
+- Karma-based user levels or badges
+- Karma point spending system
+- Community leaderboards
+- Karma point expiration policies
+
+---
 
 # Debug Test Mode
 

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../domain/auth/services/auth_service.dart';
 import '../../../domain/auth/models/auth_state.dart';
 import '../../../core/utils/firebase_cleanup.dart';
 import '../../../core/utils/test_user_switcher.dart';
+import '../../../domain/notification/providers/notification_provider.dart';
 import '../../app/app_router.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -245,6 +247,16 @@ class SettingsScreen extends StatelessWidget {
       final switcher = await TestUserSwitcher.create();
       await switcher.switchToTestUser(testUser);
       
+      // Get the new user ID and update the notification provider
+      final authState = await authService.getAuthState();
+      if (authState.isAuthenticated && authState.firebaseUser != null) {
+        final newUserId = authState.firebaseUser!.uid;
+        if (context.mounted) {
+          final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
+          await notificationProvider.updateUserId(newUserId);
+        }
+      }
+      
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -271,6 +283,16 @@ class SettingsScreen extends StatelessWidget {
     try {
       final switcher = await TestUserSwitcher.create();
       await switcher.switchToAnonymous();
+      
+      // Get the new user ID and update the notification provider
+      final authState = await authService.getAuthState();
+      if (authState.isAuthenticated && authState.firebaseUser != null) {
+        final newUserId = authState.firebaseUser!.uid;
+        if (context.mounted) {
+          final notificationProvider = Provider.of<NotificationProvider>(context, listen: false);
+          await notificationProvider.updateUserId(newUserId);
+        }
+      }
       
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

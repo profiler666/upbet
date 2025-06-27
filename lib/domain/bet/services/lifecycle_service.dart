@@ -27,6 +27,7 @@ class BetLifecycleService {
   final FirebaseAuth _auth;
   final OfflineQueue _offlineQueue;
   final NotificationService? _notificationService;
+  final KarmaService? _karmaService;
   final _uuid = const Uuid();
   DateTime? _lastTimerCheck;
   final int _timerCheckCount = 0;
@@ -41,11 +42,13 @@ class BetLifecycleService {
     required String userId,
     FirebaseAuth? auth,
     NotificationService? notificationService,
+    KarmaService? karmaService,
   })  : _repository = repository,
         _userRepository = userRepository,
         _auth = auth ?? FirebaseAuth.instance,
         _offlineQueue = offlineQueue,
         _notificationService = notificationService,
+        _karmaService = karmaService,
         _userId = userId {
     debugPrint('''
 🔄 Initializing BetLifecycleService:
@@ -54,6 +57,7 @@ class BetLifecycleService {
   Repository: ${repository.runtimeType}
   User Repository: ${userRepository.runtimeType}
   Notification Service: ${notificationService?.runtimeType ?? 'None'}
+  Karma Service: ${karmaService?.runtimeType ?? 'None'}
 ''');
     
     // Start with a 1-minute interval
@@ -404,7 +408,7 @@ class BetLifecycleService {
         });
       }
       
-      return bet.copyWith(
+      final completedBet = bet.copyWith(
         status: BetStatus.completed,
         completedAt: DateTime.now(),
         // Explicitly preserve all other fields
@@ -417,6 +421,11 @@ class BetLifecycleService {
         nextWindowStart: bet.nextWindowStart,
         lastCheckIn: bet.lastCheckIn,
       );
+
+      // Handle karma system integration for completed bet
+      _handleBetCompletion(completedBet);
+
+      return completedBet;
     }
 
     // Check if bet has failed
@@ -428,7 +437,7 @@ class BetLifecycleService {
         });
       }
       
-      return bet.copyWith(
+      final failedBet = bet.copyWith(
         status: BetStatus.failed,
         failedAt: DateTime.now(),
         // Explicitly preserve all other fields
@@ -441,9 +450,34 @@ class BetLifecycleService {
         nextWindowStart: bet.nextWindowStart,
         lastCheckIn: bet.lastCheckIn,
       );
+
+      // Handle karma system integration for failed bet
+      _handleBetFailure(failedBet);
+
+      return failedBet;
     }
 
     return bet;
+  }
+
+  /// Handle karma system integration when a bet is completed
+  void _handleBetCompletion(Bet completedBet) {
+    if (_karmaService != null) {
+      _karmaService!.createRewardFulfillments(completedBet.id).catchError((e) {
+        debugPrint('Warning: Failed to create reward fulfillments for completed bet ${completedBet.id}: $e');
+        // Don't fail the bet completion if karma system fails
+      });
+    }
+  }
+
+  /// Handle karma system integration when a bet fails
+  void _handleBetFailure(Bet failedBet) {
+    if (_karmaService != null) {
+      _karmaService!.cancelRewardFulfillments(failedBet.id).catchError((e) {
+        debugPrint('Warning: Failed to cancel reward fulfillments for failed bet ${failedBet.id}: $e');
+        // Don't fail the bet failure if karma system fails
+      });
+    }
   }
 
   /// Perform a check-in for a bet

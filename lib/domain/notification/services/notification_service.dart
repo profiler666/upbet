@@ -395,17 +395,20 @@ class NotificationService {
     required String rewardTitle,
     required String rewarderId,
     required String challengeText,
+    required String fulfillmentId,
   }) async {
     try {
       print('🔔 [NotificationService] Creating reward to fulfill notification');
       print('🔔 [NotificationService] Bet ID: $betId');
       print('🔔 [NotificationService] Reward title: $rewardTitle');
       print('🔔 [NotificationService] Rewarder ID: $rewarderId');
+      print('🔔 [NotificationService] Fulfillment ID: $fulfillmentId');
       
       final notification = AppNotification(
         id: _uuid.v4(),
         userId: rewarderId,
         betId: betId,
+        fulfillmentId: fulfillmentId,
         type: NotificationType.rewardToFulfill,
         status: NotificationStatus.sent,
         title: 'Reward to Fulfill!',
@@ -432,6 +435,7 @@ class NotificationService {
     required String rewardTitle,
     required String rewardedId,
     required String rewarderId,
+    required String fulfillmentId,
   }) async {
     try {
       print('🔔 [NotificationService] Creating reward fulfilled notification');
@@ -439,6 +443,7 @@ class NotificationService {
       print('🔔 [NotificationService] Reward title: $rewardTitle');
       print('🔔 [NotificationService] Rewarded ID: $rewardedId');
       print('🔔 [NotificationService] Rewarder ID: $rewarderId');
+      print('🔔 [NotificationService] Fulfillment ID: $fulfillmentId');
       
       // Get the rewarder's display name for the notification
       String rewarderName = 'Someone';
@@ -458,6 +463,7 @@ class NotificationService {
         id: _uuid.v4(),
         userId: rewardedId,
         betId: betId,
+        fulfillmentId: fulfillmentId,
         type: NotificationType.rewardFulfilled,
         status: NotificationStatus.sent,
         title: 'Reward Fulfilled!',

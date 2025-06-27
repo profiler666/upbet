@@ -192,6 +192,7 @@ class FirestoreUserRepository implements UserRepository {
     String userId, {
     required String? displayName,
     String? photoUrl,
+    int? karmaPoints,
   }) async {
     try {
       // Validate inputs
@@ -217,6 +218,7 @@ class FirestoreUserRepository implements UserRepository {
       final updatedUser = user.copyWith(
         displayName: displayName ?? user.displayName,
         photoUrl: photoUrl ?? user.photoUrl,
+        karmaPoints: karmaPoints ?? user.karmaPoints,
         updatedAt: DateTime.now(),
       );
 

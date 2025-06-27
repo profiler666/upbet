@@ -1,6 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/error_handling.dart';
 import '../../domain/user/models/user.dart';
 import '../../domain/auth/models/auth_state.dart';
@@ -127,6 +126,7 @@ class TestUserSwitcher {
           avatarUrl: testUser.avatarUrl,
           accountType: testUser.accountType,
           friendCount: 0,
+          karmaPoints: 0,
           createdAt: now,
           lastActive: now,
           updatedAt: now,

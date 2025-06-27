@@ -220,6 +220,7 @@ class FirestoreAuthRepository implements AuthRepository {
           avatarUrl: finalAvatarUrl ?? 'https://ui-avatars.com/api/?name=User&background=random',
           accountType: accountType,
           friendCount: 0,
+          karmaPoints: 0,
           createdAt: now,
           lastActive: now,
         );

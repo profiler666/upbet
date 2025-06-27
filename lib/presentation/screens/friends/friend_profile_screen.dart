@@ -183,6 +183,125 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
         onRefresh: _loadFriendProfile,
         child: CustomScrollView(
           slivers: [
+            // Profile Header
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        // Profile Picture
+                        CircleAvatar(
+                          radius: 40,
+                          backgroundImage: _friend!.photoUrl != null
+                              ? NetworkImage(_friend!.photoUrl!)
+                              : null,
+                          child: _friend!.photoUrl == null
+                              ? Text(
+                                  (_friend!.displayName ?? _friend!.username)
+                                      .substring(0, 1)
+                                      .toUpperCase(),
+                                  style: Theme.of(context).textTheme.headlineMedium,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 16),
+
+                        // User Info
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _friend!.displayName ?? 'User',
+                                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                  if (_friend!.karmaPoints > 0) ...[
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.amber.withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: Colors.amber.withValues(alpha: 0.3),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.star,
+                                            size: 16,
+                                            color: Colors.amber[700],
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${_friend!.karmaPoints} KP',
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                              color: Colors.amber[700],
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '@${_friend!.username}',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _friend!.accountType == AccountType.google
+                                      ? Colors.blue.withValues(alpha: 0.1)
+                                      : Colors.grey.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  _friend!.accountType == AccountType.google
+                                      ? 'Google Account'
+                                      : 'Guest Account',
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: _friend!.accountType == AccountType.google
+                                        ? Colors.blue
+                                        : Colors.grey,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
             // Active Bets Section
             if (_activeBets.isNotEmpty) ...[
               SliverToBoxAdapter(

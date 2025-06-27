@@ -7,7 +7,7 @@ import '../../bet/models/bet.dart';
 /// Provider for notification state management
 class NotificationProvider extends ChangeNotifier {
   final NotificationService _notificationService;
-  final String _userId;
+  String _userId; // Make this mutable
 
   NotificationState _state = const NotificationState();
 
@@ -22,6 +22,16 @@ class NotificationProvider extends ChangeNotifier {
 
   /// Current notification state
   NotificationState get state => _state;
+
+  /// Update the user ID and refresh notifications
+  /// This is called when the user switches accounts
+  Future<void> updateUserId(String newUserId) async {
+    if (_userId != newUserId) {
+      print('🔔 [NotificationProvider] Updating user ID from $_userId to $newUserId');
+      _userId = newUserId;
+      await _loadNotifications();
+    }
+  }
 
   /// Load notifications for the user
   Future<void> _loadNotifications() async {

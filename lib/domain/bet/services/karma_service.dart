@@ -1,7 +1,6 @@
 import 'package:uuid/uuid.dart';
 import '../../../core/utils/error_handling.dart';
 import '../models/reward_fulfillment.dart';
-import '../models/reward.dart';
 import '../models/bet.dart';
 import '../repositories/bet_repository.dart';
 import '../../user/repositories/user_repository.dart';
@@ -43,10 +42,21 @@ class KarmaService {
       // Create fulfillments for all rewards (excluding rewards added by the participant to their own bet)
       for (final reward in rewards) {
         // Skip rewards added by the participant to their own bet
+        // This covers the case where someone adds a reward to their own bet
         if (reward.userId == bet.participantId) {
+          print('🔄 [KarmaService] Skipping fulfillment for reward added by participant to their own bet');
           continue;
         }
 
+        // Skip rewards added by the creator to their own bet (self-bet)
+        // This covers the case where creator creates a bet for themselves and adds rewards
+        if (bet.creatorId == bet.participantId && reward.userId == bet.creatorId) {
+          print('🔄 [KarmaService] Skipping fulfillment for reward added by creator to their own bet');
+          continue;
+        }
+
+        print('🔄 [KarmaService] Creating fulfillment for reward: ${reward.title} by user: ${reward.userId}');
+        
         final fulfillment = RewardFulfillment(
           id: _uuid.v4(),
           betId: betId,
@@ -208,6 +218,7 @@ class KarmaService {
         rewardTitle: fulfillment.rewardTitle,
         rewarderId: fulfillment.rewarderId,
         challengeText: bet.challengeText,
+        fulfillmentId: fulfillment.id,
       );
     } catch (e) {
       // Don't fail the fulfillment creation if notification fails
@@ -227,6 +238,7 @@ class KarmaService {
         rewardTitle: fulfillment.rewardTitle,
         rewardedId: fulfillment.rewardedId,
         rewarderId: fulfillment.rewarderId,
+        fulfillmentId: fulfillment.id,
       );
     } catch (e) {
       // Don't fail the fulfillment if notification fails

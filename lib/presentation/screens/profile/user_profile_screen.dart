@@ -285,6 +285,22 @@ class UserProfileScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildStatCard(
+                    context,
+                    'Karma Points',
+                    user.karmaPoints.toString(),
+                    Icons.star,
+                    Colors.amber,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(child: SizedBox()), // Empty space for alignment
+              ],
+            ),
           ],
         ),
       ),

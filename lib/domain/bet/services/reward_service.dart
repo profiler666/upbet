@@ -55,27 +55,36 @@ class RewardService {
           print('🎁 [RewardService] Bet participant: ${bet?.participantId}');
           print('🎁 [RewardService] Current user: $userId');
           
-          if (bet != null && bet.participantId != null && bet.participantId != userId) {
-            print('🎁 [RewardService] Creating notification for participant ${bet.participantId}');
-            await _notificationService.createRewardNotification(
-              betId: betId,
-              rewardTitle: title,
-              addedByUserId: userId,
-              participantUserId: bet.participantId!,
-              challengeText: bet.challengeText,
-            );
-            print('🎁 [RewardService] Notification created successfully');
-            
-            // Refresh the notification provider to show the new notification immediately
-            if (_notificationProvider != null) {
-              print('🎁 [RewardService] Refreshing notification provider...');
-              await _notificationProvider.refresh();
-              print('🎁 [RewardService] Notification provider refreshed');
+          if (bet != null && bet.participantId != null) {
+            // Don't send notification if the user adding the reward is the bet creator or participant
+            // This covers both cases:
+            // 1. User creates bet for themselves and adds reward (creatorId == participantId == userId)
+            // 2. User creates bet for someone else and adds reward (creatorId == userId, participantId != userId)
+            // 3. User is the participant and adds reward to their own bet (participantId == userId)
+            if (bet.creatorId == userId || bet.participantId == userId) {
+              print('🎁 [RewardService] No notification needed: user is bet creator or participant');
             } else {
-              print('🎁 [RewardService] No notification provider available for refresh');
+              print('🎁 [RewardService] Creating notification for participant ${bet.participantId}');
+              await _notificationService.createRewardNotification(
+                betId: betId,
+                rewardTitle: title,
+                addedByUserId: userId,
+                participantUserId: bet.participantId!,
+                challengeText: bet.challengeText,
+              );
+              print('🎁 [RewardService] Notification created successfully');
+              
+              // Refresh the notification provider to show the new notification immediately
+              if (_notificationProvider != null) {
+                print('🎁 [RewardService] Refreshing notification provider...');
+                await _notificationProvider.refresh();
+                print('🎁 [RewardService] Notification provider refreshed');
+              } else {
+                print('🎁 [RewardService] No notification provider available for refresh');
+              }
             }
           } else {
-            print('🎁 [RewardService] No notification needed: bet is null, participant is null, or user is adding to their own bet');
+            print('🎁 [RewardService] No notification needed: bet is null or participant is null');
           }
         } catch (e) {
           // Don't fail the reward addition if notification fails

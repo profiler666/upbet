@@ -41,6 +41,9 @@ class AppNotification {
   /// ID of the bet this notification is about
   final String betId;
 
+  /// Optional: ID of the reward fulfillment this notification is about
+  final String? fulfillmentId;
+
   /// Type of notification
   final NotificationType type;
 
@@ -70,6 +73,7 @@ class AppNotification {
     required this.id,
     required this.userId,
     required this.betId,
+    this.fulfillmentId,
     required this.type,
     required this.status,
     required this.title,
@@ -87,6 +91,7 @@ class AppNotification {
       id: doc.id,
       userId: data['userId'] as String? ?? '',
       betId: data['betId'] as String? ?? '',
+      fulfillmentId: data['fulfillmentId'] as String?,
       type: NotificationType.values.firstWhere(
         (e) => e.toString().split('.').last == data['type'],
         orElse: () => NotificationType.checkInReminder,
@@ -109,6 +114,7 @@ class AppNotification {
     return {
       'userId': userId,
       'betId': betId,
+      if (fulfillmentId != null) 'fulfillmentId': fulfillmentId,
       'type': type.toString().split('.').last,
       'status': status.toString().split('.').last,
       'title': title,
@@ -125,6 +131,7 @@ class AppNotification {
     String? id,
     String? userId,
     String? betId,
+    String? fulfillmentId,
     NotificationType? type,
     NotificationStatus? status,
     String? title,
@@ -138,6 +145,7 @@ class AppNotification {
       id: id ?? this.id,
       userId: userId ?? this.userId,
       betId: betId ?? this.betId,
+      fulfillmentId: fulfillmentId ?? this.fulfillmentId,
       type: type ?? this.type,
       status: status ?? this.status,
       title: title ?? this.title,
