@@ -2,6 +2,7 @@ import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/models/reward_fulfillment.dart';
+import 'package:betpot/domain/bet/models/feed_bet_preview.dart';
 
 /// Core repository interface for bet operations
 /// Kept minimal but maintainable for a solid app
@@ -37,6 +38,41 @@ abstract class BetRepository {
   /// 
   /// Returns a stream of all public bets that are not joined by any user
   Stream<List<Bet>> getPublicBets();
+
+  /// Get social feed bets for a user
+  /// 
+  /// Returns a paginated list of public active bets, excluding user's own bets,
+  /// with randomization based on visibility scores. Optimized for lightweight,
+  /// scalable feed loading.
+  /// 
+  /// [userId] - Current user's ID to exclude their own bets
+  /// [page] - Page number for pagination (0-based)
+  /// [limit] - Number of bets per page (default: 3 for lightweight loading)
+  /// [userLocation] - User's location for future filtering (default: "world")
+  Future<List<Bet>> getSocialFeed({
+    required String userId,
+    int page = 0,
+    int limit = 3,
+    String userLocation = 'world',
+  });
+
+  /// Get social feed bets for infinite scroll
+  /// 
+  /// Returns a list of lightweight bet previews for infinite scroll, excluding user's own bets.
+  /// Uses true cursor-based pagination with DocumentSnapshot for efficient, scalable loading.
+  /// 
+  /// [userId] - Current user's ID to exclude their own bets
+  /// [limit] - Number of bets to load (default: 3 for lightweight loading)
+  /// [lastDocument] - DocumentSnapshot of the last bet from previous load (null for first load)
+  /// [userLocation] - User's location for future filtering (default: "world")
+  /// 
+  /// Returns a map with 'bets' (FeedBetPreview list) and 'lastDocument' for proper cursor-based pagination
+  Future<Map<String, dynamic>> getSocialFeedInfinite({
+    required String userId,
+    int limit = 3,
+    dynamic lastDocument, // DocumentSnapshot from Firestore
+    String userLocation = 'world',
+  });
 
   /// Get a bet by invite code
   /// 

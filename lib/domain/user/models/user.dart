@@ -47,6 +47,10 @@ class User {
   /// FCM token for push notifications (optional)
   final String? fcmToken;
 
+  /// User's location for feed filtering (default: "world")
+  /// Used for future location-based feed filtering
+  final String location;
+
   /// Create a new instance of User
   const User({
     required this.id,
@@ -61,6 +65,7 @@ class User {
     this.lastActive,
     this.updatedAt,
     this.fcmToken,
+    this.location = 'world',
   });
 
   /// Create a User from a Firestore document with robust fallbacks
@@ -125,6 +130,7 @@ class User {
       lastActive: (data['lastActive'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
       fcmToken: data['fcmToken'] as String?,
+      location: data['location'] as String? ?? 'world',
     );
   }
 
@@ -142,6 +148,7 @@ class User {
       if (lastActive != null) 'lastActive': Timestamp.fromDate(lastActive!),
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
       if (fcmToken != null) 'fcmToken': fcmToken,
+      'location': location,
     };
   }
 
@@ -159,6 +166,7 @@ class User {
     DateTime? lastActive,
     DateTime? updatedAt,
     String? fcmToken,
+    String? location,
   }) {
     return User(
       id: id ?? this.id,
@@ -173,6 +181,7 @@ class User {
       lastActive: lastActive ?? this.lastActive,
       updatedAt: updatedAt ?? this.updatedAt,
       fcmToken: fcmToken ?? this.fcmToken,
+      location: location ?? this.location,
     );
   }
 
@@ -203,7 +212,8 @@ class User {
           createdAt == other.createdAt &&
           lastActive == other.lastActive &&
           updatedAt == other.updatedAt &&
-          fcmToken == other.fcmToken;
+          fcmToken == other.fcmToken &&
+          location == other.location;
 
   @override
   int get hashCode =>
@@ -218,5 +228,6 @@ class User {
       createdAt.hashCode ^
       lastActive.hashCode ^
       updatedAt.hashCode ^
-      fcmToken.hashCode;
+      fcmToken.hashCode ^
+      location.hashCode;
 } 

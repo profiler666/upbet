@@ -127,6 +127,14 @@ class Bet {
   /// When the invite code expires
   final DateTime? inviteCodeExpiry;
 
+  /// Visibility score for feed algorithm (default: 1)
+  /// Higher scores increase probability of appearing in feeds
+  final double visibilityScore;
+
+  /// Location for feed filtering (default: "world")
+  /// Used for future location-based feed filtering
+  final String location;
+
   /// Create a new instance of Bet
   const Bet({
     required this.id,
@@ -153,6 +161,8 @@ class Bet {
     required this.nextWindowStart,
     this.inviteCode,
     this.inviteCodeExpiry,
+    this.visibilityScore = 1.0,
+    this.location = 'world',
   });
 
   /// Create a Bet from a Firestore document
@@ -195,6 +205,8 @@ class Bet {
       nextWindowStart: (data['nextWindowStart'] as Timestamp?)?.toDate() ?? DateTime.now().add(const Duration(days: 1)),
       inviteCode: data['inviteCode'] as String?,
       inviteCodeExpiry: (data['inviteCodeExpiry'] as Timestamp?)?.toDate(),
+      visibilityScore: data['visibilityScore'] as double? ?? 1.0,
+      location: data['location'] as String? ?? 'world',
     );
   }
 
@@ -224,6 +236,8 @@ class Bet {
       'nextWindowStart': Timestamp.fromDate(nextWindowStart),
       if (inviteCode != null) 'inviteCode': inviteCode,
       if (inviteCodeExpiry != null) 'inviteCodeExpiry': Timestamp.fromDate(inviteCodeExpiry!),
+      'visibilityScore': visibilityScore,
+      'location': location,
     };
   }
 
@@ -253,6 +267,8 @@ class Bet {
     DateTime? nextWindowStart,
     String? inviteCode,
     DateTime? inviteCodeExpiry,
+    double? visibilityScore,
+    String? location,
   }) {
     return Bet(
       id: id ?? this.id,
@@ -279,6 +295,8 @@ class Bet {
       nextWindowStart: nextWindowStart ?? this.nextWindowStart,
       inviteCode: inviteCode ?? this.inviteCode,
       inviteCodeExpiry: inviteCodeExpiry ?? this.inviteCodeExpiry,
+      visibilityScore: visibilityScore ?? this.visibilityScore,
+      location: location ?? this.location,
     );
   }
 
@@ -333,7 +351,9 @@ class Bet {
           windowEnd == other.windowEnd &&
           nextWindowStart == other.nextWindowStart &&
           inviteCode == other.inviteCode &&
-          inviteCodeExpiry == other.inviteCodeExpiry;
+          inviteCodeExpiry == other.inviteCodeExpiry &&
+          visibilityScore == other.visibilityScore &&
+          location == other.location;
 
   @override
   int get hashCode =>
@@ -360,7 +380,9 @@ class Bet {
       windowEnd.hashCode ^
       nextWindowStart.hashCode ^
       inviteCode.hashCode ^
-      inviteCodeExpiry.hashCode;
+      inviteCodeExpiry.hashCode ^
+      visibilityScore.hashCode ^
+      location.hashCode;
 
   /// Get the total number of windows for this bet
   int get totalWindows {

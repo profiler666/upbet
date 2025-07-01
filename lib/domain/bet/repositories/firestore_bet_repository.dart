@@ -6,6 +6,7 @@ import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/invite_code.dart';
 import '../models/reward_fulfillment.dart';
+import '../models/feed_bet_preview.dart';
 import 'bet_repository.dart';
 import 'package:flutter/foundation.dart';
 
@@ -445,6 +446,100 @@ class FirestoreBetRepository implements BetRepository {
             .map((doc) => Bet.fromFirestore(doc))
             .toList());
   }
+
+  @override
+  Future<List<Bet>> getSocialFeed({
+    required String userId,
+    int page = 0,
+    int limit = 3,
+    String userLocation = 'world',
+  }) async {
+    try {
+      // Simple pagination for social feed
+      // Use cursor-based pagination for better performance
+      
+      Query query = _firestore
+          .collection(_collection)
+          .where('visibility', isEqualTo: BetVisibility.public.toString().split('.').last)
+          .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
+          .where('creatorId', isNotEqualTo: userId)
+          .orderBy('creatorId') // Required for isNotEqualTo
+          .orderBy('createdAt', descending: true)
+          .limit(limit);
+
+      final snapshot = await query.get();
+      
+      return snapshot.docs.map((doc) => Bet.fromFirestore(doc)).toList();
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      throw AppError.network('Failed to load social feed', e);
+    }
+  }
+
+  @override
+  Future<Map<String, dynamic>> getSocialFeedInfinite({
+    required String userId,
+    int limit = 3,
+    dynamic lastDocument,
+    String userLocation = 'world',
+  }) async {
+    try {
+      debugPrint('🔍 [FirestoreBetRepository] Loading social feed for user $userId, limit: $limit');
+      
+      // Build query for public active bets, excluding user's own bets
+      Query query = _firestore
+          .collection(_collection)
+          .where('visibility', isEqualTo: BetVisibility.public.toString().split('.').last)
+          .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
+          .where('creatorId', isNotEqualTo: userId)
+          .orderBy('creatorId') // Required for isNotEqualTo
+          .orderBy('createdAt', descending: true)
+          .limit(limit);
+
+      // Add cursor for pagination
+      if (lastDocument != null) {
+        query = query.startAfterDocument(lastDocument);
+        debugPrint('🔍 [FirestoreBetRepository] Using cursor for pagination');
+      } else {
+        debugPrint('🔍 [FirestoreBetRepository] Initial load without cursor');
+      }
+
+      final snapshot = await query.get();
+      debugPrint('📥 [FirestoreBetRepository] Retrieved ${snapshot.docs.length} documents from Firestore');
+      
+      final bets = snapshot.docs.map((doc) => FeedBetPreview.fromFirestore(doc)).toList();
+      final lastDoc = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
+      
+      // Additional safeguard: ensure no duplicate bet IDs in the result
+      final uniqueBets = <FeedBetPreview>[];
+      final seenIds = <String>{};
+      
+      for (final bet in bets) {
+        if (!seenIds.contains(bet.id)) {
+          uniqueBets.add(bet);
+          seenIds.add(bet.id);
+        } else {
+          debugPrint('⚠️ [FirestoreBetRepository] Duplicate bet ID detected and filtered: ${bet.id}');
+        }
+      }
+      
+      debugPrint('✅ [FirestoreBetRepository] Returning ${uniqueBets.length} unique bets');
+      
+      return {
+        'bets': uniqueBets,
+        'lastDocument': lastDoc,
+      };
+    } on AppError {
+      rethrow;
+    } catch (e) {
+      debugPrint('❌ [FirestoreBetRepository] Error loading social feed: $e');
+      throw AppError.network('Failed to load social feed', e);
+    }
+  }
+
+  // Removed complex randomization algorithm for v1.0
+  // Simple chronological ordering is sufficient for minimal, lightweight implementation
 
   @override
   Stream<Bet?> getBetStream(String betId) {

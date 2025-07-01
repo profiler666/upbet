@@ -6,6 +6,7 @@ import '../models/bet.dart';
 import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/reward_category.dart' as rc;
+import '../models/feed_bet_preview.dart';
 import '../repositories/bet_repository.dart';
 import '../../user/repositories/user_repository.dart';
 import 'dart:math';
@@ -463,7 +464,7 @@ class BetLifecycleService {
   /// Handle karma system integration when a bet is completed
   void _handleBetCompletion(Bet completedBet) {
     if (_karmaService != null) {
-      _karmaService!.createRewardFulfillments(completedBet.id).catchError((e) {
+      _karmaService.createRewardFulfillments(completedBet.id).catchError((e) {
         debugPrint('Warning: Failed to create reward fulfillments for completed bet ${completedBet.id}: $e');
         // Don't fail the bet completion if karma system fails
       });
@@ -473,7 +474,7 @@ class BetLifecycleService {
   /// Handle karma system integration when a bet fails
   void _handleBetFailure(Bet failedBet) {
     if (_karmaService != null) {
-      _karmaService!.cancelRewardFulfillments(failedBet.id).catchError((e) {
+      _karmaService.cancelRewardFulfillments(failedBet.id).catchError((e) {
         debugPrint('Warning: Failed to cancel reward fulfillments for failed bet ${failedBet.id}: $e');
         // Don't fail the bet failure if karma system fails
       });
@@ -773,6 +774,56 @@ class BetLifecycleService {
   /// Returns a stream of all public bets that are not joined by the user
   Stream<List<Bet>> getPublicBets() {
     return _repository.getPublicBets();
+  }
+
+  /// Get social feed bets for a user
+  /// 
+  /// Returns a paginated list of public active bets, excluding user's own bets,
+  /// with randomization based on visibility scores. Optimized for lightweight,
+  /// scalable feed loading.
+  /// 
+  /// [userId] - Current user's ID to exclude their own bets
+  /// [page] - Page number for pagination (0-based)
+  /// [limit] - Number of bets per page (default: 3 for lightweight loading)
+  /// [userLocation] - User's location for future filtering (default: "world")
+  Future<List<Bet>> getSocialFeed({
+    required String userId,
+    int page = 0,
+    int limit = 3,
+    String userLocation = 'world',
+  }) async {
+    return _repository.getSocialFeed(
+      userId: userId,
+      page: page,
+      limit: limit,
+      userLocation: userLocation,
+    );
+  }
+
+  /// Get social feed bets for infinite scroll
+  /// 
+  /// Returns a list of public active bets for infinite scroll, excluding user's own bets,
+  /// with randomization based on visibility scores. Uses cursor-based loading for
+  /// efficient infinite scroll implementation.
+  /// 
+  /// [userId] - Current user's ID to exclude their own bets
+  /// [limit] - Number of bets to load (default: 3 for lightweight loading)
+  /// [lastDocument] - DocumentSnapshot of the last bet from previous load (null for first load)
+  /// [userLocation] - User's location for future filtering (default: "world")
+  /// 
+  /// Returns a map with 'bets' and 'lastDocument' for proper cursor-based pagination
+  Future<Map<String, dynamic>> getSocialFeedInfinite({
+    required String userId,
+    int limit = 3,
+    dynamic lastDocument,
+    String userLocation = 'world',
+  }) async {
+    return _repository.getSocialFeedInfinite(
+      userId: userId,
+      limit: limit,
+      lastDocument: lastDocument,
+      userLocation: userLocation,
+    );
   }
 
   /// Get a stream of active bets for a user

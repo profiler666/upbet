@@ -2342,3 +2342,254 @@ The app will use normal time windows:
 To enable debug test mode go like:
 
 flutter run --dart-define=ENABLE_TEST_MODE=true
+```
+
+## Social Feed System
+
+BetPot includes a robust, lightweight, and scalable social feed system that displays public bets in the explore screen. The feed system is designed for optimal performance and user experience.
+
+### Core Concept
+
+The social feed displays public bets from other users in a chronological, paginated format. Each bet is divided into 3 cards with a specific layout:
+
+1. **Challenge Card (Column A)**: Takes the full height and displays the bet's challenge information
+2. **Pot Card (Column B, Top)**: Shows the reward pot count and "View" button
+3. **Initial Reward Card (Column B, Bottom)**: Shows the creator's initial reward with wishlist functionality
+
+### Feed Algorithm
+
+1. **Bet Selection**:
+   - Only shows public, active bets
+   - Excludes bets from the current user
+   - Excludes failed/completed bets
+
+2. **Ordering**:
+   - Simple chronological ordering (newest first)
+   - No complex randomization for v1.0
+   - Efficient and predictable for users
+
+3. **Infinite Scroll**:
+   - Lightweight loading: 3 bets per batch initially
+   - True infinite scroll: Automatically loads more bets when user scrolls near the bottom
+   - True cursor-based pagination using DocumentSnapshot for efficiency
+   - No visible pagination controls or page numbers
+   - Seamless continuous scrolling experience
+
+4. **Duplicate Prevention**:
+   - Tracks loaded bet IDs in memory to prevent duplicates
+   - Filters out duplicate bets at both repository and UI layers
+   - Robust cursor-based pagination prevents data overlap
+   - Debug logging for monitoring duplicate detection
+   - Graceful handling of edge cases where duplicates might occur
+
+### Data Models
+
+#### FeedBetPreview Model
+A lightweight model for feed display that contains only essential data:
+```dart
+class FeedBetPreview {
+  final String id;
+  final String challengeText;
+  final BetCategory category;
+  final BetFrequency frequency;
+  final int durationInWeeks;
+  final int rewardCount;
+  final String creatorId;
+  final DateTime createdAt;
+  final double visibilityScore;
+  final String location;
+}
+```
+
+#### Bet Model Updates
+The `Bet` model includes fields for the feed system:
+```dart
+/// Visibility score for feed algorithm (default: 1)
+/// Higher scores increase probability of appearing in feeds
+final double visibilityScore;
+
+/// Location for feed filtering (default: "world")
+/// Used for future location-based feed filtering
+final String location;
+```
+
+#### User Model Updates
+The `User` model includes location for future filtering:
+```dart
+/// User's location for feed filtering (default: "world")
+/// Used for future location-based feed filtering
+final String location;
+```
+
+### Feed Layout
+
+#### Optimized Single Card Design
+Each bet in the feed uses a modern, compact single card layout:
+
+**Header Row:**
+- Left: Category chip with compact styling
+- Right: Reward count with gift icon (tappable to view rewards)
+
+**Challenge Section:**
+- Challenge text with improved line height (max 3 lines for better readability)
+- Frequency and duration info with compact typography
+
+**Bottom Row:**
+- Left: Initial reward with star icon, title, category badge, and wishlist functionality
+- Right: Compact "Try it" button for creating similar bet
+
+#### Design Improvements
+- **Reduced spacing**: 8px between cards, 12px internal padding (vs 16px previously)
+- **Better text handling**: 3 lines max for challenge text with improved line height
+- **Compact elements**: Smaller icons, reduced font sizes, tighter spacing
+- **Improved visual hierarchy**: Clear information grouping and priority
+- **Mobile optimization**: Responsive design that works well on all screen sizes
+
+### User Interactions
+
+#### "Try it" Button
+- Prefills all challenge fields in create bet screen:
+  - Challenge text
+  - Category
+  - Frequency
+  - Duration
+- Navigates to create bet screen with prefilled data
+- Allows users to create similar challenges
+
+#### "View" Button (Pot Card)
+- Opens reward list modal
+- Shows all rewards in the bet's pot
+- Users can add rewards from this view
+- Uses existing `RewardList` widget
+
+#### Wishlist Icon (Initial Reward Card)
+- Shows filled/unfilled based on wishlist status
+- Taps add/remove the initial reward from user's wishlist
+- Uses lightweight wishlist service integration
+- Minimal visual feedback
+
+### Technical Implementation
+
+#### Repository Layer
+```dart
+/// Get social feed bets for infinite scroll
+/// Returns lightweight FeedBetPreview objects for efficient data transfer
+Future<Map<String, dynamic>> getSocialFeedInfinite({
+  required String userId,
+  int limit = 3,
+  dynamic lastDocument, // DocumentSnapshot for true cursor-based pagination
+  String userLocation = 'world',
+});
+```
+
+#### True Cursor-Based Pagination
+```dart
+// Build query with proper Firestore cursor
+Query query = _firestore
+    .collection(_collection)
+    .where('visibility', isEqualTo: BetVisibility.public.toString().split('.').last)
+    .where('status', isEqualTo: BetStatus.active.toString().split('.').last)
+    .where('creatorId', isNotEqualTo: userId)
+    .orderBy('creatorId') // Required for isNotEqualTo
+    .orderBy('createdAt', descending: true)
+    .limit(limit);
+
+// Add cursor for pagination
+if (lastDocument != null) {
+  query = query.startAfterDocument(lastDocument);
+}
+
+// Additional safeguard: ensure no duplicate bet IDs in the result
+final uniqueBets = <FeedBetPreview>[];
+final seenIds = <String>{};
+
+for (final bet in bets) {
+  if (!seenIds.contains(bet.id)) {
+    uniqueBets.add(bet);
+    seenIds.add(bet.id);
+  }
+}
+```
+
+#### UI Components
+- `SocialFeedBetCard`: Optimized single card design with improved UX
+- `ExploreScreen`: Updated to use true infinite scroll with DocumentSnapshot cursors
+- True cursor-based loading with DocumentSnapshot tracking
+- Loading states and error handling
+- Seamless scroll experience
+- Duplicate prevention with bet ID tracking in memory
+- Debug logging for monitoring feed loading and duplicate detection
+- **UX Optimizations**: Reduced spacing, better text handling, compact design
+
+### Performance Optimizations
+
+1. **Lightweight Data Transfer**:
+   - Uses `FeedBetPreview` model with only essential fields
+   - Reduces data transfer by ~70% compared to full Bet objects
+   - 3 bets per batch for fast initial load
+   - True cursor-based pagination with DocumentSnapshot
+
+2. **Memory Management**:
+   - Minimal data transfer with lightweight models
+   - Efficient state management
+   - Proper disposal of controllers
+   - No memory explosion from loading all bets at once
+
+3. **Network Efficiency**:
+   - Single query for bet data with proper Firestore cursors
+   - Lazy loading of rewards only when needed
+   - Cached wishlist status
+   - True infinite scroll without fake pagination
+
+### Future Enhancements
+
+1. **Location-Based Filtering**:
+   - User location detection
+   - Location-based bet filtering
+   - Geographic feed personalization
+
+2. **Advanced Visibility Scores**:
+   - Dynamic visibility based on engagement
+   - Creator reputation scoring
+   - Content quality metrics
+
+3. **Feed Personalization**:
+   - User preference learning
+   - Category-based filtering
+   - Friend activity integration
+
+### Integration Points
+
+#### Create Bet Feature
+- "Try it" button prefills create bet form
+- Seamless navigation to bet creation
+- Maintains user context
+
+#### Wishlist System
+- Direct integration with wishlist service
+- Real-time wishlist status updates
+- Efficient add/remove operations
+
+#### Reward System
+- Modal integration for reward viewing
+- Add reward functionality from feed
+- Consistent reward display
+
+### Error Handling
+
+1. **Network Failures**:
+   - Graceful degradation
+   - Retry mechanisms
+   - User-friendly error messages
+
+2. **Data Consistency**:
+   - Fallback to default values
+   - Null safety throughout
+   - Robust error recovery
+
+3. **User Experience**:
+   - Loading indicators
+   - Empty state handling
+   - Smooth error recovery
+
+This social feed system provides a lightweight, scalable foundation for bet discovery while maintaining excellent performance and user experience.

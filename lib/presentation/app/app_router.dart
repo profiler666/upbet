@@ -21,6 +21,7 @@ import '../../features/view_progress/presentation/screens/view_progress_screen.d
 import '../../features/add_reward/presentation/screens/add_reward_screen.dart';
 import '../../features/view_progress/presentation/screens/reward_list_screen.dart';
 import '../../domain/bet/services/reward_service.dart';
+import '../../domain/bet/services/wishlist_service.dart';
 import '../../features/add_reward/data/add_reward_state.dart';
 // Add this import for AppColors
 
@@ -74,10 +75,10 @@ class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
   
   final List<_TabItem> _tabs = [
-    _TabItem(path: '/', label: 'Explore', icon: Icons.explore),
-    _TabItem(path: '/track', label: 'Track', icon: Icons.track_changes),
-    _TabItem(path: '/join', label: 'Join', icon: Icons.key),
-    _TabItem(path: '/friends', label: 'Friends', icon: Icons.people),
+    const _TabItem(path: '/', label: 'Explore', icon: Icons.explore),
+    const _TabItem(path: '/track', label: 'Track', icon: Icons.track_changes),
+    const _TabItem(path: '/join', label: 'Join', icon: Icons.key),
+    const _TabItem(path: '/friends', label: 'Friends', icon: Icons.people),
   ];
 
   @override
@@ -347,6 +348,9 @@ GoRouter createAppRouter({
               authenticatedBuilder: (userId) => ExploreScreen(
                 userId: userId,
                 betService: betService,
+                rewardService: Provider.of<RewardService>(context, listen: false),
+                wishlistService: Provider.of<WishlistService>(context, listen: false),
+                userRepository: userRepository,
               ),
             ),
             routes: [
