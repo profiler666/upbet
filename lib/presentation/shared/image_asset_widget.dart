@@ -277,16 +277,16 @@ class ImageAssetExampleWidget extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Image Asset Examples'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+      body: const SingleChildScrollView(
+        padding: EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Challenge Images',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             // Challenge image with remote fallback
             ChallengeImageWidget(
@@ -295,14 +295,14 @@ class ImageAssetExampleWidget extends StatelessWidget {
               width: 200,
               height: 150,
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             // Reward image with remote fallback
-            const Text(
+            Text(
               'Reward Images',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             RewardImageWidget(
               rewardId: 'reward_456',
@@ -310,14 +310,14 @@ class ImageAssetExampleWidget extends StatelessWidget {
               width: 200,
               height: 150,
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             // Category images (local only)
-            const Text(
+            Text(
               'Category Images',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             Row(
               children: [
@@ -326,7 +326,7 @@ class ImageAssetExampleWidget extends StatelessWidget {
                   width: 100,
                   height: 100,
                 ),
-                const SizedBox(width: 16),
+                SizedBox(width: 16),
                 CategoryImageWidget(
                   rewardCategory: RewardCategory.selfCare,
                   width: 100,
@@ -334,14 +334,14 @@ class ImageAssetExampleWidget extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             // Avatar images
-            const Text(
+            Text(
               'Avatar Images',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             
             Row(
               children: [
@@ -350,13 +350,13 @@ class ImageAssetExampleWidget extends StatelessWidget {
                   width: 60,
                   height: 60,
                 ),
-                const SizedBox(width: 16),
+                SizedBox(width: 16),
                 AvatarImageWidget(
                   avatarName: 'biscuit',
                   width: 60,
                   height: 60,
                 ),
-                const SizedBox(width: 16),
+                SizedBox(width: 16),
                 AvatarImageWidget(
                   avatarName: 'cheddar',
                   width: 60,

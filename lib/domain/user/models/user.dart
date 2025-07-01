@@ -44,6 +44,9 @@ class User {
   /// When the user was last updated (optional)
   final DateTime? updatedAt;
 
+  /// FCM token for push notifications (optional)
+  final String? fcmToken;
+
   /// Create a new instance of User
   const User({
     required this.id,
@@ -57,6 +60,7 @@ class User {
     this.photoUrl,
     this.lastActive,
     this.updatedAt,
+    this.fcmToken,
   });
 
   /// Create a User from a Firestore document with robust fallbacks
@@ -120,6 +124,7 @@ class User {
       createdAt: getCreatedAt(),
       lastActive: (data['lastActive'] as Timestamp?)?.toDate(),
       updatedAt: (data['updatedAt'] as Timestamp?)?.toDate(),
+      fcmToken: data['fcmToken'] as String?,
     );
   }
 
@@ -136,6 +141,7 @@ class User {
       'createdAt': Timestamp.fromDate(createdAt),
       if (lastActive != null) 'lastActive': Timestamp.fromDate(lastActive!),
       if (updatedAt != null) 'updatedAt': Timestamp.fromDate(updatedAt!),
+      if (fcmToken != null) 'fcmToken': fcmToken,
     };
   }
 
@@ -152,6 +158,7 @@ class User {
     DateTime? createdAt,
     DateTime? lastActive,
     DateTime? updatedAt,
+    String? fcmToken,
   }) {
     return User(
       id: id ?? this.id,
@@ -165,6 +172,7 @@ class User {
       createdAt: createdAt ?? this.createdAt,
       lastActive: lastActive ?? this.lastActive,
       updatedAt: updatedAt ?? this.updatedAt,
+      fcmToken: fcmToken ?? this.fcmToken,
     );
   }
 
@@ -194,7 +202,8 @@ class User {
           karmaPoints == other.karmaPoints &&
           createdAt == other.createdAt &&
           lastActive == other.lastActive &&
-          updatedAt == other.updatedAt;
+          updatedAt == other.updatedAt &&
+          fcmToken == other.fcmToken;
 
   @override
   int get hashCode =>
@@ -208,5 +217,6 @@ class User {
       karmaPoints.hashCode ^
       createdAt.hashCode ^
       lastActive.hashCode ^
-      updatedAt.hashCode;
+      updatedAt.hashCode ^
+      fcmToken.hashCode;
 } 

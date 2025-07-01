@@ -6,8 +6,9 @@ import 'package:betpot/core/utils/error_handling.dart';
 
 void main() {
   group('BetLifecycleService', () {
-    late BetLifecycleService lifecycleService;
-    late MockBetRepository mockRepository;
+    // TODO: Add proper mock setup when implementing tests
+    // late BetLifecycleService lifecycleService;
+    // late MockBetRepository mockRepository;
 
     setUp(() {
       // TODO: Initialize mocks

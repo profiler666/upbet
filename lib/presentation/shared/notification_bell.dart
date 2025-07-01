@@ -67,7 +67,6 @@ class NotificationBell extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _NotificationDrawer(
-        notifications: state.notifications,
         onDismiss: (notificationId) async {
           try {
             await provider.dismissNotification(notificationId);
@@ -79,18 +78,8 @@ class NotificationBell extends StatelessWidget {
             }
           }
         },
-        onMarkAllAsRead: () async {
-          try {
-            await provider.markAllAsRead();
-          } catch (e) {
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Failed to mark all as read: $e')),
-              );
-            }
-          }
-        },
         userId: userId,
+        notificationProvider: provider,
       ),
     );
   }
@@ -98,123 +87,115 @@ class NotificationBell extends StatelessWidget {
 
 /// Notification drawer widget
 class _NotificationDrawer extends StatelessWidget {
-  final List<AppNotification> notifications;
   final Function(String) onDismiss;
-  final Function() onMarkAllAsRead;
   final String userId;
+  final NotificationProvider notificationProvider;
 
   const _NotificationDrawer({
-    required this.notifications,
     required this.onDismiss,
-    required this.onMarkAllAsRead,
     required this.userId,
+    required this.notificationProvider,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.4,
-      maxChildSize: 0.95,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 20,
-                offset: const Offset(0, -5),
+    return Consumer<NotificationProvider>(
+      builder: (context, provider, child) {
+        // Use the provider instance passed to the drawer
+        final notifications = notificationProvider.state.notifications;
+        
+        return DraggableScrollableSheet(
+          initialChildSize: 0.7,
+          minChildSize: 0.4,
+          maxChildSize: 0.95,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.1),
+                    blurRadius: 20,
+                    offset: const Offset(0, -5),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Column(
-            children: [
-              // Handle
-              Container(
-                margin: const EdgeInsets.only(top: 12, bottom: 8),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              
-              // Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.notifications_outlined,
-                      size: 24,
-                      color: theme.colorScheme.primary,
+              child: Column(
+                children: [
+                  // Handle
+                  Container(
+                    margin: const EdgeInsets.only(top: 12, bottom: 8),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.outline.withValues(alpha: 0.3),
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    const SizedBox(width: 12),
-                    Text(
-                      'Notifications',
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (notifications.isNotEmpty)
-                      TextButton(
-                        onPressed: onMarkAllAsRead,
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.colorScheme.primary,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                  
+                  // Header
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.notifications_outlined,
+                          size: 24,
+                          color: theme.colorScheme.primary,
                         ),
-                        child: const Text(
-                          'Mark all read',
-                          style: TextStyle(fontSize: 14),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Notifications',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Close',
-                      style: IconButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                        padding: const EdgeInsets.all(8),
-                      ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close, size: 20),
+                          onPressed: () => Navigator.of(context).pop(),
+                          tooltip: 'Close',
+                          style: IconButton.styleFrom(
+                            foregroundColor: theme.colorScheme.onSurfaceVariant,
+                            padding: const EdgeInsets.all(8),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  
+                  // Divider
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.outline.withValues(alpha: 0.2),
+                  ),
+                  
+                  // Notifications list
+                  Expanded(
+                    child: notifications.isEmpty
+                        ? _EmptyState()
+                        : ListView.separated(
+                            controller: scrollController,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            itemCount: notifications.length,
+                            separatorBuilder: (context, index) => const SizedBox(height: 1),
+                            itemBuilder: (context, index) {
+                              final notification = notifications[index];
+                              return _NotificationTile(
+                                notification: notification,
+                                onDismiss: onDismiss,
+                                userId: userId,
+                              );
+                            },
+                          ),
+                  ),
+                ],
               ),
-              
-              // Divider
-              Divider(
-                height: 1,
-                color: theme.colorScheme.outline.withValues(alpha: 0.2),
-              ),
-              
-              // Notifications list
-              Expanded(
-                child: notifications.isEmpty
-                    ? _EmptyState()
-                    : ListView.separated(
-                        controller: scrollController,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemCount: notifications.length,
-                        separatorBuilder: (context, index) => const SizedBox(height: 1),
-                        itemBuilder: (context, index) {
-                          final notification = notifications[index];
-                          return _NotificationTile(
-                            notification: notification,
-                            onDismiss: onDismiss,
-                            userId: userId,
-                          );
-                        },
-                      ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -265,7 +246,7 @@ class _EmptyState extends StatelessWidget {
 }
 
 /// Individual notification tile
-class _NotificationTile extends StatelessWidget {
+class _NotificationTile extends StatefulWidget {
   final AppNotification notification;
   final Function(String) onDismiss;
   final String userId;
@@ -277,12 +258,19 @@ class _NotificationTile extends StatelessWidget {
   });
 
   @override
+  State<_NotificationTile> createState() => _NotificationTileState();
+}
+
+class _NotificationTileState extends State<_NotificationTile> {
+  bool _isProcessing = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isRead = notification.status == NotificationStatus.read;
+    final isRead = widget.notification.status == NotificationStatus.read;
     
     return Dismissible(
-      key: Key(notification.id),
+      key: Key(widget.notification.id),
       direction: DismissDirection.endToStart,
       background: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -299,109 +287,137 @@ class _NotificationTile extends StatelessWidget {
         ),
       ),
       onDismissed: (direction) {
-        onDismiss(notification.id);
+        widget.onDismiss(widget.notification.id);
       },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         decoration: BoxDecoration(
           color: isRead 
-              ? theme.colorScheme.surface
-              : theme.colorScheme.primaryContainer.withValues(alpha: 0.1),
+              ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3)
+              : theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isRead 
-                ? theme.colorScheme.outline.withValues(alpha: 0.1)
-                : theme.colorScheme.primary.withValues(alpha: 0.2),
+            color: theme.colorScheme.outline.withValues(alpha: 0.1),
             width: 1,
           ),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header row
-              Row(
-                children: [
-                  // Icon
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isRead 
-                          ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
-                          : _getNotificationColor(notification.type).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Icon(
-                      _getNotificationIcon(notification.type),
-                      color: isRead 
-                          ? theme.colorScheme.onSurfaceVariant
-                          : _getNotificationColor(notification.type),
-                      size: 20,
-                    ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header row
+            Row(
+              children: [
+                // Icon
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isRead 
+                        ? theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
+                        : _getNotificationColor(widget.notification.type).withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(width: 12),
-                  
-                  // Title and time
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          notification.title,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: isRead ? FontWeight.normal : FontWeight.w600,
-                            color: isRead 
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _formatTime(notification.createdAt),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  
-                  // Dismiss button
-                  IconButton(
-                    icon: Icon(
-                      notification.requiresConfirmation ? Icons.check_circle : Icons.close,
-                      size: 16,
-                    ),
-                    onPressed: () => notification.requiresConfirmation 
-                        ? _handleConfirmation(context, notification)
-                        : onDismiss(notification.id),
-                    style: IconButton.styleFrom(
-                      foregroundColor: notification.requiresConfirmation
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                      padding: const EdgeInsets.all(4),
-                      minimumSize: const Size(24, 24),
-                    ),
-                  ),
-                ],
-              ),
-              
-              // Body text
-              if (notification.body.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  notification.body,
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  child: Icon(
+                    _getNotificationIcon(widget.notification.type),
                     color: isRead 
                         ? theme.colorScheme.onSurfaceVariant
-                        : theme.colorScheme.onSurface,
-                    height: 1.4,
+                        : _getNotificationColor(widget.notification.type),
+                    size: 20,
                   ),
                 ),
+                const SizedBox(width: 12),
+                
+                // Title and time
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.notification.title,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: isRead ? FontWeight.normal : FontWeight.w600,
+                          color: isRead 
+                              ? theme.colorScheme.onSurfaceVariant
+                              : theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _formatTime(widget.notification.createdAt),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                
+                // Dismiss button
+                _isProcessing
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : IconButton(
+                        icon: Icon(
+                          widget.notification.requiresConfirmation 
+                              ? (widget.notification.type == NotificationType.rewardToFulfill 
+                                  ? Icons.task_alt 
+                                  : Icons.check_circle)
+                              : Icons.close,
+                          size: 16,
+                        ),
+                        onPressed: () async {
+                          if (widget.notification.requiresConfirmation) {
+                            _handleConfirmation(context, widget.notification);
+                          } else {
+                            // Handle regular dismiss - no loading state needed since provider handles optimistic updates
+                            try {
+                              await widget.onDismiss(widget.notification.id);
+                              // Success feedback is handled by the provider's optimistic updates
+                            } catch (e) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Failed to dismiss notification: $e'),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            }
+                          }
+                        },
+                        style: IconButton.styleFrom(
+                          foregroundColor: widget.notification.requiresConfirmation
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(24, 24),
+                        ),
+                        tooltip: widget.notification.requiresConfirmation 
+                            ? (widget.notification.type == NotificationType.rewardToFulfill 
+                                ? 'Mark as fulfilled'
+                                : 'Confirm receipt')
+                            : 'Dismiss notification',
+                      ),
               ],
+            ),
+            
+            // Body text
+            if (widget.notification.body.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                widget.notification.body,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: isRead 
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.onSurface,
+                  height: 1.4,
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -466,32 +482,71 @@ class _NotificationTile extends StatelessWidget {
       return;
     }
     
+    setState(() => _isProcessing = true);
+    
     try {
       // Show loading state
       _showLoadingDialog(context);
       
-      await karmaService.confirmRewardReceived(fulfillmentId, userId);
-      
-      if (context.mounted) {
-        Navigator.of(context).pop(); // Close loading dialog
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reward confirmed!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await notificationProvider.dismissNotification(notification.id);
-        await notificationProvider.refresh();
+      // Handle different notification types
+      if (notification.type == NotificationType.rewardToFulfill) {
+        // This is for the rewarder to mark the reward as fulfilled
+        await karmaService.markRewardAsFulfilled(fulfillmentId, widget.userId);
+        
+        if (context.mounted) {
+          Navigator.of(context).pop(); // Close loading dialog
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Reward "${notification.body.split('"')[1]}" marked as fulfilled!'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+          await notificationProvider.dismissNotification(notification.id);
+          await notificationProvider.refresh();
+        }
+      } else if (notification.type == NotificationType.rewardFulfilled) {
+        // This is for the rewarded user to confirm receipt
+        await karmaService.confirmRewardReceived(fulfillmentId, widget.userId);
+        
+        if (context.mounted) {
+          Navigator.of(context).pop(); // Close loading dialog
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Reward "${notification.body.split('"')[1]}" confirmed!'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+          await notificationProvider.dismissNotification(notification.id);
+          await notificationProvider.refresh();
+        }
+      } else {
+        // Unknown notification type
+        if (context.mounted) {
+          Navigator.of(context).pop(); // Close loading dialog
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Unknown notification type.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context).pop(); // Close loading dialog
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to confirm reward: $e'),
+            content: Text('Failed to process notification: $e'),
             backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
           ),
         );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isProcessing = false);
       }
     }
   }

@@ -71,27 +71,38 @@ class NotificationProvider extends ChangeNotifier {
   Future<void> dismissNotification(String notificationId) async {
     try {
       print('🔔 [NotificationProvider] Dismissing notification: $notificationId');
-      await _notificationService.dismissNotification(notificationId);
-      print('🔔 [NotificationProvider] Notification dismissed successfully');
       
-      // Update state immediately for better UX
+      // First, update local state immediately for better UX
       final updatedNotifications = _state.notifications.where((n) => n.id != notificationId).toList();
-      final newCount = await _notificationService.getUnreadCount(_userId);
-      
-      print('🔔 [NotificationProvider] Updated notifications count: ${updatedNotifications.length}');
-      print('🔔 [NotificationProvider] New unread count: $newCount');
-      
       _state = _state.copyWith(
         notifications: updatedNotifications,
-        unreadCount: newCount,
         error: null,
       );
       notifyListeners();
+      
+      // Then, update the backend
+      await _notificationService.dismissNotification(notificationId);
+      print('🔔 [NotificationProvider] Notification dismissed successfully');
+      
+      // Update unread count
+      final newCount = await _notificationService.getUnreadCount(_userId);
+      _state = _state.copyWith(unreadCount: newCount);
+      notifyListeners();
+      
+      print('🔔 [NotificationProvider] Updated notifications count: ${updatedNotifications.length}');
+      print('🔔 [NotificationProvider] New unread count: $newCount');
       print('🔔 [NotificationProvider] State updated and listeners notified');
     } catch (e) {
       print('❌ [NotificationProvider] Error dismissing notification: $e');
+      
+      // Revert local state on error
+      await _loadNotifications();
+      
       _state = _state.copyWith(error: e.toString());
       notifyListeners();
+      
+      // Re-throw the error so the UI can handle it
+      rethrow;
     }
   }
 

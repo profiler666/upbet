@@ -7,6 +7,7 @@ import 'package:betpot/domain/bet/services/lifecycle_service.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/presentation/shared/common.dart';
 import 'package:betpot/presentation/screens/friends/widgets/friend_bet_card.dart';
+import 'package:betpot/presentation/shared/wishlist_modal.dart';
 
 class FriendProfileScreen extends StatefulWidget {
   final String userId;
@@ -178,6 +179,20 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
             ),
           ],
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.favorite),
+            onPressed: () {
+              showWishlistModal(
+                context,
+                userId: widget.friendId,
+                userDisplayName: _friend!.displayNameOrUsername,
+                isOwnWishlist: false,
+              );
+            },
+            tooltip: 'View Wishlist',
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadFriendProfile,

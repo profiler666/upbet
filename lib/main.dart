@@ -11,8 +11,10 @@ import 'domain/user/repositories/firestore_user_repository.dart';
 import 'domain/bet/services/lifecycle_service.dart';
 import 'domain/bet/services/reward_service.dart';
 import 'domain/bet/services/karma_service.dart';
+import 'domain/bet/services/wishlist_service.dart';
 import 'domain/bet/repositories/bet_repository.dart';
 import 'domain/bet/repositories/firestore_bet_repository.dart';
+import 'domain/bet/repositories/firestore_wishlist_repository.dart';
 import 'domain/notification/services/notification_service.dart';
 import 'domain/notification/repositories/firestore_notification_repository.dart';
 import 'core/network/network_service.dart';
@@ -21,6 +23,8 @@ import 'presentation/app/app.dart';
 import 'core/storage/offline_queue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'domain/notification/providers/notification_provider.dart';
+import 'core/services/fcm_service.dart';
+import 'core/services/local_notification_service.dart';
 
 /// Error screen shown when app initialization fails
 class ErrorScreen extends StatelessWidget {
@@ -119,6 +123,16 @@ void main() async {
       firestore: firestore,
       auth: auth,
     );
+    
+    // Initialize FCM (push notification) service
+    final fcmService = FCMService(userRepository: userRepository);
+    await fcmService.initialize();
+    
+    // Initialize local notification service
+    final localNotificationService = LocalNotificationService();
+    await localNotificationService.initialize();
+    
+    // Initialize auth service
     final authRepository = FirestoreAuthRepository(
       userRepository: userRepository,
       prefs: prefs,
@@ -126,7 +140,6 @@ void main() async {
     );
     final betRepository = FirestoreBetRepository(apiClient);
     
-    // Initialize auth service
     final authService = AuthService(
       authRepository: authRepository,
       userRepository: userRepository,
@@ -172,6 +185,10 @@ void main() async {
       userRepository: userRepository,
     );
     
+    // Initialize wishlist service
+    final wishlistRepository = FirestoreWishlistRepository();
+    final wishlistService = WishlistService(repository: wishlistRepository);
+    
     final betService = BetLifecycleService(
       repository: betRepository,
       userRepository: userRepository,
@@ -189,6 +206,7 @@ void main() async {
           Provider<BetLifecycleService>.value(value: betService),
           Provider<RewardService>.value(value: rewardService),
           Provider<KarmaService>.value(value: karmaService),
+          Provider<WishlistService>.value(value: wishlistService),
           Provider<BetRepository>.value(value: betRepository),
           Provider<UserRepository>.value(value: userRepository),
           Provider<OfflineQueue>.value(value: offlineQueue),

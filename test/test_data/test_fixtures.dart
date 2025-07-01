@@ -2,12 +2,13 @@ import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/core/utils/date_utils.dart';
+import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 
 /// Test fixtures for BetPot app testing
 class TestFixtures {
   static final DateTime _now = DateTime.now().toUtc();
-  static final String _testUserId = 'test_user_1';
-  static final String _testFriendId = 'test_user_2';
+  static const String _testUserId = 'test_user_1';
+  static const String _testFriendId = 'test_user_2';
 
   /// Create a test bet with optional overrides
   static Bet createTestBet({
@@ -31,8 +32,11 @@ class TestFixtures {
   }) {
     final now = createdAt ?? _now;
     final windowStart = activatedAt ?? now;
-    final windowEnd = DateUtils.calculateWindowEnd(windowStart, frequency ?? BetFrequency.daily);
-    final nextWindowStart = DateUtils.calculateNextWindowStart(windowEnd, frequency ?? BetFrequency.daily);
+    final windowDuration = (frequency ?? BetFrequency.daily) == BetFrequency.daily 
+        ? const Duration(days: 1) 
+        : const Duration(days: 7);
+    final windowEnd = DateUtils.calculateWindowEnd(windowStart, windowDuration);
+    final nextWindowStart = DateUtils.calculateNextWindowStart(windowEnd, windowDuration);
 
     return Bet(
       id: id ?? 'test_bet_1',
@@ -49,6 +53,7 @@ class TestFixtures {
       completedAt: status == BetStatus.completed ? now : null,
       failedAt: status == BetStatus.failed ? now : null,
       streakCount: streakCount ?? 0,
+      completionCount: 0,
       jokerCount: jokerCount ?? 0,
       lastCheckIn: null,
       rewardCount: rewardCount ?? 1,
@@ -67,7 +72,7 @@ class TestFixtures {
     String? betId,
     String? userId,
     String? title,
-    RewardCategory? category,
+    rc.RewardCategory? category,
     DateTime? createdAt,
   }) {
     return Reward(
@@ -75,7 +80,8 @@ class TestFixtures {
       betId: betId ?? 'test_bet_1',
       userId: userId ?? _testUserId,
       title: title ?? 'Test reward',
-      category: category ?? RewardCategory.selfCare,
+      description: 'Test reward description',
+      category: category ?? rc.RewardCategory.selfCare,
       createdAt: createdAt ?? _now,
     );
   }
@@ -92,7 +98,7 @@ class TestFixtures {
   }) {
     final now = timestamp ?? _now;
     final windowStartTime = windowStart ?? now;
-    final windowEndTime = windowEnd ?? DateUtils.calculateWindowEnd(windowStartTime, BetFrequency.daily);
+    final windowEndTime = windowEnd ?? DateUtils.calculateWindowEnd(windowStartTime, const Duration(days: 1));
 
     return CheckIn(
       id: id ?? 'test_checkin_1',
@@ -165,19 +171,19 @@ class TestFixtures {
         id: 'reward_1',
         betId: betId,
         title: 'Movie night',
-        category: RewardCategory.experience,
+        category: rc.RewardCategory.experience,
       ),
       createTestReward(
         id: 'reward_2',
         betId: betId,
         title: 'Spa day',
-        category: RewardCategory.selfCare,
+        category: rc.RewardCategory.selfCare,
       ),
       createTestReward(
         id: 'reward_3',
         betId: betId,
         title: 'New book',
-        category: RewardCategory.lifestyle,
+        category: rc.RewardCategory.lifestyle,
       ),
     ];
   }

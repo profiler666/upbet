@@ -62,14 +62,13 @@ class FirestoreNotificationRepository implements NotificationRepository {
     try {
       final batch = _firestore.batch();
       for (final id in notificationIds) {
-        batch.update(_notifications.doc(id), {
-          'status': NotificationStatus.expired.toString().split('.').last,
-        });
+        // Permanently delete expired notifications for better scalability
+        batch.delete(_notifications.doc(id));
       }
       await batch.commit();
     } catch (e) {
       // Don't throw - this is cleanup, not critical
-      print('Warning: Failed to mark notifications as expired: $e');
+      print('Warning: Failed to delete expired notifications: $e');
     }
   }
 
@@ -88,9 +87,8 @@ class FirestoreNotificationRepository implements NotificationRepository {
       if (snapshot.docs.isNotEmpty) {
         final batch = _firestore.batch();
         for (final doc in snapshot.docs) {
-          batch.update(doc.reference, {
-            'status': NotificationStatus.expired.toString().split('.').last,
-          });
+          // Permanently delete expired notifications for better scalability
+          batch.delete(doc.reference);
         }
         await batch.commit();
         print('Cleaned up ${snapshot.docs.length} expired notifications');
@@ -158,7 +156,12 @@ class FirestoreNotificationRepository implements NotificationRepository {
 
   @override
   Future<void> dismissNotification(String notificationId) async {
-    await updateNotificationStatus(notificationId, NotificationStatus.dismissed);
+    try {
+      // Permanently delete the notification for better scalability
+      await _notifications.doc(notificationId).delete();
+    } catch (e) {
+      throw AppError.network('Failed to delete notification: $e');
+    }
   }
 
   @override

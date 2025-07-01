@@ -5,6 +5,7 @@ import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/features/view_progress/presentation/widgets/bet_list.dart';
 import 'package:betpot/presentation/shared/common.dart';
+import 'package:betpot/presentation/shared/wishlist_modal.dart';
 
 /// Screen that displays the user's profile and their active bets
 class ProfileScreen extends StatelessWidget {
@@ -24,6 +25,21 @@ class ProfileScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Profile'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.favorite),
+            onPressed: () async {
+              final user = await _authService.getCurrentUserProfile();
+              if (user != null && context.mounted) {
+                showWishlistModal(
+                  context,
+                  userId: user.id,
+                  userDisplayName: user.displayNameOrUsername,
+                  isOwnWishlist: true,
+                );
+              }
+            },
+            tooltip: 'View Wishlist',
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () async {

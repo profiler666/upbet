@@ -5,6 +5,7 @@ import '../../../domain/auth/models/auth_state.dart';
 import '../../../core/utils/firebase_cleanup.dart';
 import '../../../core/utils/test_user_switcher.dart';
 import '../../../domain/notification/providers/notification_provider.dart';
+import '../../../core/services/local_notification_service.dart';
 import '../../app/app_router.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -141,6 +142,28 @@ class SettingsScreen extends StatelessWidget {
                 title: const Text('Clean Up Test Data'),
                 subtitle: const Text('Delete bets, rewards, friendships, check-ins'),
                 onTap: () => _showCleanupDialog(context),
+              ),
+              // Test notification option
+              ListTile(
+                leading: const Icon(Icons.notifications_active, color: Colors.orange),
+                title: const Text('Test Local Notification'),
+                subtitle: const Text('Show a test notification'),
+                onTap: () async {
+                  try {
+                    await LocalNotificationService().showTestNotification();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Test notification sent!')),
+                      );
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Error: $e')),
+                      );
+                    }
+                  }
+                },
               ),
               const Divider(),
             ],

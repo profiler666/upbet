@@ -258,6 +258,7 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
                         ? RewardInput(
                             state: _state,
                             onStateChanged: _handleStateChanged,
+                            userId: widget.userId,
                           )
                         : ParticipantSelector(
                             state: _state,

@@ -59,4 +59,14 @@ class SecureStorage {
     final difference = now.difference(lastSync);
     return difference > AppConfig.cacheDuration;
   }
+  
+  /// Store a value for any key (generic)
+  Future<void> setValue(String key, String value) async {
+    await _storage.write(key: key, value: value);
+  }
+  
+  /// Get a value for any key (generic)
+  Future<String?> getValue(String key) async {
+    return await _storage.read(key: key);
+  }
 } 

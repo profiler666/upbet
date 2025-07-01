@@ -238,6 +238,49 @@ class FirestoreUserRepository implements UserRepository {
   }
 
   @override
+  Future<void> updateFCMToken(String userId, String? fcmToken) async {
+    try {
+      final currentUser = _auth.currentUser;
+      if (currentUser == null) {
+        throw AppError.permission('No user signed in');
+      }
+      if (currentUser.uid != userId) {
+        throw AppError.permission('Not authorized to update this user');
+      }
+
+      final userDoc = await _firestore.collection('users').doc(userId).get();
+      if (!userDoc.exists) {
+        throw AppError.notFound('User not found');
+      }
+
+      // Update only the FCM token field
+      final updateData = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+      
+      if (fcmToken != null) {
+        updateData['fcmToken'] = fcmToken;
+      } else {
+        // Remove FCM token if null
+        updateData['fcmToken'] = FieldValue.delete();
+      }
+
+      await _firestore
+          .collection('users')
+          .doc(userId)
+          .update(updateData);
+          
+      print('🔔 [FirestoreUserRepository] FCM token updated for user $userId');
+    } catch (e) {
+      if (e is AppError) rethrow;
+      throw AppError.network(
+        'Failed to update FCM token',
+        e,
+      );
+    }
+  }
+
+  @override
   Future<List<Bet>> getUserBets(String userId) async {
     try {
       // Get bets where user is either creator or participant

@@ -1974,6 +1974,189 @@ To determine if there's a check-in in the current window, compare `lastCheckIn` 
 
 **NEVER** update `lastCheckIn` during window transitions - this field should only change when a user actually performs a check-in.
 
+## Wishlist System
+
+BetPot includes a simple wishlist system that allows users to save reward ideas they see in public bets and friends' bets for future use.
+
+### Core Concept
+
+1. **Wishlist Scope:**
+   - Users can add rewards from public bets in the Explore screen
+   - Users can add rewards from friends' bets
+   - Users cannot add rewards from their own bets
+   - Wishlists are public and visible to all users
+
+2. **Wishlist Item Structure:**
+   - Reward title (text only)
+   - Reward category (RewardCategory enum)
+   - Timestamp when added
+   - No source bet information stored (minimal data)
+
+3. **Wishlist Display:**
+   - Simple chronological list (newest first)
+   - Filterable by category (default: "All")
+   - Paginated for performance (not infinite scroll)
+   - No search functionality in v1.0
+
+### User Experience
+
+1. **Heart Icon Behavior:**
+   - Unfilled heart (♡) when not in wishlist
+   - Filled heart (♥) when in wishlist
+   - Instant add/remove with minimal visual feedback
+   - Positioned naturally to the right of reward text
+
+2. **Wishlist Management:**
+   - Users can remove items with tap on dismiss cross (×)
+   - Permanent deletion (no undo)
+   - No editing of wishlist items
+   - No "clear all" option
+   - Add new items similar to adding rewards to bet pots
+
+3. **Privacy:**
+   - Wishlists are public only
+   - All users can view any user's wishlist
+   - No private wishlist option in v1.0
+
+### Technical Implementation
+
+1. **Data Storage:**
+   - Separate `wishlists` collection in Firestore
+   - Document structure:
+     ```dart
+     {
+       "id": "wishlist_item_id",
+       "userId": "user_id",
+       "title": "Reward title",
+       "category": "RewardCategory enum value",
+       "createdAt": "timestamp"
+     }
+     ```
+
+2. **Performance Optimization:**
+   - Paginated loading (20 items per page)
+   - Lazy loading of wishlist status
+   - Minimal data transfer
+   - Efficient queries with indexes
+
+3. **Integration Points:**
+   - Available when creating bets
+   - Available when adding rewards to bet pots
+   - Accessible from user profile
+   - Modal presentation with context-aware UI
+
+### Data Models
+
+#### WishlistItem Model
+```dart
+class WishlistItem {
+  final String id;
+  final String userId;
+  final String title;
+  final RewardCategory category;
+  final DateTime createdAt;
+
+  const WishlistItem({
+    required this.id,
+    required this.userId,
+    required this.title,
+    required this.category,
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toFirestore() => {
+    'id': id,
+    'userId': userId,
+    'title': title,
+    'category': category.name,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory WishlistItem.fromFirestore(Map<String, dynamic> data) {
+    return WishlistItem(
+      id: data['id'],
+      userId: data['userId'],
+      title: data['title'],
+      category: RewardCategory.values.firstWhere(
+        (e) => e.name == data['category'],
+      ),
+      createdAt: DateTime.parse(data['createdAt']),
+    );
+  }
+
+  WishlistItem copyWith({
+    String? id,
+    String? userId,
+    String? title,
+    RewardCategory? category,
+    DateTime? createdAt,
+  }) {
+    return WishlistItem(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      title: title ?? this.title,
+      category: category ?? this.category,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+}
+```
+
+### Services
+
+#### WishlistService
+Handles all wishlist operations:
+- `addToWishlist(String userId, String title, RewardCategory category)` - Add item
+- `removeFromWishlist(String itemId)` - Remove item
+- `getUserWishlist(String userId, {int page = 0, RewardCategory? filter})` - Get paginated list
+- `isInWishlist(String userId, String title, RewardCategory category)` - Check if item exists
+- `getWishlistCount(String userId)` - Get total count for pagination
+
+### UI Integration
+
+#### Wishlist Icon Component
+Reusable heart icon component:
+- Shows filled/unfilled based on wishlist status
+- Handles tap events for add/remove
+- Minimal visual feedback
+- Positioned naturally in reward displays
+
+#### Wishlist Modal
+Context-aware modal for viewing wishlist:
+- Profile context: Shows user's own wishlist
+- Bet creation context: Shows user's wishlist for selection
+- Reward addition context: Shows user's wishlist for selection
+- Filter by category
+- Paginated display
+- Remove functionality
+
+### Database Collections
+
+#### New Collection: wishlists
+Stores all wishlist items with fields:
+- `id` - Unique wishlist item ID
+- `userId` - User who owns the wishlist
+- `title` - Reward title
+- `category` - Reward category
+- `createdAt` - When item was added
+
+### Error Handling
+
+The wishlist system includes robust error handling:
+- Network failures don't break bet creation
+- Invalid operations throw appropriate `AppError` types
+- Graceful degradation when wishlist service is unavailable
+- Data consistency through atomic operations
+
+### Future Enhancements
+
+Potential future improvements:
+- Private wishlists
+- Wishlist sharing
+- Wishlist templates
+- Import/export functionality
+- Wishlist analytics
+
 ## Karma Points System
 
 BetPot includes a Karma Points system that rewards users for fulfilling rewards they added to other users' bets. This system encourages community engagement and accountability.

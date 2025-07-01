@@ -3,9 +3,9 @@ import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
-import 'package:betpot/domain/user/models/user.dart';
 import 'package:betpot/presentation/shared/common.dart';
 import 'package:betpot/presentation/shared/cards.dart';
+import 'package:betpot/presentation/shared/wishlist_icon.dart';
 import 'package:intl/intl.dart';
 
 /// A widget that displays a list of rewards for a bet
@@ -178,6 +178,12 @@ class _RewardListItem extends StatelessWidget {
         ),
         child: Row(
           children: [
+            WishlistIcon(
+              title: reward.title,
+              category: reward.category,
+              size: 16,
+            ),
+            const SizedBox(width: 8),
             Icon(
               _getCategoryIcon(reward.category),
               size: 20,
@@ -214,6 +220,12 @@ class _RewardListItem extends StatelessWidget {
         children: [
           Row(
             children: [
+              WishlistIcon(
+                title: reward.title,
+                category: reward.category,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(

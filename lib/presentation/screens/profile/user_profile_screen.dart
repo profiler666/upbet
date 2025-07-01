@@ -5,6 +5,7 @@ import '../../../domain/bet/repositories/bet_repository.dart';
 import '../../../domain/bet/models/bet.dart';
 import '../../shared/common.dart';
 import '../../app/app_router.dart';
+import '../../shared/wishlist_modal.dart';
 
 /// Screen that displays the current user's profile information
 class UserProfileScreen extends StatelessWidget {
@@ -24,6 +25,20 @@ class UserProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('My Profile'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.favorite),
+            onPressed: () {
+              showWishlistModal(
+                context,
+                userId: userId,
+                userDisplayName: null, // Will be loaded from user data
+                isOwnWishlist: true,
+              );
+            },
+            tooltip: 'View Wishlist',
+          ),
+        ],
       ),
       body: FutureBuilder<User?>(
         future: userRepository.getUser(userId),

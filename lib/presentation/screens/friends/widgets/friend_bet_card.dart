@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
+import 'package:betpot/domain/bet/services/wishlist_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
@@ -370,6 +372,73 @@ class _AddRewardDialogState extends State<_AddRewardDialog> {
     super.dispose();
   }
 
+  Future<void> _showWishlistSelection() async {
+    final wishlistService = Provider.of<WishlistService>(context, listen: false);
+    
+    try {
+      final items = await wishlistService.getUserWishlist(widget.userId, page: 0);
+      
+      if (!mounted) return;
+      
+      if (items.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your wishlist is empty. Add some rewards first!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      // Show a simple selection dialog
+      final selectedItem = await showDialog<dynamic>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Select from Wishlist'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 300,
+            child: ListView.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return ListTile(
+                  title: Text(item.title),
+                  subtitle: Text(item.category.name.toUpperCase()),
+                  onTap: () => Navigator.of(context).pop(item),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
+      if (selectedItem != null && mounted) {
+        // Update the form with the selected wishlist item
+        setState(() {
+          _titleController.text = selectedItem.title;
+          _selectedCategory = selectedItem.category;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading wishlist: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _submitReward() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -429,6 +498,17 @@ class _AddRewardDialogState extends State<_AddRewardDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Wishlist button
+            OutlinedButton.icon(
+              onPressed: _showWishlistSelection,
+              icon: const Icon(Icons.favorite),
+              label: const Text('Select from Wishlist'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 16),
+            
             // Reward title
             TextFormField(
               controller: _titleController,

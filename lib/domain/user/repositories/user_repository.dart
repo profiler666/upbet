@@ -36,6 +36,13 @@ abstract class UserRepository {
     int? karmaPoints,
   });
 
+  /// Update a user's FCM token for push notifications
+  /// 
+  /// Throws [AppError] if:
+  /// - User not found
+  /// - Not authorized to update this user
+  Future<void> updateFCMToken(String userId, String? fcmToken);
+
   /// Delete a user and all their data
   /// 
   /// Throws [AppError] if:

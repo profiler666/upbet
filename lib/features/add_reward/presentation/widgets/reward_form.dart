@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:betpot/core/utils/validation.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as category;
+import 'package:betpot/domain/bet/services/wishlist_service.dart';
 
 /// A form for adding a reward to a bet
 class RewardForm extends StatefulWidget {
@@ -74,6 +76,73 @@ class _RewardFormState extends State<RewardForm> {
     }
   }
 
+  Future<void> _showWishlistSelection() async {
+    final wishlistService = Provider.of<WishlistService>(context, listen: false);
+    
+    try {
+      final items = await wishlistService.getUserWishlist(widget.userId, page: 0);
+      
+      if (!mounted) return;
+      
+      if (items.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your wishlist is empty. Add some rewards first!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      // Show a simple selection dialog
+      final selectedItem = await showDialog<dynamic>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Select from Wishlist'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 300,
+            child: ListView.builder(
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return ListTile(
+                  title: Text(item.title),
+                  subtitle: Text(item.category.name.toUpperCase()),
+                  onTap: () => Navigator.of(context).pop(item),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
+      if (selectedItem != null && mounted) {
+        // Update the form with the selected wishlist item
+        setState(() {
+          _titleController.text = selectedItem.title;
+          _category = selectedItem.category;
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error loading wishlist: $e'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
       final reward = Reward(
@@ -106,6 +175,18 @@ class _RewardFormState extends State<RewardForm> {
                 ),
               ),
             ),
+          
+          // Wishlist button
+          OutlinedButton.icon(
+            onPressed: _showWishlistSelection,
+            icon: const Icon(Icons.favorite),
+            label: const Text('Select from Wishlist'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+            ),
+          ),
+          const SizedBox(height: 16),
+
           // Title input with randomize button
           Row(
             children: [
