@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/services/image_asset_service.dart';
-import '../../domain/bet/models/bet_category.dart';
+import '../../domain/bet/models/bet.dart';
 import '../../domain/bet/models/reward_category.dart';
 
 /// Reusable widget for displaying challenge images with fallback

@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:betpot/domain/bet/models/bet_category.dart';
-import 'package:betpot/domain/bet/models/bet_frequency.dart';
+import 'package:betpot/domain/bet/models/bet.dart';
 
 /// Lightweight model for bet previews in social feed
 /// Contains only essential data needed for feed display
@@ -16,6 +15,7 @@ class FeedBetPreview {
   final DateTime createdAt;
   final double visibilityScore;
   final String location;
+  final int completionCount;
 
   const FeedBetPreview({
     required this.id,
@@ -28,6 +28,7 @@ class FeedBetPreview {
     required this.createdAt,
     this.visibilityScore = 1.0,
     this.location = 'world',
+    this.completionCount = 0,
   });
 
   /// Create from Firestore document
@@ -51,6 +52,7 @@ class FeedBetPreview {
       createdAt: (data['createdAt'] as Timestamp).toDate(),
       visibilityScore: (data['visibilityScore'] ?? 1.0).toDouble(),
       location: data['location'] ?? 'world',
+      completionCount: data['completionCount'] ?? 0,
     );
   }
 
@@ -67,6 +69,7 @@ class FeedBetPreview {
       'createdAt': Timestamp.fromDate(createdAt),
       'visibilityScore': visibilityScore,
       'location': location,
+      'completionCount': completionCount,
     };
   }
 
@@ -82,6 +85,7 @@ class FeedBetPreview {
     DateTime? createdAt,
     double? visibilityScore,
     String? location,
+    int? completionCount,
   }) {
     return FeedBetPreview(
       id: id ?? this.id,
@@ -94,6 +98,7 @@ class FeedBetPreview {
       createdAt: createdAt ?? this.createdAt,
       visibilityScore: visibilityScore ?? this.visibilityScore,
       location: location ?? this.location,
+      completionCount: completionCount ?? this.completionCount,
     );
   }
 
@@ -110,7 +115,8 @@ class FeedBetPreview {
         other.creatorId == creatorId &&
         other.createdAt == createdAt &&
         other.visibilityScore == visibilityScore &&
-        other.location == location;
+        other.location == location &&
+        other.completionCount == completionCount;
   }
 
   @override
@@ -126,11 +132,12 @@ class FeedBetPreview {
       createdAt,
       visibilityScore,
       location,
+      completionCount,
     );
   }
 
   @override
   String toString() {
-    return 'FeedBetPreview(id: $id, challengeText: $challengeText, category: $category, frequency: $frequency, durationInWeeks: $durationInWeeks, rewardCount: $rewardCount, creatorId: $creatorId, createdAt: $createdAt, visibilityScore: $visibilityScore, location: $location)';
+    return 'FeedBetPreview(id: $id, challengeText: $challengeText, category: $category, frequency: $frequency, durationInWeeks: $durationInWeeks, rewardCount: $rewardCount, creatorId: $creatorId, createdAt: $createdAt, visibilityScore: $visibilityScore, location: $location, completionCount: $completionCount)';
   }
 } 

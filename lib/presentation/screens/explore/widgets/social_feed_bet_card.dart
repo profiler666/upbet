@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/feed_bet_preview.dart';
-import 'package:betpot/domain/bet/models/bet_category.dart';
-import 'package:betpot/domain/bet/models/bet_frequency.dart';
+import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
@@ -11,6 +10,8 @@ import 'package:betpot/presentation/shared/wishlist_icon.dart';
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/domain/user/models/user.dart';
+import 'package:betpot/presentation/shared/common.dart';
+import 'package:go_router/go_router.dart';
 
 /// Optimized social feed bet card with better UX
 /// Single card design with improved spacing and text handling
@@ -191,214 +192,259 @@ class _SocialFeedBetCardState extends State<SocialFeedBetCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // New: Avatar and display name at the top
-              Center(
-                child: _isLoadingCreator
-                    ? const CircleAvatar(radius: 24, backgroundColor: Colors.grey)
-                    : CircleAvatar(
-                        radius: 24,
-                        backgroundImage: NetworkImage(
-                          _creatorUser?.avatarUrl ?? 'https://ui-avatars.com/api/?name=User&background=random',
-                        ),
-                        backgroundColor: Colors.grey[200],
-                      ),
-              ),
-              const SizedBox(height: 8),
-              Center(
-                child: Text(
-                  _creatorUser?.displayNameOrUsername ?? 'User',
-                  style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Challenge section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Column(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Challenge section card
+        Card(
+          elevation: 2,
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 16, 12, 16), // standard top padding
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      widget.bet.challengeText,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                      ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${_getFrequencyDisplayName(widget.bet.frequency)} • ${widget.bet.durationInWeeks} week${widget.bet.durationInWeeks > 1 ? 's' : ''}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              // Pot section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.secondaryContainer.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.card_giftcard,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${widget.bet.rewardCount} in pot',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: _showRewardList,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 32),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Row(
+                    // Avatar with karma badge, top-left, no offset
+                    _isLoadingCreator
+                        ? const CircleAvatar(radius: 24, backgroundColor: Colors.grey)
+                        : Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundImage: NetworkImage(
+                                  _creatorUser?.avatarUrl ?? 'https://ui-avatars.com/api/?name=User&background=random',
+                                ),
+                                backgroundColor: Colors.grey[200],
+                              ),
+                              if (_creatorUser != null && _creatorUser!.karmaPoints > 0)
+                                Positioned(
+                                  right: -2,
+                                  bottom: -2,
+                                  child: KarmaPointsBadge(
+                                    karmaPoints: _creatorUser!.karmaPoints,
+                                    size: 18,
+                                  ),
+                                ),
+                            ],
+                          ),
+                    const SizedBox(width: 10),
+                    // Username and challenge title
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.visibility, size: 16),
-                          const SizedBox(width: 4),
-                          Text('View', style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w600)),
+                          Text(
+                            _creatorUser?.displayNameOrUsername ?? 'User',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.bet.challengeText,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              height: 1.3,
+                            ),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            textHeightBehavior: const TextHeightBehavior(
+                              applyHeightToFirstAscent: false,
+                              applyHeightToLastDescent: true,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 10),
-              // Initial Reward section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.tertiaryContainer.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 8),
+                // Only frequency (no duration)
+                Text(
+                  _getFrequencyDisplayName(widget.bet.frequency),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
-                child: _isLoadingReward
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : _initialReward != null
-                        ? Row(
-                            children: [
-                              Icon(
-                                Icons.star,
-                                size: 16,
-                                color: theme.colorScheme.secondary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      _initialReward!.title,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: 12,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    Container(
-                                      margin: const EdgeInsets.only(top: 2),
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.secondaryContainer,
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        _getRewardCategoryDisplayName(_initialReward!.category),
-                                        style: theme.textTheme.labelSmall?.copyWith(
-                                          color: theme.colorScheme.onSecondaryContainer,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (!_isCheckingWishlist)
-                                GestureDetector(
-                                  onTap: _toggleWishlist,
-                                  child: WishlistIcon(
-                                    title: _initialReward!.title,
-                                    category: _initialReward!.category,
-                                    size: 16,
-                                  ),
-                                ),
-                            ],
-                          )
-                        : Text(
-                            'No reward',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 12,
-                            ),
-                          ),
-              ),
-              const SizedBox(height: 10),
-              // Actions section
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 38,
-                  child: BetPotButton.primary(
-                    onPressed: widget.onTryIt,
-                    child: Text(
-                      'Try it',
-                      style: theme.textTheme.labelMedium?.copyWith(
+                const SizedBox(height: 8),
+                // Progress bar and ratio
+                Row(
+                  children: [
+                    Text(
+                      '${widget.bet.completionCount}/${widget.bet.durationInWeeks * (widget.bet.frequency == BetFrequency.daily ? 7 : 1)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w600,
-                        fontSize: 13,
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: LinearProgressIndicator(
+                        value: widget.bet.completionCount /
+                            (widget.bet.durationInWeeks * (widget.bet.frequency == BetFrequency.daily ? 7 : 1)),
+                        minHeight: 6,
+                        backgroundColor: theme.colorScheme.surfaceVariant,
+                        valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                // Centered Try it button at bottom
+                Center(
+                  child: ElevatedButton(
+                    onPressed: widget.onTryIt,
+                    child: const Text('Try it'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 32),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
+        // Pot section card
+        Card(
+          elevation: 2,
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                // Gift icon with reward count, tap to view reward list
+                GestureDetector(
+                  onTap: _showRewardList,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.card_giftcard,
+                        size: 20,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        '${widget.bet.rewardCount}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                // Add reward button
+                ElevatedButton(
+                  onPressed: () {
+                    context.push('/bet/${widget.bet.id}/rewards/add');
+                  },
+                  child: const Text('Add'),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        // Initial Reward section card
+        Card(
+          elevation: 2,
+          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: _isLoadingReward
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : _initialReward != null
+                    ? Row(
+                        children: [
+                          Icon(
+                            Icons.star,
+                            size: 16,
+                            color: theme.colorScheme.secondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _initialReward!.title,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: 12,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textHeightBehavior: const TextHeightBehavior(
+                                    applyHeightToFirstAscent: false,
+                                    applyHeightToLastDescent: true,
+                                  ),
+                                ),
+                                Container(
+                                  margin: const EdgeInsets.only(top: 2),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.secondaryContainer,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    _getRewardCategoryDisplayName(_initialReward!.category),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSecondaryContainer,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _toggleWishlist,
+                            child: WishlistIcon(
+                              title: _initialReward!.title,
+                              category: _initialReward!.category,
+                              size: 16,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        'No reward',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
+                      ),
+          ),
+        ),
+        // Extra spacing after the last section to separate bets
+        const SizedBox(height: 24),
+      ],
     );
   }
 

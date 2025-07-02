@@ -1,10 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:path_provider/path_provider.dart';
 import '../utils/error_handling.dart';
-import '../../domain/bet/models/bet_category.dart';
+import '../../domain/bet/models/bet.dart';
 import '../../domain/bet/models/reward_category.dart';
 
 /// Service for managing all image assets in BetPot

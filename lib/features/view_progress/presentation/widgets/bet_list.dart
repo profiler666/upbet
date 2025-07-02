@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/bet_frequency.dart';
 
 /// A reusable widget that displays a list of bets in a consistent format
 /// Used in the view progress feature to display bet lists

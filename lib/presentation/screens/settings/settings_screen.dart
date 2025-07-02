@@ -7,6 +7,8 @@ import '../../../core/utils/test_user_switcher.dart';
 import '../../../domain/notification/providers/notification_provider.dart';
 import '../../../core/services/local_notification_service.dart';
 import '../../app/app_router.dart';
+import 'package:flutter/foundation.dart';
+import 'package:betpot/presentation/screens/dev/ui_kit_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   final AuthService authService;
@@ -136,6 +138,17 @@ class SettingsScreen extends StatelessWidget {
               ),
               // Test User Switcher
               _buildTestUserSwitcher(context),
+              // UI Kit ListTile
+              ListTile(
+                leading: const Icon(Icons.palette),
+                title: const Text('UI Kit (Pokémon Go Style)'),
+                subtitle: const Text('Reference for all UI components'),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const UiKitScreen()),
+                  );
+                },
+              ),
               // Cleanup option
               ListTile(
                 leading: const Icon(Icons.delete_sweep, color: Colors.orange),
@@ -420,5 +433,29 @@ class SettingsScreen extends StatelessWidget {
         );
       }
     }
+  }
+
+  Widget _buildDeveloperSection(BuildContext context) {
+    if (!kDebugMode) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8.0),
+          child: Text('Developer', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.palette),
+          title: const Text('UI Kit (Pokémon Go Style)'),
+          subtitle: const Text('Reference for all UI components'),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const UiKitScreen()),
+            );
+          },
+        ),
+        // ... other developer entries ...
+      ],
+    );
   }
 } 

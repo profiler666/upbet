@@ -3,8 +3,6 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import '../../../core/utils/validation.dart';
 import '../../../domain/bet/models/bet.dart' as bet_models;
-import '../../../domain/bet/models/bet_category.dart';
-import '../../../domain/bet/models/bet_frequency.dart';
 import '../../../domain/bet/models/reward_category.dart' as rc;
 
 /// State for the create bet feature
@@ -21,14 +19,14 @@ class CreateBetState {
   final bet_models.BetVisibility visibility;
 
   // Default values
-  static const defaultChallengeText = "Do 10 push-ups";
-  static const defaultCategory = bet_models.BetCategory.routine;
-  static const defaultFrequency = bet_models.BetFrequency.daily;
-  static const defaultDurationInWeeks = 4;
-  static const defaultRewardTitle = "Day at the SPA";
-  static const defaultRewardCategory = rc.RewardCategory.selfCare;
-  static const defaultIsSelfBet = true;
-  static const defaultVisibility = bet_models.BetVisibility.public;
+  static const String defaultChallengeText = "Do 10 push-ups";
+  static const bet_models.BetCategory defaultCategory = bet_models.BetCategory.routine;
+  static const bet_models.BetFrequency defaultFrequency = bet_models.BetFrequency.daily;
+  static const int defaultDurationInWeeks = 4;
+  static const String defaultRewardTitle = "Day at the SPA";
+  static const rc.RewardCategory defaultRewardCategory = rc.RewardCategory.selfCare;
+  static const bool defaultIsSelfBet = true;
+  static const bet_models.BetVisibility defaultVisibility = bet_models.BetVisibility.public;
 
   const CreateBetState({
     this.challengeText = defaultChallengeText,

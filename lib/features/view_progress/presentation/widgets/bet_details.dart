@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/bet_category.dart';
-import 'package:betpot/domain/bet/models/bet_frequency.dart';
-import 'package:betpot/domain/bet/models/bet_visibility.dart';
 
 /// A widget that displays detailed information about a bet
 /// Part of the view_progress atomic feature for viewing bet details

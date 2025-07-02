@@ -518,10 +518,18 @@ GoRouter createAppRouter({
           key: state.pageKey,
           child: AuthWrapper(
             authService: authService,
-            authenticatedBuilder: (userId) => CreateBetScreen(
-              lifecycleService: betService,
-              userId: userId,
-            ),
+            authenticatedBuilder: (userId) {
+              // Extract prefilled data from route extra
+              final extra = state.extra as Map<String, dynamic>?;
+              return CreateBetScreen(
+                lifecycleService: betService,
+                userId: userId,
+                initialChallengeText: extra?['initialChallengeText'],
+                initialCategory: extra?['initialCategory'],
+                initialFrequency: extra?['initialFrequency'],
+                initialDurationInWeeks: extra?['initialDurationInWeeks'],
+              );
+            },
           ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return FadeTransition(

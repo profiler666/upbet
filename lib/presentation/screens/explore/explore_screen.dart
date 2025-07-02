@@ -5,7 +5,7 @@ import 'package:betpot/domain/bet/services/reward_service.dart';
 import 'package:betpot/domain/bet/services/wishlist_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/presentation/screens/explore/widgets/social_feed_bet_card.dart';
-import 'package:betpot/features/create_bet/presentation/screens/create_bet_screen.dart';
+import 'package:go_router/go_router.dart';
 
 /// Screen showing social feed of public bets and bet creation
 class ExploreScreen extends StatefulWidget {
@@ -151,15 +151,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   void _onTryIt(FeedBetPreview bet) {
-    // Navigate to create bet screen with prefilled data
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => CreateBetScreen(
-          lifecycleService: widget.betService,
-          userId: widget.userId,
-        ),
-      ),
-    );
+    // Navigate to CreateBetScreen as a full-screen dialog (same as FAB)
+    context.push('/create-bet', extra: {
+      'initialChallengeText': bet.challengeText,
+      'initialCategory': bet.category,
+      'initialFrequency': bet.frequency,
+      'initialDurationInWeeks': bet.durationInWeeks,
+    });
   }
 
   @override

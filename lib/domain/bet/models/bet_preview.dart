@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'bet_category.dart';
-import 'bet_frequency.dart';
+import 'bet.dart' hide BetStatus, BetVisibility;
 import 'bet_status.dart';
 import 'bet_visibility.dart';
 

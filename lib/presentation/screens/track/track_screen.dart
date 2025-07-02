@@ -146,14 +146,20 @@ class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
       _betSubscription = betsStream.listen((bets) {
         debugPrint('📊 [TrackScreen] Received ${bets.length} ${_selectedFilter.name} bets');
         
+        // Sort bets by check-in urgency for active bets
+        List<Bet> sortedBets = bets;
+        if (_selectedFilter == BetStatus.active) {
+          sortedBets = _sortBetsByCheckInUrgency(bets);
+        }
+        
         // Update current bets
         setState(() {
-          _currentBets = bets;
+          _currentBets = sortedBets;
           _isLoading = false;
         });
 
         // Start monitoring window states for active bets
-        for (final bet in bets) {
+        for (final bet in sortedBets) {
           if (bet.status == BetStatus.active) {
             debugPrint('📊 [TrackScreen] Monitoring bet ${bet.id}:');
             debugPrint('  Window: ${bet.windowStart.toIso8601String()} to ${bet.windowEnd.toIso8601String()}');
@@ -175,6 +181,50 @@ class _TrackScreenState extends State<TrackScreen> with WidgetsBindingObserver {
         _isLoading = false;
       });
     }
+  }
+
+  /// Sort bets by check-in urgency
+  /// 
+  /// Priority order:
+  /// 1. Bets that need a check-in (sorted by deadline - closest first)
+  /// 2. Bets that are already checked in (sorted by next window start - closest first)
+  List<Bet> _sortBetsByCheckInUrgency(List<Bet> bets) {
+    final now = DateTime.now();
+    
+    // Separate bets into two groups
+    final betsNeedingCheckIn = <Bet>[];
+    final betsAlreadyCheckedIn = <Bet>[];
+    
+    for (final bet in bets) {
+      // Check if bet needs a check-in
+      final needsCheckIn = bet.lastCheckIn == null || 
+          bet.lastCheckIn!.isBefore(bet.windowStart) || 
+          bet.lastCheckIn!.isAfter(bet.windowEnd);
+      
+      if (needsCheckIn) {
+        betsNeedingCheckIn.add(bet);
+      } else {
+        betsAlreadyCheckedIn.add(bet);
+      }
+    }
+    
+    // Sort bets needing check-in by deadline (closest first)
+    betsNeedingCheckIn.sort((a, b) => a.windowEnd.compareTo(b.windowEnd));
+    
+    // Sort bets already checked in by next window start (closest first)
+    betsAlreadyCheckedIn.sort((a, b) => a.windowEnd.compareTo(b.windowEnd));
+    
+    // Combine: needs check-in first, then already checked in
+    final sortedBets = [...betsNeedingCheckIn, ...betsAlreadyCheckedIn];
+    
+    debugPrint('''
+📊 [TrackScreen] Sorted ${bets.length} active bets:
+  Bets needing check-in: ${betsNeedingCheckIn.length}
+  Bets already checked in: ${betsAlreadyCheckedIn.length}
+  Total sorted: ${sortedBets.length}
+''');
+    
+    return sortedBets;
   }
 
   String _getEmptyStateMessage() {

@@ -2,14 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/bet_frequency.dart' as bet_frequency;
 import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/features/view_progress/data/view_progress_state.dart';
-import 'package:betpot/features/view_progress/presentation/widgets/progress_bar.dart';
-import 'package:betpot/features/view_progress/presentation/widgets/streak_counter.dart';
 import 'package:betpot/core/utils/date_utils.dart' as app_date_utils;
-import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 
 /// Screen for viewing bet progress.
@@ -73,7 +69,7 @@ class _ViewProgressScreenState extends State<ViewProgressScreen> {
       }
 
       // Calculate time windows using DateUtils
-      final windowDuration = bet.frequency == bet_frequency.BetFrequency.daily
+      final windowDuration = bet.frequency == BetFrequency.daily
           ? const Duration(hours: 24)
           : const Duration(days: 7);
       final windowEnd = app_date_utils.DateUtils.calculateWindowEnd(
@@ -287,7 +283,7 @@ class _ViewProgressScreenState extends State<ViewProgressScreen> {
     final bet = _state.bet!;
 
     // Calculate total windows based on frequency and duration
-    final totalWindows = bet.frequency == bet_frequency.BetFrequency.daily
+    final totalWindows = bet.frequency == BetFrequency.daily
         ? bet.durationInWeeks * 7  // Daily bets: 7 windows per week
         : bet.durationInWeeks;     // Weekly bets: 1 window per week
 

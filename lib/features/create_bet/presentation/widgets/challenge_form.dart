@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/validation.dart';
-import '../../../../domain/bet/models/bet_category.dart';
-import '../../../../domain/bet/models/bet_frequency.dart';
 import '../../data/create_bet_state.dart';
-import 'package:betpot/domain/bet/models/bet.dart' as bet_models;
+import 'package:betpot/domain/bet/models/bet.dart';
 
 /// Form widget for entering challenge details in bet creation
 class ChallengeForm extends StatefulWidget {
@@ -75,13 +73,13 @@ class _ChallengeFormState extends State<ChallengeForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Category selector
-          DropdownButtonFormField<bet_models.BetCategory>(
+          DropdownButtonFormField<BetCategory>(
             value: widget.state.category,
             decoration: const InputDecoration(
               labelText: 'Category',
               border: OutlineInputBorder(),
             ),
-            items: bet_models.BetCategory.values.map((category) {
+            items: BetCategory.values.map((category) {
               return DropdownMenuItem(
                 value: category,
                 child: Text(category.name.toUpperCase()),
@@ -126,13 +124,13 @@ class _ChallengeFormState extends State<ChallengeForm> {
           const SizedBox(height: 16),
 
           // Frequency selector
-          DropdownButtonFormField<bet_models.BetFrequency>(
+          DropdownButtonFormField<BetFrequency>(
             value: widget.state.frequency,
             decoration: const InputDecoration(
               labelText: 'Frequency',
               border: OutlineInputBorder(),
             ),
-            items: bet_models.BetFrequency.values.map((frequency) {
+            items: BetFrequency.values.map((frequency) {
               return DropdownMenuItem(
                 value: frequency,
                 child: Text(frequency.name.toUpperCase()),
@@ -177,7 +175,7 @@ class _ChallengeFormState extends State<ChallengeForm> {
                   Row(
                     children: [
                       Icon(
-                        widget.state.visibility == bet_models.BetVisibility.public
+                        widget.state.visibility == BetVisibility.public
                             ? Icons.public
                             : Icons.lock,
                         color: Theme.of(context).colorScheme.primary,
@@ -188,7 +186,7 @@ class _ChallengeFormState extends State<ChallengeForm> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              widget.state.visibility == bet_models.BetVisibility.public
+                              widget.state.visibility == BetVisibility.public
                                   ? 'Public Bet'
                                   : 'Private Bet',
                               style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -196,7 +194,7 @@ class _ChallengeFormState extends State<ChallengeForm> {
                               ),
                             ),
                             Text(
-                              widget.state.visibility == bet_models.BetVisibility.public
+                              widget.state.visibility == BetVisibility.public
                                   ? 'Anyone can discover this bet and add rewards to the pot'
                                   : 'Only you and invited participants can see this bet and add rewards',
                               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -207,13 +205,13 @@ class _ChallengeFormState extends State<ChallengeForm> {
                         ),
                       ),
                       Switch(
-                        value: widget.state.visibility == bet_models.BetVisibility.public,
+                        value: widget.state.visibility == BetVisibility.public,
                         onChanged: (isPublic) {
                           widget.onStateChanged(
                             widget.state.copyWith(
                               visibility: isPublic
-                                  ? bet_models.BetVisibility.public
-                                  : bet_models.BetVisibility.private,
+                                  ? BetVisibility.public
+                                  : BetVisibility.private,
                             ),
                           );
                         },

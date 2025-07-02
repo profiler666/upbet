@@ -7,16 +7,25 @@ import 'package:betpot/features/create_bet/presentation/widgets/reward_input.dar
 import 'package:betpot/features/create_bet/presentation/widgets/participant_selector.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/invite_code_dialog.dart';
 import 'package:go_router/go_router.dart';
+import 'package:betpot/domain/bet/models/bet.dart';
 
 /// Screen for creating a new bet
 class CreateBetScreen extends StatefulWidget {
   final BetLifecycleService lifecycleService;
   final String userId;
+  final String? initialChallengeText;
+  final BetCategory? initialCategory;
+  final BetFrequency? initialFrequency;
+  final int? initialDurationInWeeks;
 
   const CreateBetScreen({
     super.key,
     required this.lifecycleService,
     required this.userId,
+    this.initialChallengeText,
+    this.initialCategory,
+    this.initialFrequency,
+    this.initialDurationInWeeks,
   });
 
   @override
@@ -31,6 +40,17 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
   void initState() {
     super.initState();
     _state = const CreateBetState();
+    if (widget.initialChallengeText != null ||
+        widget.initialCategory != null ||
+        widget.initialFrequency != null ||
+        widget.initialDurationInWeeks != null) {
+      _state = _state.copyWith(
+        challengeText: widget.initialChallengeText,
+        category: widget.initialCategory,
+        frequency: widget.initialFrequency,
+        durationInWeeks: widget.initialDurationInWeeks,
+      );
+    }
   }
 
   void _handleStateChanged(CreateBetState newState) {
