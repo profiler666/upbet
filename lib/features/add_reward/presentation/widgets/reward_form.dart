@@ -34,7 +34,7 @@ class RewardForm extends StatefulWidget {
 class _RewardFormState extends State<RewardForm> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
-  category.RewardCategory _category = category.RewardCategory.selfCare;
+  category.RewardCategory _category = category.RewardCategory.cash;
   String? _error;
 
   @override

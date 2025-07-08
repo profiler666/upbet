@@ -1,706 +1,1339 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
-import 'dart:ui';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../../../domain/bet/models/reward_category.dart';
+import '../../app/app_theme.dart';
+import '../../shared/common.dart';
+import '../../shared/wishlist_icon.dart';
 
-class UiKitScreen extends StatelessWidget {
-  const UiKitScreen({Key? key}) : super(key: key);
+class UiKitScreen extends StatefulWidget {
+  const UiKitScreen({super.key});
 
   @override
+  State<UiKitScreen> createState() => _UiKitScreenState();
+}
+
+class _UiKitScreenState extends State<UiKitScreen> {
+  @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Scaffold(
+      backgroundColor: BetPotDesignSystem.background,
       appBar: AppBar(
-        title: const Text('UI Kit'),
-        leading: BackButton(),
-        backgroundColor: const Color(0xFF2B2D3A),
-        elevation: 4,
+        title: Text('BetPot UI Kit', style: TextStyle(
+          color: Color(0xFF0A2233), // Very dark blue
+          fontWeight: FontWeight.bold,
+        )),
+        backgroundColor: BetPotDesignSystem.background,
+        elevation: 0,
+        centerTitle: true,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Typography Section
-            _SectionHeader('Typography'),
-            _SectionNote('Use these styles for all text in the app.'),
-            _TypographyShowcase(),
-            const SizedBox(height: 32),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          _buildSectionTitle('Headers'),
+          _buildHeadersSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Cards'),
+          _buildCardsSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Icons'),
+          _buildIconsSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Progress Bar'),
+          _buildProgressBarSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Chips'),
+          _buildChipsSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Typography'),
+          _buildTypographySection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Buttons'),
+          _buildButtonsSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Inputs & Controls'),
+          _buildInputsSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('States & Feedback'),
+          _buildStatesSection(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Icon Value Badge'),
+          _buildIconValueBadgeDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Value Display Styles'),
+          _buildValueDisplayStylesDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Carousel Variations'),
+          _buildCarouselVariationsDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Minimal Carousel'),
+          _buildMinimalCarouselDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Minimal Text Inputs'),
+          _buildMinimalTextInputsDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Chip Selection Variants'),
+          _buildChipSelectionVariantsDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Dropdown with Modal/Drawer'),
+          _buildDropdownModalDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Toggle (Public/Private)'),
+          _buildToggleDemo(),
+          const SizedBox(height: 32),
+          _buildSectionTitle('Sliding/Swiping Button'),
+          _buildSlidingButtonDemo(),
+        ],
+      ),
+    );
+  }
 
-            // Colors Section
-            _SectionHeader('Colors'),
-            _SectionNote('Primary, secondary, background, and accent colors.'),
-            _ColorSwatchShowcase(),
-            const SizedBox(height: 32),
+  Widget _buildSectionTitle(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(title, style: TextStyle(
+      fontSize: 20,
+      fontWeight: FontWeight.bold,
+      color: Color(0xFF0A2233),
+    )),
+  );
 
-            // Buttons Section
-            _SectionHeader('Buttons'),
-            _SectionNote('Use these button styles for actions.'),
-            _ButtonShowcase(),
-            const SizedBox(height: 32),
+  Widget _buildHeadersSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Headline Large', style: BetPotDesignSystem.headlineLarge.copyWith(color: Color(0xFF0A2233))),
+      Text('Title Large', style: BetPotDesignSystem.titleLarge.copyWith(color: Color(0xFF0A2233))),
+      Text('Section Header', style: BetPotDesignSystem.titleMedium.copyWith(color: Color(0xFF0A2233))),
+    ],
+  );
 
-            // Cards Section
-            _SectionHeader('Cards'),
-            _SectionNote('Use cards for grouping related information.'),
-            _CardShowcase(),
-            const SizedBox(height: 32),
+  Widget _buildCardsSection() => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    children: [
+      _cardExample(radius: 8, elevation: 1),
+      _cardExample(radius: 16, elevation: 4),
+      _cardExample(radius: 24, elevation: 8),
+    ],
+  );
 
-            // Toggles Section
-            _SectionHeader('Toggles & Switches'),
-            _SectionNote('Use toggles for on/off settings.'),
-            _ToggleShowcase(),
-            const SizedBox(height: 32),
-
-            // Chips Section
-            _SectionHeader('Chips'),
-            _SectionNote('Use chips for filters, actions, or selections.'),
-            _ChipShowcase(),
-            const SizedBox(height: 32),
-
-            // Progress Section
-            _SectionHeader('Progress Indicators'),
-            _SectionNote('Use these for loading and progress states.'),
-            _ProgressShowcase(),
-            const SizedBox(height: 32),
-
-            // Icons Section
-            _SectionHeader('Icons'),
-            _SectionNote('Use playful icons for actions and status.'),
-            _IconShowcase(),
-            const SizedBox(height: 32),
-
-            _SectionHeader('Modal Card'),
-            _SectionNote('Floating summary card for XP, rewards, etc.'),
-            _ModalCardShowcase(),
-            const SizedBox(height: 32),
-
-            _SectionHeader('List Items'),
-            _SectionNote('Use for item lists, inventory, or stats.'),
-            _ListItemShowcase(),
-            const SizedBox(height: 32),
-
-            _SectionHeader('Blurry Green Background'),
-            _SectionNote('Use for profile headers or special backgrounds.'),
-            _BlurryGreenSection(),
-
-            _SectionHeader('Category Pills'),
-            _SectionNote('Pills with icons and color backgrounds for types/categories.'),
-            _CategoryPillsShowcase(),
-            const SizedBox(height: 32),
-
-            _SectionHeader('Stat Bar'),
-            _SectionNote('Horizontal progress bars with custom colors, rounded ends, and labels.'),
-            _StatBarShowcase(),
-            const SizedBox(height: 32),
-
-            _SectionHeader('Tabs'),
-            _SectionNote('Pill-shaped or underline-style tabs for section switching.'),
-            _TabsShowcase(),
-            const SizedBox(height: 32),
-
-            _SectionHeader('Info Row'),
-            _SectionNote('Icon + value + label rows, with subtle dividers.'),
-            _InfoRowShowcase(),
-            const SizedBox(height: 32),
-          ],
+  Widget _cardExample({required double radius, required double elevation}) => Column(
+    children: [
+      Card(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+        elevation: elevation,
+        child: Container(
+          width: 100,
+          height: 80,
+          alignment: Alignment.center,
+          child: Text('R$radius\nE$elevation', textAlign: TextAlign.center),
         ),
       ),
-    );
-  }
-}
+      const SizedBox(height: 8),
+      Text('Radius $radius\nElevation $elevation', textAlign: TextAlign.center, style: TextStyle(fontSize: 12)),
+    ],
+  );
 
-class _SectionHeader extends StatelessWidget {
-  final String text;
-  const _SectionHeader(this.text);
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF2B2D3A),
-              letterSpacing: 1.2,
-            ),
-      ),
-    );
-  }
-}
+  Widget _buildIconsSection() => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    children: [
+      _emojiIcon('🔥'),
+      _emojiIcon('💡'),
+      _emojiIcon('🎯'),
+    ],
+  );
 
-class _SectionNote extends StatelessWidget {
-  final String text;
-  const _SectionNote(this.text);
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Colors.grey[600],
-            ),
-      ),
-    );
-  }
-}
+  Widget _emojiIcon(String emoji) => Container(
+    decoration: BoxDecoration(
+      color: BetPotDesignSystem.primary.withOpacity(0.08),
+      shape: BoxShape.circle,
+    ),
+    padding: const EdgeInsets.all(16),
+    child: Text(emoji, style: const TextStyle(fontSize: 28)),
+  );
 
-class _TypographyShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildProgressBarSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _progressBar(0.2),
+      const SizedBox(height: 12),
+      _progressBar(0.5),
+      const SizedBox(height: 12),
+      _progressBar(0.8),
+    ],
+  );
+
+  Widget _progressBar(double value) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: LinearProgressIndicator(
+      value: value,
+      backgroundColor: BetPotDesignSystem.background,
+      valueColor: AlwaysStoppedAnimation(BetPotDesignSystem.primary),
+      minHeight: 14,
+    ),
+  );
+
+  Widget _buildChipsSection() {
+    final categories = [
+      'routine', 'body', 'mind', 'money', 'work', 'social'
+    ];
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
       children: [
-        Text('Headline Large', style: theme.textTheme.headlineLarge),
-        Text('Headline Medium', style: theme.textTheme.headlineMedium),
-        Text('Headline Small', style: theme.textTheme.headlineSmall),
-        Text('Title Large', style: theme.textTheme.titleLarge),
-        Text('Title Medium', style: theme.textTheme.titleMedium),
-        Text('Title Small', style: theme.textTheme.titleSmall),
-        Text('Body Large', style: theme.textTheme.bodyLarge),
-        Text('Body Medium', style: theme.textTheme.bodyMedium),
-        Text('Body Small', style: theme.textTheme.bodySmall),
-        Text('Label Large', style: theme.textTheme.labelLarge),
-        Text('Label Medium', style: theme.textTheme.labelMedium),
-        Text('Label Small', style: theme.textTheme.labelSmall),
+        for (final cat in categories) ...[
+          _chipExample(cat, selected: true),
+          _chipExample(cat, selected: false),
+        ]
       ],
     );
   }
-}
 
-class _ColorSwatchShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final colors = [
-      {'name': 'Primary', 'color': const Color(0xFF4FC3F7)},
-      {'name': 'Secondary', 'color': const Color(0xFFFFB74D)},
-      {'name': 'Accent', 'color': const Color(0xFF81C784)},
-      {'name': 'Background', 'color': Colors.white},
-      {'name': 'Surface', 'color': const Color(0xFFF5F5F5)},
-      {'name': 'Error', 'color': const Color(0xFFE57373)},
-    ];
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
-      children: colors.map((c) => Column(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: c['color'] as Color,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(c['name'] as String, style: Theme.of(context).textTheme.labelMedium),
-        ],
-      )).toList(),
+  Widget _chipExample(String category, {required bool selected}) {
+    final color = BetPotDesignSystem.categoryColors[category]!;
+    final light = BetPotDesignSystem.categoryLightColors[category]!;
+    final dark = BetPotDesignSystem.categoryDarkColors[category]!;
+    return Chip(
+      label: Text(
+        category[0].toUpperCase() + category.substring(1),
+        style: TextStyle(
+          color: selected ? dark : Colors.grey,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      backgroundColor: selected ? light : Colors.transparent,
+      shape: const StadiumBorder(),
+      side: selected ? BorderSide.none : const BorderSide(color: Colors.grey),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     );
   }
-}
 
-class _ButtonShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
-      children: [
-        // Primary pill-shaped button with gradient
-        SizedBox(
-          height: 44,
-          child: DecoratedBox(
+  // --- Typography Section ---
+  Widget _buildTypographySection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Headline Large', style: BetPotDesignSystem.headlineLarge),
+      Text('Headline Medium', style: BetPotDesignSystem.headlineMedium),
+      Text('Headline Small', style: BetPotDesignSystem.headlineSmall),
+      Text('Title Large', style: BetPotDesignSystem.titleLarge),
+      Text('Title Medium', style: BetPotDesignSystem.titleMedium),
+      Text('Title Small', style: BetPotDesignSystem.titleSmall),
+      Text('Body Large', style: BetPotDesignSystem.bodyLarge),
+      Text('Body Medium', style: BetPotDesignSystem.bodyMedium),
+      Text('Body Small', style: BetPotDesignSystem.bodySmall),
+      Text('Label Large', style: BetPotDesignSystem.labelLarge),
+      Text('Label Medium', style: BetPotDesignSystem.labelMedium),
+      Text('Label Small', style: BetPotDesignSystem.labelSmall),
+    ],
+  );
+
+  // --- Buttons Section ---
+  Widget _buildButtonsSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Primary Pill Button with Gradient
+      Container(
+        margin: const EdgeInsets.only(bottom: 24),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                BetPotDesignSystem.primary,
+                BetPotDesignSystem.primary.withOpacity(0.8),
+              ],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: BetPotDesignSystem.primary.withOpacity(0.3),
+                blurRadius: 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(32),
+              onTap: () {},
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                child: Text(
+                  'Primary Action',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      
+      // Standard Button Styles
+      Text('Standard Buttons', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          ElevatedButton(
+            onPressed: () {},
+            child: const Text('Solid'),
+          ),
+          OutlinedButton(
+            onPressed: () {},
+            child: const Text('Outline'),
+          ),
+          FilledButton(
+            onPressed: () {},
+            child: const Text('Filled'),
+          ),
+          Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF4FC3F7), Color(0xFF81C784)],
+                colors: [BetPotDesignSystem.routineBlue, BetPotDesignSystem.bodyGreen, BetPotDesignSystem.mindLavender],
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
               ),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {},
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: Text('Gradient', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 16)),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Circular Icon Buttons
+      Text('Circular Icon Buttons', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          // Primary circular button
+          Container(
+            decoration: BoxDecoration(
+              color: BetPotDesignSystem.primary,
+              shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
+                  color: BetPotDesignSystem.primary.withOpacity(0.3),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
                 ),
               ],
             ),
-            child: TextButton(
+            child: IconButton(
               onPressed: () {},
-              style: TextButton.styleFrom(
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 32),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                textStyle: const TextStyle(fontWeight: FontWeight.w400, fontSize: 16, letterSpacing: 1.2),
-                backgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-              ),
-              child: const Text('PRIM400'),
+              icon: const Icon(Icons.add, color: Colors.white),
+              iconSize: 24,
             ),
           ),
-        ),
-        // Secondary button: plain, less vibrant color
-        SizedBox(
-          height: 44,
-          child: TextButton(
-            onPressed: () {},
-            style: TextButton.styleFrom(
-              foregroundColor: Color(0xFF2B2D3A),
-              backgroundColor: Color(0xFFE0E0E0),
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-              textStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16, letterSpacing: 1.2),
-            ),
-            child: const Text('SECO500'),
-          ),
-        ),
-        // Icon buttons (light, dark, outlined, and gradient styles)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Light style icon button
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: Color(0xFF4FC3F7), width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: IconButton(
-                icon: Icon(Icons.check, color: Color(0xFF4FC3F7)),
-                onPressed: () {},
-                iconSize: 28,
-                splashRadius: 28,
-                tooltip: 'Light Icon Button',
-              ),
-            ),
-            SizedBox(width: 20),
-            // Dark style icon button with gradient
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF4FC3F7), Color(0xFF1976D2)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 6,
-                    offset: Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: IconButton(
-                icon: ShaderMask(
-                  shaderCallback: (Rect bounds) {
-                    return LinearGradient(
-                      colors: [Colors.white, Color(0xFFE3F2FD)],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ).createShader(bounds);
-                  },
-                  child: Icon(Icons.check, color: Colors.white),
-                ),
-                onPressed: () {},
-                iconSize: 28,
-                splashRadius: 28,
-                tooltip: 'Dark Icon Button',
-              ),
-            ),
-            SizedBox(width: 20),
-            // Outlined icon button (no background, only border)
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Color(0xFF4FC3F7), width: 2),
-              ),
-              child: IconButton(
-                icon: Icon(Icons.settings, color: Color(0xFF4FC3F7)),
-                onPressed: () {},
-                iconSize: 28,
-                splashRadius: 28,
-                tooltip: 'Outlined Icon Button',
-              ),
-            ),
-            SizedBox(width: 20),
-            // Gradient-filled icon button (matches primary text button)
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF4FC3F7), Color(0xFF81C784)],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: IconButton(
-                icon: Icon(Icons.add, color: Colors.white),
-                onPressed: () {},
-                iconSize: 28,
-                splashRadius: 28,
-                tooltip: 'Gradient Icon Button',
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _CardShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        // Blurry colorful background
-        ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            width: 320,
-            height: 220,
+          
+          // Secondary circular button
+          Container(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF4FC3F7).withOpacity(0.7), Color(0xFFAB47BC).withOpacity(0.7)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: BetPotDesignSystem.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: BetPotDesignSystem.primary, width: 1.5),
             ),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                color: Colors.transparent,
-              ),
+            child: IconButton(
+              onPressed: () {},
+              icon: Icon(Icons.copy, color: BetPotDesignSystem.primary),
+              iconSize: 20,
             ),
           ),
-        ),
-        // Bet card
-        Container(
-          width: 300,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.92),
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black12,
-                blurRadius: 16,
-                offset: Offset(0, 8),
-              ),
-            ],
+          
+          // Ghost circular button
+          IconButton(
+            onPressed: () {},
+            icon: Icon(Icons.favorite_border, color: BetPotDesignSystem.onSurfaceVariant),
+            iconSize: 20,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header: Category and Info Icon
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Color(0xFFFFA726).withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.restaurant, color: Color(0xFFFFA726), size: 18),
-                        SizedBox(width: 4),
-                        Text('Nutrition', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFFFA726))),
-                      ],
-                    ),
-                  ),
-                  Spacer(),
-                  Icon(Icons.info_outline, color: Color(0xFFB0B0B0)),
-                ],
-              ),
-              SizedBox(height: 10),
-              // Challenge Title
-              Text('Drink 2L of water daily', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              SizedBox(height: 6),
-              // Progress Bar
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: 5/14,
-                        minHeight: 10,
-                        backgroundColor: Color(0xFF4FC3F7).withOpacity(0.15),
-                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4FC3F7)),
-                      ),
-                    ),
-                  ),
-                  SizedBox(width: 10),
-                  Text('5/14', style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4FC3F7))),
-                ],
-              ),
-              SizedBox(height: 10),
-              // Stats Row
-              Row(
-                children: [
-                  Icon(Icons.local_fire_department, color: Color(0xFFFFA726), size: 18),
-                  SizedBox(width: 4),
-                  Text('Streak: 3', style: TextStyle(fontWeight: FontWeight.bold)),
-                  SizedBox(width: 16),
-                  Icon(Icons.casino, color: Color(0xFF42A5F5), size: 18),
-                  SizedBox(width: 4),
-                  Text('Jokers: 1', style: TextStyle(fontWeight: FontWeight.bold)),
-                ],
-              ),
-              SizedBox(height: 10),
-              // Action Row (Check In button)
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      height: 38,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Color(0xFF4FC3F7), Color(0xFF81C784)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                        borderRadius: BorderRadius.circular(19),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text('CHECK IN', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          
+          // Small circular button
+          Container(
+            decoration: BoxDecoration(
+              color: BetPotDesignSystem.surfaceVariant,
+              shape: BoxShape.circle,
+            ),
+            child: IconButton(
+              onPressed: () {},
+              icon: Icon(Icons.more_vert, color: BetPotDesignSystem.onSurface),
+              iconSize: 18,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            ),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ToggleShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 32,
-      runSpacing: 16,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Switch(value: true, onChanged: null),
-            const SizedBox(width: 8),
-            const Text('Switch'),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Checkbox(value: true, onChanged: null),
-            const SizedBox(width: 8),
-            const Text('Checkbox'),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Radio(value: true, groupValue: true, onChanged: null),
-            const SizedBox(width: 8),
-            const Text('Radio'),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _ChipShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 16,
-      children: [
-        Chip(
-          label: const Text('Adventure', style: TextStyle(fontWeight: FontWeight.normal, color: Color(0xFF2B2D3A))),
-          backgroundColor: const Color(0xFFF5F5F5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        Chip(
-          label: const Text('Cash', style: TextStyle(fontWeight: FontWeight.normal, color: Color(0xFF2B2D3A))),
-          backgroundColor: const Color(0xFFF5F5F5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        Chip(
-          label: const Text('Self Care', style: TextStyle(fontWeight: FontWeight.normal, color: Color(0xFF2B2D3A))),
-          backgroundColor: const Color(0xFFF5F5F5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        Chip(
-          label: const Text('Lifestyle', style: TextStyle(fontWeight: FontWeight.normal, color: Color(0xFF2B2D3A))),
-          backgroundColor: const Color(0xFFF5F5F5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ],
-    );
-  }
-}
-
-class _ProgressShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 32,
-      runSpacing: 16,
-      children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(
-              width: 120,
-              child: LinearProgressIndicator(
-                value: 0.7,
-                minHeight: 10,
-                backgroundColor: Color(0xFFF5F5F5),
-                valueColor: AlwaysStoppedAnimation(Color(0xFF4FC3F7)),
-                borderRadius: BorderRadius.all(Radius.circular(8)),
-              ),
+          
+          // Category-colored circular button
+          Container(
+            decoration: BoxDecoration(
+              color: BetPotDesignSystem.routineBlue,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 8),
-            Text('Linear Progress', style: Theme.of(context).textTheme.labelMedium),
-          ],
-        ),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(
-              value: 0.5,
-              backgroundColor: Color(0xFFF5F5F5),
-              valueColor: AlwaysStoppedAnimation(Color(0xFF81C784)),
-              strokeWidth: 8,
+            child: IconButton(
+              onPressed: () {},
+              icon: const Icon(Icons.star, color: Colors.white),
+              iconSize: 20,
             ),
-            const SizedBox(height: 8),
-            Text('Circular Progress', style: Theme.of(context).textTheme.labelMedium),
-          ],
-        ),
-      ],
-    );
-  }
-}
+          ),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Sliding Button
+      Text('Sliding Button', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 12),
+      Center(child: _SlidingButtonDemo()),
+      
+      const SizedBox(height: 32),
+      
+      // Button Sizes
+      Text('Button Sizes', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 16,
+        runSpacing: 16,
+        children: [
+          SizedBox(
+            height: 32,
+            child: ElevatedButton(
+              onPressed: () {},
+              child: const Text('Small'),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {},
+            child: const Text('Medium'),
+          ),
+          SizedBox(
+            height: 56,
+            child: ElevatedButton(
+              onPressed: () {},
+              child: const Text('Large'),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
 
-class _IconShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 24,
-      runSpacing: 16,
-      children: [
-        Icon(Icons.star, color: const Color(0xFFFFB74D), size: 36),
-        Icon(Icons.catching_pokemon, color: const Color(0xFF4FC3F7), size: 36),
-        Icon(Icons.cake, color: const Color(0xFF81C784), size: 36),
-        Icon(Icons.favorite, color: const Color(0xFFE57373), size: 36),
-        Icon(Icons.check_circle, color: const Color(0xFF81C784), size: 36),
-      ],
-    );
-  }
-}
+  // --- Inputs & Controls Section ---
+  Widget _buildInputsSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Essential Input Controls
+      Text('Essential Controls', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 32,
+        runSpacing: 32,
+        children: [
+          // Switch
+          Switch(value: true, onChanged: (_) {}),
+          // Checkbox
+          Checkbox(value: true, onChanged: (_) {}),
+          // Radio
+          Radio<int>(value: 1, groupValue: 1, onChanged: (_) {}),
+          // Slider
+          SizedBox(
+            width: 160,
+            child: Slider(value: 0.6, onChanged: (_) {}),
+          ),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Interactive Controls
+      Text('Interactive Controls', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 32,
+        runSpacing: 32,
+        children: [
+          // Stepper
+          _StepperDemo(),
+          // Date Picker
+          _DatePickerDemo(),
+          // Time Picker
+          _TimePickerDemo(),
+          // Segmented Control
+          _SegmentedControlDemo(),
+          // Tag Selector
+          _TagSelectorDemo(),
+          // Color Picker
+          _ColorPickerDemo(),
+          // Frequency Selector
+          _FrequencySelectorDemo(),
+        ],
+      ),
+    ],
+  );
 
-class _ModalCardShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 320,
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
+  // --- States & Feedback Section ---
+  Widget _buildStatesSection() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Loading State', style: BetPotDesignSystem.titleMedium),
+      const SizedBox(height: 8),
+      Center(child: CircularProgressIndicator()),
+      const SizedBox(height: 24),
+      Text('Error State', style: BetPotDesignSystem.titleMedium),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.95),
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black12,
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
+          color: BetPotDesignSystem.surface,
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
+          children: [
+            Icon(Icons.error_outline, color: BetPotDesignSystem.error, size: 48),
+            const SizedBox(height: 16),
+            Text('Something went wrong', style: BetPotDesignSystem.titleMedium),
+            const SizedBox(height: 8),
+            Text('Please try again later', style: BetPotDesignSystem.bodyMedium),
+            const SizedBox(height: 16),
+            ElevatedButton(onPressed: () {}, child: const Text('Retry')),
+          ],
+        ),
+      ),
+      const SizedBox(height: 24),
+      Text('Empty State', style: BetPotDesignSystem.titleMedium),
+      const SizedBox(height: 8),
+      Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: BetPotDesignSystem.surface,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            Icon(Icons.inbox_outlined, color: BetPotDesignSystem.onSurfaceVariant, size: 48),
+            const SizedBox(height: 16),
+            Text('No items yet', style: BetPotDesignSystem.titleMedium),
+            const SizedBox(height: 8),
+            Text('Create your first item to get started', style: BetPotDesignSystem.bodyMedium),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  // --- Icon Value Badge Demo ---
+  Widget _buildIconValueBadgeDemo() => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      _iconValueBadge(icon: Icons.card_giftcard, value: 7, label: 'Rewards'),
+      const SizedBox(width: 24),
+      _iconValueBadge(icon: Icons.star, value: 12, label: 'Points'),
+    ],
+  );
+  Widget _iconValueBadge({required IconData icon, required int value, required String label}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    decoration: BoxDecoration(
+      color: BetPotDesignSystem.surface,
+      borderRadius: BorderRadius.circular(14),
+      boxShadow: [BoxShadow(color: BetPotDesignSystem.shadow, blurRadius: 8, offset: Offset(0,2))],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: BetPotDesignSystem.primary, size: 22),
+        const SizedBox(width: 8),
+        Text('$value', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: BetPotDesignSystem.onSurface)),
+        const SizedBox(width: 8),
+        Text(label, style: TextStyle(fontSize: 14, color: BetPotDesignSystem.onSurfaceVariant)),
+      ],
+    ),
+  );
+
+  // --- Value Display Styles Demo ---
+  Widget _buildValueDisplayStylesDemo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Original Icon Value Badge
+      Text('Original Style', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _iconValueBadge(icon: Icons.card_giftcard, value: 7, label: 'Rewards'),
+          const SizedBox(width: 24),
+          _iconValueBadge(icon: Icons.star, value: 12, label: 'Points'),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Transparent Rectangle Background
+      Text('Transparent Rectangle', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _transparentValueBadge(value: 7, label: 'Rewards', isDark: false),
+          const SizedBox(width: 16),
+          _transparentValueBadge(value: 12, label: 'Points', isDark: true),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Minimal Text Only
+      Text('Minimal Text Only', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _minimalValueDisplay(value: 7, label: 'Rewards'),
+          const SizedBox(width: 24),
+          _minimalValueDisplay(value: 12, label: 'Points'),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Pill Shape with Category Color
+      Text('Category Colored Pills', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          _categoryValuePill(value: 7, label: 'Routine', category: 'routine'),
+          _categoryValuePill(value: 12, label: 'Body', category: 'body'),
+          _categoryValuePill(value: 5, label: 'Mind', category: 'mind'),
+        ],
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Large Prominent Display
+      Text('Large Prominent Display', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      Center(
+        child: _largeValueDisplay(value: 42, label: 'Total Points'),
+      ),
+    ],
+  );
+
+  Widget _transparentValueBadge({required int value, required String label, required bool isDark}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    decoration: BoxDecoration(
+      color: isDark 
+        ? Colors.black.withOpacity(0.08) 
+        : Colors.white.withOpacity(0.6),
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: isDark 
+          ? Colors.black.withOpacity(0.1) 
+          : Colors.white.withOpacity(0.3),
+        width: 1,
+      ),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$value',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+            color: isDark ? Colors.black : Colors.black87,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: isDark ? Colors.black54 : Colors.black54,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _minimalValueDisplay({required int value, required String label}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        '$value',
+        style: TextStyle(
+          fontSize: 28,
+          fontWeight: FontWeight.w900,
+          color: BetPotDesignSystem.onSurface,
+        ),
+      ),
+      Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          color: BetPotDesignSystem.onSurfaceVariant,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    ],
+  );
+
+  Widget _categoryValuePill({required int value, required String label, required String category}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    decoration: BoxDecoration(
+      color: BetPotDesignSystem.categoryLightColors[category],
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(
+        color: BetPotDesignSystem.categoryColors[category]!,
+        width: 1.5,
+      ),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$value',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: BetPotDesignSystem.categoryDarkColors[category],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: BetPotDesignSystem.categoryDarkColors[category],
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _largeValueDisplay({required int value, required String label}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        colors: [
+          BetPotDesignSystem.primary.withOpacity(0.1),
+          BetPotDesignSystem.primary.withOpacity(0.05),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(
+        color: BetPotDesignSystem.primary.withOpacity(0.2),
+        width: 1,
+      ),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$value',
+          style: TextStyle(
+            fontSize: 48,
+            fontWeight: FontWeight.w900,
+            color: BetPotDesignSystem.primary,
+          ),
+        ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 16,
+            color: BetPotDesignSystem.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  // --- Carousel Variations Demo ---
+  Widget _buildCarouselVariationsDemo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Horizontal Scroll Carousel
+      Text('Horizontal Scroll', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 80,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: 5,
+          itemBuilder: (context, index) => Container(
+            width: 120,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(
+              color: BetPotDesignSystem.surface,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: BetPotDesignSystem.shadow,
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Center(
+              child: Text(
+                'Reward ${index + 1}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: BetPotDesignSystem.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Dots Indicator Carousel
+      Text('Dots Indicator', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      _DotsCarouselDemo(),
+      
+      const SizedBox(height: 32),
+      
+      // Compact Cards Carousel
+      Text('Compact Cards', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      SizedBox(
+        height: 60,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: 6,
+          itemBuilder: (context, index) => Container(
+            width: 100,
+            margin: const EdgeInsets.only(right: 8),
+            decoration: BoxDecoration(
+              color: BetPotDesignSystem.categoryLightColors.values.elementAt(index % 6),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: BetPotDesignSystem.categoryColors.values.elementAt(index % 6),
+                width: 1,
+              ),
+            ),
+            child: Center(
+              child: Text(
+                'R${index + 1}',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: BetPotDesignSystem.categoryDarkColors.values.elementAt(index % 6),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      
+      const SizedBox(height: 32),
+      
+      // Minimal Swipe Indicator
+      Text('Minimal Swipe', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      _MinimalSwipeCarouselDemo(),
+    ],
+  );
+
+  // --- Minimal Carousel Demo ---
+  Widget _buildMinimalCarouselDemo() => _MinimalCarouselDemo();
+
+  // --- Minimal Text Inputs Demo ---
+  Widget _buildMinimalTextInputsDemo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Borderless
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          decoration: InputDecoration(
+            hintText: 'Borderless input',
+            border: InputBorder.none,
+            filled: true,
+            fillColor: BetPotDesignSystem.surfaceVariant,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
+      ),
+      // Underline only
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          decoration: InputDecoration(
+            hintText: 'Underline only',
+            border: const UnderlineInputBorder(),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 12),
+          ),
+        ),
+      ),
+      // Minimal filled
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          decoration: InputDecoration(
+            hintText: 'Minimal filled',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            filled: true,
+            fillColor: BetPotDesignSystem.surfaceVariant,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
+      ),
+    ],
+  );
+
+  // --- Chip Selection Variants Demo ---
+  Widget _buildChipSelectionVariantsDemo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Challenge Category', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 10,
+        children: [
+          for (final cat in ['routine', 'body', 'mind', 'money', 'work', 'social'])
+            ChoiceChip(
+              label: Text(cat[0].toUpperCase() + cat.substring(1)),
+              selected: cat == 'routine',
+              selectedColor: BetPotDesignSystem.categoryLightColors[cat],
+              labelStyle: TextStyle(
+                color: BetPotDesignSystem.categoryDarkColors[cat],
+                fontWeight: FontWeight.bold,
+              ),
+              backgroundColor: Colors.transparent,
+              side: BorderSide(color: BetPotDesignSystem.categoryColors[cat]!, width: 1.5),
+              shape: StadiumBorder(),
+              onSelected: (_) {},
+            ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      Text('Frequency', style: BetPotDesignSystem.labelLarge),
+      const SizedBox(height: 8),
+      ToggleButtons(
+        isSelected: [true, false],
+        borderRadius: BorderRadius.circular(20),
+        selectedColor: BetPotDesignSystem.primary,
+        fillColor: BetPotDesignSystem.primary.withOpacity(0.12),
+        color: BetPotDesignSystem.onSurfaceVariant,
+        children: [
+          Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text('Daily')),
+          Padding(padding: EdgeInsets.symmetric(horizontal: 18), child: Text('Weekly')),
+        ],
+        onPressed: (_) {},
+      ),
+    ],
+  );
+
+  // --- Dropdown with Modal/Drawer Demo ---
+  Widget _buildDropdownModalDemo() => _DropdownModalDemo();
+
+  // --- Toggle Demo ---
+  Widget _buildToggleDemo() => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Text('Private', style: TextStyle(color: BetPotDesignSystem.onSurfaceVariant)),
+      Switch(
+        value: true,
+        onChanged: (_) {},
+        activeColor: BetPotDesignSystem.primary,
+        inactiveThumbColor: BetPotDesignSystem.onSurfaceVariant,
+      ),
+      Text('Public', style: TextStyle(color: BetPotDesignSystem.primary)),
+    ],
+  );
+
+  // --- Sliding/Swiping Button Demo ---
+  Widget _buildSlidingButtonDemo() => _SlidingButtonDemo();
+}
+
+// --- Stepper Demo ---
+class _StepperDemo extends StatefulWidget {
+  @override
+  State<_StepperDemo> createState() => _StepperDemoState();
+}
+class _StepperDemoState extends State<_StepperDemo> {
+  int _value = 1;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: Icon(Icons.remove),
+            onPressed: _value > 0 ? () => setState(() => _value--) : null,
+            color: theme.colorScheme.primary,
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: theme.colorScheme.primary.withOpacity(0.15)),
+            ),
+            child: Text('$_value', style: theme.textTheme.bodyLarge),
+          ),
+          IconButton(
+            icon: Icon(Icons.add),
+            onPressed: () => setState(() => _value++),
+            color: theme.colorScheme.primary,
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Text('Progress Stepper', style: theme.textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Date Picker Demo ---
+class _DatePickerDemo extends StatefulWidget {
+  @override
+  State<_DatePickerDemo> createState() => _DatePickerDemoState();
+}
+class _DatePickerDemoState extends State<_DatePickerDemo> {
+  DateTime? _selectedDate;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(children: [
+      OutlinedButton(
+        onPressed: () async {
+          final picked = await showDatePicker(
+            context: context,
+            initialDate: DateTime.now(),
+            firstDate: DateTime(2020),
+            lastDate: DateTime(2100),
+          );
+          if (picked != null) setState(() => _selectedDate = picked);
+        },
+        child: Text(_selectedDate == null ? 'Pick Date' : '${_selectedDate!.toLocal()}'.split(' ')[0]),
+        style: OutlinedButton.styleFrom(
+          shape: StadiumBorder(),
+          side: BorderSide(color: theme.colorScheme.primary),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text('Date Picker', style: theme.textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Time Picker Demo ---
+class _TimePickerDemo extends StatefulWidget {
+  @override
+  State<_TimePickerDemo> createState() => _TimePickerDemoState();
+}
+class _TimePickerDemoState extends State<_TimePickerDemo> {
+  TimeOfDay? _selectedTime;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(children: [
+      OutlinedButton(
+        onPressed: () async {
+          final picked = await showTimePicker(
+            context: context,
+            initialTime: TimeOfDay.now(),
+          );
+          if (picked != null) setState(() => _selectedTime = picked);
+        },
+        child: Text(_selectedTime == null ? 'Pick Time' : _selectedTime!.format(context)),
+        style: OutlinedButton.styleFrom(
+          shape: StadiumBorder(),
+          side: BorderSide(color: theme.colorScheme.primary),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text('Time Picker', style: theme.textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Segmented Control Demo ---
+class _SegmentedControlDemo extends StatefulWidget {
+  @override
+  State<_SegmentedControlDemo> createState() => _SegmentedControlDemoState();
+}
+class _SegmentedControlDemoState extends State<_SegmentedControlDemo> {
+  int _selected = 0;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(children: [
+      Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.colorScheme.primary.withOpacity(0.15)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) => GestureDetector(
+            onTap: () => setState(() => _selected = i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              decoration: BoxDecoration(
+                color: _selected == i ? theme.colorScheme.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                ['Routine', 'Body', 'Mind'][i],
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: _selected == i ? Colors.white : theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          )),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text('Category Tabs', style: theme.textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Tag Selector Demo ---
+class _TagSelectorDemo extends StatefulWidget {
+  @override
+  State<_TagSelectorDemo> createState() => _TagSelectorDemoState();
+}
+class _TagSelectorDemoState extends State<_TagSelectorDemo> {
+  final List<String> _tags = ['Routine', 'Body', 'Mind', 'Money', 'Work', 'Social'];
+  final Set<String> _selected = {'Routine'};
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(children: [
+      Wrap(
+        spacing: 8,
+        children: _tags.map((tag) => ChoiceChip(
+          label: Text(tag),
+          selected: _selected.contains(tag),
+          onSelected: (v) => setState(() {
+            if (v) {
+              _selected.add(tag);
+            } else {
+              _selected.remove(tag);
+            }
+          }),
+          selectedColor: theme.colorScheme.primary,
+          backgroundColor: theme.colorScheme.surface,
+          labelStyle: TextStyle(
+            color: _selected.contains(tag) ? Colors.white : theme.colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        )).toList(),
+      ),
+      const SizedBox(height: 8),
+      Text('Category Tags', style: theme.textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Color Picker Demo ---
+class _ColorPickerDemo extends StatefulWidget {
+  @override
+  State<_ColorPickerDemo> createState() => _ColorPickerDemoState();
+}
+class _ColorPickerDemoState extends State<_ColorPickerDemo> {
+  final List<Color> _colors = [
+    BetPotDesignSystem.routineBlue, // Routine Blue
+    BetPotDesignSystem.bodyGreen, // Body Green
+    BetPotDesignSystem.mindLavender, // Mind Lavender
+    BetPotDesignSystem.moneyYellow, // Money Yellow
+    BetPotDesignSystem.workBrown, // Work Brown
+    BetPotDesignSystem.socialPink, // Social Pink
+  ];
+  Color _selected = BetPotDesignSystem.routineBlue;
+  @override
+  Widget build(BuildContext context) {
+    return Column(children: [
+      Wrap(
+        spacing: 8,
+        children: _colors.map((c) => GestureDetector(
+          onTap: () => setState(() => _selected = c),
+          child: Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              color: c,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: _selected == c ? Colors.black.withOpacity(0.2) : Colors.transparent,
+                width: 2,
+              ),
+              boxShadow: [
+                if (_selected == c)
+                  BoxShadow(
+                    color: c.withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+              ],
+            ),
+          ),
+        )).toList(),
+      ),
+      const SizedBox(height: 8),
+      Text('Category Colors', style: Theme.of(context).textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Frequency Selector Demo ---
+class _FrequencySelectorDemo extends StatefulWidget {
+  @override
+  State<_FrequencySelectorDemo> createState() => _FrequencySelectorDemoState();
+}
+class _FrequencySelectorDemoState extends State<_FrequencySelectorDemo> {
+  final List<String> _freqs = ['Routine', 'Body', 'Mind'];
+  int _selected = 0;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(_freqs.length, (i) => GestureDetector(
+          onTap: () => setState(() => _selected = i),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: _selected == i ? theme.colorScheme.primary : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _selected == i ? theme.colorScheme.primary : theme.colorScheme.primary.withOpacity(0.15),
+              ),
+            ),
+            child: Text(
+              _freqs[i],
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: _selected == i ? Colors.white : theme.colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        )),
+      ),
+      const SizedBox(height: 8),
+      Text('Category Selector', style: theme.textTheme.bodySmall),
+    ]);
+  }
+}
+
+// --- Minimal Carousel Widget ---
+class _MinimalCarouselDemo extends StatefulWidget {
+  @override
+  State<_MinimalCarouselDemo> createState() => _MinimalCarouselDemoState();
+}
+class _MinimalCarouselDemoState extends State<_MinimalCarouselDemo> {
+  int _index = 0;
+  final List<String> _items = ['Reward 1', 'Reward 2', 'Reward 3'];
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          icon: Icon(Icons.chevron_left, color: BetPotDesignSystem.primary),
+          onPressed: _index > 0 ? () => setState(() => _index--) : null,
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          decoration: BoxDecoration(
+            color: BetPotDesignSystem.surface,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [BoxShadow(color: BetPotDesignSystem.shadow, blurRadius: 4, offset: Offset(0,1))],
+          ),
+          child: Text(_items[_index], style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        ),
+        IconButton(
+          icon: Icon(Icons.chevron_right, color: BetPotDesignSystem.primary),
+          onPressed: _index < _items.length - 1 ? () => setState(() => _index++) : null,
+        ),
+      ],
+    );
+  }
+}
+
+// --- Dropdown Modal Demo ---
+class _DropdownModalDemo extends StatefulWidget {
+  @override
+  State<_DropdownModalDemo> createState() => _DropdownModalDemoState();
+}
+class _DropdownModalDemoState extends State<_DropdownModalDemo> {
+  String _selected = '3 days';
+  final List<String> _options = ['1 day', '2 days', '3 days', '4 days', '5 days', '6 days', '7 days'];
+  void _showModal() {
+    showModalBottomSheet(
+      context: context,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final opt in _options)
+            ListTile(
+              title: Text(opt, style: TextStyle(fontWeight: FontWeight.bold)),
+              onTap: () {
+                setState(() => _selected = opt);
+                Navigator.pop(context);
+              },
+              selected: _selected == opt,
+              selectedTileColor: BetPotDesignSystem.primary.withOpacity(0.08),
+            ),
+        ],
+      ),
+    );
+  }
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: _showModal,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        decoration: BoxDecoration(
+          color: BetPotDesignSystem.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: BetPotDesignSystem.primary, width: 1.5),
+        ),
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Check-in successful!', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Color(0xFF66BB6A))),
-            SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Streak', style: TextStyle(color: Color(0xFFB0B0B0), fontWeight: FontWeight.w500)),
-                Text('4', style: TextStyle(color: Color(0xFF42A5F5), fontWeight: FontWeight.bold)),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Jokers left', style: TextStyle(color: Color(0xFFB0B0B0), fontWeight: FontWeight.w500)),
-                Text('2', style: TextStyle(color: Color(0xFFFFA726), fontWeight: FontWeight.bold)),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Completion', style: TextStyle(color: Color(0xFFB0B0B0), fontWeight: FontWeight.w500)),
-                Text('6/14', style: TextStyle(color: Color(0xFF66BB6A), fontWeight: FontWeight.bold)),
-              ],
-            ),
-            Divider(height: 24, thickness: 0.5, color: Color(0xFFE0E0E0)),
-            Container(
-              width: 120,
-              height: 40,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [Color(0xFF81C784), Color(0xFF4FC3F7)]),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Center(
-                child: Text('OK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-              ),
-            ),
+            Text(_selected, style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(width: 12),
+            Icon(Icons.expand_more, color: BetPotDesignSystem.primary),
           ],
         ),
       ),
@@ -708,146 +1341,66 @@ class _ModalCardShowcase extends StatelessWidget {
   }
 }
 
-class _ListItemShowcase extends StatelessWidget {
+// --- Sliding Button Demo ---
+class _SlidingButtonDemo extends StatefulWidget {
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 8,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _ListItem(
-            icon: Icons.bubble_chart,
-            iconColor: Color(0xFF4FC3F7),
-            title: 'Incense',
-            subtitle: 'Lures wild Pokémon for 60 minutes.',
-            quantity: 2,
-          ),
-          Divider(height: 1, color: Colors.grey[200]),
-          _ListItem(
-            icon: Icons.camera_alt,
-            iconColor: Color(0xFFFFB74D),
-            title: 'Camera',
-            subtitle: 'Capture photos of Pokémon.',
-            quantity: 1,
-          ),
-          Divider(height: 1, color: Colors.grey[200]),
-          _ListItem(
-            icon: Icons.card_giftcard,
-            iconColor: Color(0xFF81C784),
-            title: 'Gift',
-            subtitle: 'Send to a friend. Contains useful items.',
-            quantity: 5,
-          ),
-        ],
-      ),
-    );
-  }
+  State<_SlidingButtonDemo> createState() => _SlidingButtonDemoState();
 }
-
-class _ListItem extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final int quantity;
-  const _ListItem({required this.icon, required this.iconColor, required this.title, required this.subtitle, required this.quantity});
+class _SlidingButtonDemoState extends State<_SlidingButtonDemo> {
+  double _drag = 0;
+  bool _confirmed = false;
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      leading: Stack(
-        children: [
-          CircleAvatar(
-            backgroundColor: iconColor.withOpacity(0.15),
-            radius: 28,
-            child: Icon(icon, color: iconColor, size: 32),
-          ),
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Text('x$quantity', style: TextStyle(fontWeight: FontWeight.bold, color: iconColor)),
-            ),
-          ),
-        ],
-      ),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(subtitle, style: TextStyle(color: Colors.grey[700], fontSize: 13)),
-      trailing: Icon(Icons.delete_outline, color: Colors.grey[400]),
-    );
-  }
-}
-
-class _BlurryGreenSection extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
+    final width = 260.0;
+    return GestureDetector(
+      onHorizontalDragUpdate: (details) {
+        setState(() {
+          _drag = (_drag + details.delta.dx).clamp(0, width - 56);
+        });
+      },
+      onHorizontalDragEnd: (_) {
+        if (_drag > width * 0.6) {
+          setState(() {
+            _drag = width - 56;
+            _confirmed = true;
+          });
+        } else {
+          setState(() {
+            _drag = 0;
+            _confirmed = false;
+          });
+        }
+      },
       child: Stack(
         children: [
-          // Blurry green background
           Container(
-            height: 220,
-            width: double.infinity,
+            width: width,
+            height: 56,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFFB2FF59).withOpacity(0.7), Color(0xFF69F0AE).withOpacity(0.7)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: _confirmed ? BetPotDesignSystem.success : BetPotDesignSystem.error,
+              borderRadius: BorderRadius.circular(32),
             ),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: Container(
-                color: Colors.transparent,
-              ),
-            ),
-          ),
-          // Foreground card
-          Align(
             alignment: Alignment.center,
+            child: Text(
+              _confirmed ? 'Checked In!' : 'Slide to Check In',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+          ),
+          Positioned(
+            left: _drag,
+            top: 0,
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              padding: const EdgeInsets.all(24),
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.95),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black12,
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 8, offset: Offset(0,2))],
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Blurry Green Background', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-                  const SizedBox(height: 8),
-                  Text('Use this style for profile headers or special cards.', style: TextStyle(color: Colors.grey[700])),
-                ],
+              child: Icon(
+                _confirmed ? Icons.check : Icons.close,
+                color: _confirmed ? BetPotDesignSystem.success : BetPotDesignSystem.error,
+                size: 32,
               ),
             ),
           ),
@@ -857,170 +1410,100 @@ class _BlurryGreenSection extends StatelessWidget {
   }
 }
 
-
-
-
-class _CategoryPillsShowcase extends StatelessWidget {
+// --- Dots Carousel Demo ---
+class _DotsCarouselDemo extends StatefulWidget {
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.start,
-      children: [
-        _CategoryPill(label: 'Routine', color: Color(0xFF42A5F5), icon: Icons.repeat),
-        SizedBox(width: 12),
-        _CategoryPill(label: 'Nutrition', color: Color(0xFFFFA726), icon: Icons.restaurant),
-        SizedBox(width: 12),
-        _CategoryPill(label: 'Wellness', color: Color(0xFF66BB6A), icon: Icons.favorite),
-        SizedBox(width: 12),
-        _CategoryPill(label: 'Finances', color: Color(0xFFAB47BC), icon: Icons.attach_money),
-        SizedBox(width: 12),
-        _CategoryPill(label: 'Creativity', color: Color(0xFFEC407A), icon: Icons.palette),
-      ],
-    );
-  }
+  State<_DotsCarouselDemo> createState() => _DotsCarouselDemoState();
 }
-
-class _CategoryPill extends StatelessWidget {
-  final String label;
-  final Color color;
-  final IconData icon;
-  const _CategoryPill({required this.label, required this.color, required this.icon});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 18),
-          SizedBox(width: 6),
-          Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold, letterSpacing: 1)),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatBarShowcase extends StatelessWidget {
+class _DotsCarouselDemoState extends State<_DotsCarouselDemo> {
+  int _currentIndex = 0;
+  final List<String> _items = ['Reward 1', 'Reward 2', 'Reward 3', 'Reward 4'];
+  
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _StatBar(label: 'Streak', value: 5/14, color: Color(0xFF66BB6A)),
-        SizedBox(height: 12),
-        _StatBar(label: 'Completion', value: 7/14, color: Color(0xFFFFA726)),
-        SizedBox(height: 12),
-        _StatBar(label: 'Jokers', value: 2/3, color: Color(0xFF42A5F5)),
+        Container(
+          height: 60,
+          decoration: BoxDecoration(
+            color: BetPotDesignSystem.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: BetPotDesignSystem.primary.withOpacity(0.2)),
+          ),
+          child: Center(
+            child: Text(
+              _items[_currentIndex],
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: BetPotDesignSystem.onSurface,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(_items.length, (index) => GestureDetector(
+            onTap: () => setState(() => _currentIndex = index),
+            child: Container(
+              width: 8,
+              height: 8,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _currentIndex == index 
+                  ? BetPotDesignSystem.primary 
+                  : BetPotDesignSystem.onSurfaceVariant.withOpacity(0.3),
+              ),
+            ),
+          )),
+        ),
       ],
     );
   }
 }
 
-class _StatBar extends StatelessWidget {
-  final String label;
-  final double value;
-  final Color color;
-  const _StatBar({required this.label, required this.value, required this.color});
+// --- Minimal Swipe Carousel Demo ---
+class _MinimalSwipeCarouselDemo extends StatefulWidget {
+  @override
+  State<_MinimalSwipeCarouselDemo> createState() => _MinimalSwipeCarouselDemoState();
+}
+class _MinimalSwipeCarouselDemoState extends State<_MinimalSwipeCarouselDemo> {
+  int _currentIndex = 0;
+  final List<String> _items = ['Reward A', 'Reward B', 'Reward C'];
+  
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(width: 60, child: Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: color))),
+        IconButton(
+          icon: Icon(Icons.chevron_left, color: BetPotDesignSystem.onSurfaceVariant),
+          onPressed: _currentIndex > 0 ? () => setState(() => _currentIndex--) : null,
+        ),
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: value,
-              minHeight: 12,
-              backgroundColor: color.withOpacity(0.15),
-              valueColor: AlwaysStoppedAnimation<Color>(color),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: BetPotDesignSystem.surfaceVariant,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Center(
+              child: Text(
+                _items[_currentIndex],
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: BetPotDesignSystem.onSurface,
+                ),
+              ),
             ),
           ),
         ),
-        SizedBox(width: 12),
-        Text('${(value * 100).round()}', style: TextStyle(fontWeight: FontWeight.bold, color: color)),
-      ],
-    );
-  }
-}
-
-class _TabsShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.start,
-      children: [
-        _TabPill(label: 'Active Bets', selected: true),
-        SizedBox(width: 12),
-        _TabPill(label: 'Completed', selected: false),
-        SizedBox(width: 12),
-        _TabPill(label: 'Failed', selected: false),
-      ],
-    );
-  }
-}
-
-class _TabPill extends StatelessWidget {
-  final String label;
-  final bool selected;
-  const _TabPill({required this.label, required this.selected});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      decoration: BoxDecoration(
-        color: selected ? Color(0xFF4FC3F7) : Color(0xFFF5F5F5),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: selected
-            ? [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))]
-            : [],
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: selected ? Colors.white : Color(0xFF2B2D3A),
-          fontWeight: FontWeight.bold,
-          letterSpacing: 1,
+        IconButton(
+          icon: Icon(Icons.chevron_right, color: BetPotDesignSystem.onSurfaceVariant),
+          onPressed: _currentIndex < _items.length - 1 ? () => setState(() => _currentIndex++) : null,
         ),
-      ),
-    );
-  }
-}
-
-class _InfoRowShowcase extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _InfoRow(icon: Icons.calendar_today, value: '7 days left', label: 'Duration'),
-        Divider(height: 1, color: Colors.grey[200]),
-        _InfoRow(icon: Icons.public, value: 'Public', label: 'Visibility'),
-        Divider(height: 1, color: Colors.grey[200]),
-        _InfoRow(icon: Icons.group, value: '2 participants', label: 'Participants'),
-        Divider(height: 1, color: Colors.grey[200]),
-        _InfoRow(icon: Icons.code, value: 'LUCKY-TIGER-123', label: 'Invite Code'),
       ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  const _InfoRow({required this.icon, required this.value, required this.label});
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: Icon(icon, color: Color(0xFF4FC3F7)),
-      title: Text(value, style: TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text(label, style: TextStyle(color: Colors.grey[700], fontSize: 13)),
-      dense: true,
-      contentPadding: EdgeInsets.symmetric(horizontal: 0, vertical: 0),
     );
   }
 }

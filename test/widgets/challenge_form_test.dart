@@ -1,7 +1,4 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:betpot/features/create_bet/presentation/widgets/challenge_form.dart';
-import 'package:betpot/domain/bet/models/bet.dart';
 
 void main() {
   group('ChallengeForm', () {

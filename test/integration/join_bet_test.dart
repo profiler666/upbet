@@ -1,7 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:betpot/features/join_bet/join_bet.dart';
-import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/core/utils/error_handling.dart';
 
 void main() {
   group('Join Bet Flow', () {

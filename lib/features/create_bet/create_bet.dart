@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
-import 'presentation/screens/create_bet_screen.dart';
+import 'package:betpot/presentation/screens/create_bet/create_bet_screen.dart';
 
 /// Public API for the create bet feature
 class CreateBetFeature {

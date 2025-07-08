@@ -29,7 +29,7 @@ class BetCreationProgress extends StatelessWidget {
                     ? Theme.of(context).colorScheme.primary
                     : isPast
                         ? Theme.of(context).colorScheme.primary.withOpacity(0.5)
-                        : Theme.of(context).colorScheme.surfaceVariant,
+                        : Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(1.r),
               ),
             ),

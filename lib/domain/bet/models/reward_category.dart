@@ -1,11 +1,22 @@
-/// Reward category enum
+/// Reward category enum (for bet rewards)
 enum RewardCategory {
+  /// Self-care rewards
   selfCare,
+
+  /// Adventure rewards
   adventure,
+
+  /// Experience rewards
   experience,
+
+  /// Lifestyle rewards
   lifestyle,
+
+  /// Celebration rewards
   celebration,
-  cash
+
+  /// Cash rewards (not supported in v1.0)
+  cash,
 }
 
 /// Extension methods for RewardCategory

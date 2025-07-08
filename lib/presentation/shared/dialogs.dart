@@ -494,7 +494,7 @@ class _CompletionDialogState extends State<CompletionDialog>
                                     color: Colors.green.withOpacity(0.1),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Icon(
+                                  child: const Icon(
                                     Icons.celebration,
                                     size: 40,
                                     color: Colors.green,

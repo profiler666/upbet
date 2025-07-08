@@ -1,8 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:betpot/features/check_in/check_in.dart';
-import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/check_in.dart';
-import 'package:betpot/core/utils/error_handling.dart';
 
 void main() {
   group('Check-in Flow', () {

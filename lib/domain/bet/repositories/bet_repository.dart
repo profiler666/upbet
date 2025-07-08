@@ -2,7 +2,6 @@ import 'package:betpot/domain/bet/models/bet.dart';
 import 'package:betpot/domain/bet/models/reward.dart';
 import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/models/reward_fulfillment.dart';
-import 'package:betpot/domain/bet/models/feed_bet_preview.dart';
 
 /// Core repository interface for bet operations
 /// Kept minimal but maintainable for a solid app

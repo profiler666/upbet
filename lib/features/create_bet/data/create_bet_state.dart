@@ -24,7 +24,7 @@ class CreateBetState {
   static const bet_models.BetFrequency defaultFrequency = bet_models.BetFrequency.daily;
   static const int defaultDurationInWeeks = 4;
   static const String defaultRewardTitle = "Day at the SPA";
-  static const rc.RewardCategory defaultRewardCategory = rc.RewardCategory.selfCare;
+  static const rc.RewardCategory defaultRewardCategory = rc.RewardCategory.cash;
   static const bool defaultIsSelfBet = true;
   static const bet_models.BetVisibility defaultVisibility = bet_models.BetVisibility.public;
 

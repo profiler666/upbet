@@ -6,7 +6,6 @@ import '../models/bet.dart';
 import '../models/reward.dart';
 import '../models/check_in.dart';
 import '../models/reward_category.dart' as rc;
-import '../models/feed_bet_preview.dart';
 import '../repositories/bet_repository.dart';
 import '../../user/repositories/user_repository.dart';
 import 'dart:math';

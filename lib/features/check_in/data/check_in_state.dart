@@ -1,6 +1,5 @@
 import 'dart:math' show min;
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/check_in.dart';
 
 /// State for the check-in feature
 class CheckInState {

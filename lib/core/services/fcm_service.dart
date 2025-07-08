@@ -1,7 +1,5 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:firebase_core/firebase_core.dart';
 import '../storage/secure_storage.dart';
-import '../utils/error_handling.dart';
 import '../../domain/user/repositories/user_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -65,7 +63,7 @@ class FCMService {
       if (_userRepository != null) {
         final currentUser = FirebaseAuth.instance.currentUser;
         if (currentUser != null) {
-          await _userRepository!.updateFCMToken(currentUser.uid, token);
+          await _userRepository.updateFCMToken(currentUser.uid, token);
           print('🔔 [FCMService] FCM token saved to user profile');
         }
       }

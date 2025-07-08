@@ -198,16 +198,13 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
                   ),
                   child: _isJoining
                     ? const SizedBox(
-                        width: 20,
                         height: 20,
+                        width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text(
-                        'Let\'s go',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        'Let\'s Go!',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                       ),
                 ),
               ],
@@ -219,49 +216,7 @@ class _JoinBetScreenState extends State<JoinBetScreen> {
   }
 }
 
-/// A widget that displays a challenge detail with an icon, label, and value
-class _ChallengeDetail extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-
-  const _ChallengeDetail({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          icon,
-          size: 16,
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          '$label: ',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        Text(
-          value,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// A card widget that displays a preview of a bet and its reward
+/// Preview card showing bet details before joining
 class _BetPreviewCard extends StatelessWidget {
   final Bet bet;
   final Reward? reward;
@@ -275,168 +230,146 @@ class _BetPreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Challenge section
-          Row(
-            children: [
-              Icon(
-                Icons.emoji_events,
-                color: theme.colorScheme.primary,
-                size: 20,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Bet challenge
+            Text(
+              bet.challengeText,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.bold,
               ),
-              const SizedBox(width: 8),
+            ),
+            
+            // Bet details
+            Row(
+              children: [
+                _DetailChip(
+                  icon: Icons.calendar_today,
+                  label: '${bet.durationInWeeks} weeks',
+                ),
+                const SizedBox(width: 8),
+                _DetailChip(
+                  icon: Icons.people,
+                  label: bet.participantId != null ? '2 participants' : '1 participant',
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            
+            // Reward preview
+            if (reward != null) ...[
+              const Divider(),
+              const SizedBox(height: 12),
               Text(
-                'Challenge',
+                'Reward:',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.primary,
                 ),
               ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _getCategoryIcon(reward!.category),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      reward!.title,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _getCategoryIcon(rc.RewardCategory category) {
+    IconData iconData;
+    Color iconColor;
+    
+    switch (category) {
+      case rc.RewardCategory.selfCare:
+        iconData = Icons.spa;
+        iconColor = const Color(0xFFE91E63);
+        break;
+      case rc.RewardCategory.adventure:
+        iconData = Icons.explore;
+        iconColor = const Color(0xFF2196F3);
+        break;
+      case rc.RewardCategory.experience:
+        iconData = Icons.star;
+        iconColor = const Color(0xFFFF9800);
+        break;
+      case rc.RewardCategory.lifestyle:
+        iconData = Icons.home;
+        iconColor = const Color(0xFF4CAF50);
+        break;
+      case rc.RewardCategory.celebration:
+        iconData = Icons.celebration;
+        iconColor = const Color(0xFF9C27B0);
+        break;
+      case rc.RewardCategory.cash:
+        iconData = Icons.attach_money;
+        iconColor = const Color(0xFF4CAF50);
+        break;
+    }
+    
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: iconColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(iconData, color: iconColor, size: 20),
+    );
+  }
+}
+
+/// Chip widget for displaying bet details
+class _DetailChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _DetailChip({
+    required this.icon,
+    required this.label,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceVariant,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 16,
+            color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(width: 4),
           Text(
-            bet.challengeText,
-            style: theme.textTheme.bodyLarge?.copyWith(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 12),
-          
-          // Challenge details
-          Row(
-            children: [
-              _ChallengeDetail(
-                icon: Icons.calendar_today,
-                label: 'Frequency',
-                value: _capitalize(bet.frequency.toString().split('.').last),
-              ),
-              const SizedBox(width: 16),
-              _ChallengeDetail(
-                icon: Icons.timer,
-                label: 'Duration',
-                value: '${bet.durationInWeeks} week${bet.durationInWeeks == 1 ? '' : 's'}',
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          
-          // Reward section
-          Row(
-            children: [
-              Icon(
-                Icons.card_giftcard,
-                color: theme.colorScheme.secondary,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Reward',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.secondary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (reward != null) ...[
-            Text(
-              reward!.title,
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 8),
-            _RewardCategoryTag(category: reward!.category),
-          ] else ...[
-            Text(
-              'Mystery Reward',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
-}
-
-/// A widget that displays a reward category as a colored tag
-class _RewardCategoryTag extends StatelessWidget {
-  final rc.RewardCategory category;
-
-  const _RewardCategoryTag({required this.category});
-
-  Color _getCategoryColor(rc.RewardCategory category) {
-    switch (category) {
-      case rc.RewardCategory.selfCare:
-        return const Color(0xFF4FC3F7); // Primary blue
-      case rc.RewardCategory.adventure:
-        return const Color(0xFF43A047); // Success green
-      case rc.RewardCategory.experience:
-        return const Color(0xFF8E24AA); // Joker purple
-      case rc.RewardCategory.lifestyle:
-        return const Color(0xFFFF7043); // Accent orange
-      case rc.RewardCategory.celebration:
-        return const Color(0xFFFFD600); // Secondary gold
-      case rc.RewardCategory.cash:
-        return const Color(0xFFE53935); // Danger red
-    }
-  }
-
-  String _getCategoryLabel(rc.RewardCategory category) {
-    switch (category) {
-      case rc.RewardCategory.selfCare:
-        return 'Self Care';
-      case rc.RewardCategory.adventure:
-        return 'Adventure';
-      case rc.RewardCategory.experience:
-        return 'Experience';
-      case rc.RewardCategory.lifestyle:
-        return 'Lifestyle';
-      case rc.RewardCategory.celebration:
-        return 'Celebration';
-      case rc.RewardCategory.cash:
-        return 'Cash';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(
-        color: _getCategoryColor(category),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        _getCategoryLabel(category),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-}
-
-String _capitalize(String input) {
-  if (input.isEmpty) return input;
-  return input[0].toUpperCase() + input.substring(1);
 } 

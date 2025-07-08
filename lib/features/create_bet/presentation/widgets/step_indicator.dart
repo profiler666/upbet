@@ -38,7 +38,7 @@ class StepIndicator extends StatelessWidget {
                             ? Theme.of(context).colorScheme.primary
                             : isCompleted
                                 ? Theme.of(context).colorScheme.primary.withOpacity(0.5)
-                                : Theme.of(context).colorScheme.surfaceVariant,
+                                : Theme.of(context).colorScheme.surfaceContainerHighest,
                       ),
                       child: Center(
                         child: isCompleted
@@ -60,7 +60,7 @@ class StepIndicator extends StatelessWidget {
                           height: 2,
                           color: isCompleted
                               ? Theme.of(context).colorScheme.primary.withOpacity(0.5)
-                              : Theme.of(context).colorScheme.surfaceVariant,
+                              : Theme.of(context).colorScheme.surfaceContainerHighest,
                         ),
                       ),
                   ],

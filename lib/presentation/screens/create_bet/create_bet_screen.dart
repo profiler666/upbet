@@ -6,6 +6,7 @@ import 'package:betpot/features/create_bet/presentation/widgets/challenge_form.d
 import 'package:betpot/features/create_bet/presentation/widgets/reward_input.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/participant_selector.dart';
 import 'package:betpot/features/create_bet/presentation/widgets/invite_code_dialog.dart';
+import 'package:betpot/features/create_bet/presentation/widgets/bet_creation_progress.dart';
 import 'package:go_router/go_router.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
 
@@ -200,125 +201,99 @@ class _CreateBetScreenState extends State<CreateBetScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Get the current step title
-    String getStepTitle() {
-      switch (_currentStep) {
-        case 0:
-          return 'Create Challenge';
-        case 1:
-          return 'Add Reward';
-        case 2:
-          return 'Choose Participant';
-        default:
-          return 'Create Bet';
-      }
-    }
-
-    return Material(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(getStepTitle()),
-          leading: IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: _state.isLoading ? null : () => Navigator.of(context).pop(),
-          ),
-        ),
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Minimal progress indicator
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: Row(
-                  children: List.generate(3, (index) {
-                    final isActive = index == _currentStep;
-                    final isPast = index < _currentStep;
-                    return Expanded(
-                      child: Container(
-                        height: 2,
-                        margin: EdgeInsets.only(
-                          right: index < 2 ? 4 : 0,
-                          left: index > 0 ? 4 : 0,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isActive
-                              ? Theme.of(context).colorScheme.primary
-                              : isPast
-                                  ? Theme.of(context).colorScheme.primary.withOpacity(0.5)
-                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Error message
-              if (_state.error != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(
-                    _state.error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
-              // Step content
-              Expanded(
-                child: _currentStep == 0
-                    ? ChallengeForm(
-                        state: _state,
-                        onStateChanged: _handleStateChanged,
-                      )
-                    : _currentStep == 1
-                        ? RewardInput(
-                            state: _state,
-                            onStateChanged: _handleStateChanged,
-                            userId: widget.userId,
-                          )
-                        : ParticipantSelector(
-                            state: _state,
-                            onStateChanged: _handleStateChanged,
-                          ),
-              ),
-              // Navigation buttons
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Create Bet'),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Progress indicator
+            BetCreationProgress(
+              currentStep: _currentStep,
+            ),
+            
+            // Error display
+            if (_state.error != null)
               Container(
-                padding: const EdgeInsets.all(16),
+                width: double.infinity,
+                margin: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  border: Border(
-                    top: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _state.error!,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (_currentStep > 0)
-                      OutlinedButton(
-                        onPressed: _state.isLoading ? null : _previousStep,
+              ),
+            
+            // Step content
+            Expanded(
+              child: IndexedStack(
+                index: _currentStep,
+                children: [
+                  // Step 1: Challenge
+                  ChallengeForm(
+                    state: _state,
+                    onStateChanged: _handleStateChanged,
+                  ),
+                  
+                  // Step 2: Reward
+                  RewardInput(
+                    userId: widget.userId,
+                    state: _state,
+                    onStateChanged: _handleStateChanged,
+                  ),
+                  
+                  // Step 3: Participants
+                  ParticipantSelector(
+                    state: _state,
+                    onStateChanged: _handleStateChanged,
+                  ),
+                ],
+              ),
+            ),
+            
+            // Navigation buttons
+            Container(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  if (_currentStep > 0)
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _previousStep,
                         child: const Text('Back'),
                       ),
-                    if (_currentStep > 0)
-                      const SizedBox(width: 12),
-                    FilledButton(
-                      onPressed: _state.isLoading
-                          ? null
-                          : (_canProceedToNextStep()
-                              ? (_currentStep == 2 ? _handleCreate : _nextStep)
-                              : null),
-                      child: Text(_currentStep == 2 ? 'Create Bet' : 'Next'),
                     ),
-                  ],
-                ),
+                  if (_currentStep > 0) const SizedBox(width: 16),
+                  Expanded(
+                    child: _currentStep < 2
+                        ? FilledButton(
+                            onPressed: _canProceedToNextStep() ? _nextStep : null,
+                            child: const Text('Next'),
+                          )
+                        : FilledButton(
+                            onPressed: _state.isLoading ? null : _handleCreate,
+                            child: _state.isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : const Text('Create Bet'),
+                          ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

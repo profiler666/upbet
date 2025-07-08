@@ -1,12 +1,9 @@
 import 'dart:async';
-import 'dart:math' show min;
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/models/bet.dart';
-import 'package:betpot/domain/bet/models/check_in.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
 import 'package:betpot/features/check_in/presentation/state/check_in_state.dart';
 import 'package:betpot/features/check_in/presentation/widgets/check_in_button.dart';
-import 'package:betpot/domain/bet/repositories/bet_repository.dart';
 import 'package:betpot/core/utils/error_handling.dart';
 
 /// Screen for managing bet check-ins
@@ -225,7 +222,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
                       children: [
                         LinearProgressIndicator(
                           value: _state.completionRatio,
-                          backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
                           valueColor: AlwaysStoppedAnimation<Color>(
                             Theme.of(context).colorScheme.primary,
                           ),

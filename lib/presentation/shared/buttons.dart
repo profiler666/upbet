@@ -12,7 +12,7 @@ class BetPotButton extends StatelessWidget {
   final double? width;
 
   const BetPotButton({
-    Key? key,
+    super.key,
     required this.onPressed,
     required this.child,
     this.isPrimary = true,
@@ -21,7 +21,7 @@ class BetPotButton extends StatelessWidget {
     this.padding,
     this.height,
     this.width,
-  }) : super(key: key);
+  });
 
   /// Creates a primary button with filled background
   const BetPotButton.primary({

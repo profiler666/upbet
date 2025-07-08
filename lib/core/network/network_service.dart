@@ -84,7 +84,7 @@ class NetworkService {
   /// Add operation to offline queue
   void addToOfflineQueue(Future<void> Function() operation) {
     if (!AppConfig.enableOfflineSupport) {
-      throw AppError(
+      throw const AppError(
         message: 'Offline support is disabled',
         type: ErrorType.unknown,
       );

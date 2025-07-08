@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/domain/bet/services/lifecycle_service.dart';
-import 'package:betpot/features/join_bet/presentation/screens/join_bet_screen.dart';
+import 'package:betpot/presentation/screens/join_bet/join_bet_screen.dart';
 
 /// Public API for the join bet feature
 class JoinBetFeature {

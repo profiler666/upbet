@@ -1,27 +1,6 @@
 import '../../../core/utils/validation.dart';
 import '../../../core/utils/error_handling.dart';
-import 'reward_category.dart' as rc;
-
-/// Reward category enum
-enum RewardCategory {
-  /// Self-care rewards
-  selfCare,
-
-  /// Adventure rewards
-  adventure,
-
-  /// Experience rewards
-  experience,
-
-  /// Lifestyle rewards
-  lifestyle,
-
-  /// Celebration rewards
-  celebration,
-
-  /// Cash rewards (not supported in v1.0)
-  cash,
-}
+import 'reward_category.dart';
 
 /// Represents a reward in a bet
 class Reward {
@@ -41,7 +20,7 @@ class Reward {
   final String description;
 
   /// Category of the reward
-  final rc.RewardCategory category;
+  final RewardCategory category;
 
   /// When the reward was created
   final DateTime createdAt;
@@ -64,7 +43,7 @@ class Reward {
     String? userId,
     String? title,
     String? description,
-    rc.RewardCategory? category,
+    RewardCategory? category,
     DateTime? createdAt,
   }) {
     return Reward(
@@ -99,7 +78,7 @@ class Reward {
       userId: data['userId'] as String,
       title: data['title'] as String,
       description: data['description'] as String,
-      category: rc.RewardCategory.values.firstWhere(
+      category: RewardCategory.values.firstWhere(
         (e) => e.name == data['category'],
       ),
       createdAt: DateTime.parse(data['createdAt'] as String),
@@ -109,7 +88,7 @@ class Reward {
   /// Validate reward inputs
   static void validate({
     required String title,
-    required rc.RewardCategory category,
+    required RewardCategory category,
   }) {
     // Validate title
     Validation.throwIfInvalid(
@@ -117,7 +96,7 @@ class Reward {
     );
 
     // Validate category
-    if (category == rc.RewardCategory.cash) {
+    if (category == RewardCategory.cash) {
       throw const AppError(
         message: 'Cash rewards are not supported in v1.0',
         type: ErrorType.validation,

@@ -153,4 +153,265 @@ ElevatedButton(
 
 ---
 
-**Keep this document updated as the app evolves! Every new screen/component should follow these principles for a harmonious, playful, and consistent BetPot experience.** 
+**Keep this document updated as the app evolves! Every new screen/component should follow these principles for a harmonious, playful, and consistent BetPot experience.**
+
+## Overview
+
+BetPot uses a centralized design system (`BetPotDesignSystem`) to ensure visual consistency across the entire app. All colors, typography, spacing, and visual elements are defined in one place and automatically applied throughout the application.
+
+## Location
+
+The design system is located in: `lib/presentation/app/app_theme.dart`
+
+## Key Benefits
+
+1. **Consistency**: All components use the same visual language
+2. **Maintainability**: Change colors, fonts, or spacing in one place
+3. **Coherence**: UI kit preview automatically reflects design system changes
+4. **Scalability**: Easy to add new design tokens
+5. **Backward Compatibility**: Legacy `AppColors` class still works
+6. **Google Fonts Integration**: Lato font automatically loaded and cached
+
+## Usage
+
+### Colors
+
+```dart
+// Use design system colors
+Container(
+  color: BetPotDesignSystem.primary,
+  child: Text('Hello', style: TextStyle(color: BetPotDesignSystem.onSurface)),
+)
+
+// Category colors
+Container(
+  color: BetPotDesignSystem.categoryColors['routine'],
+  child: Text('Routine Challenge'),
+)
+```
+
+### Typography
+
+```dart
+// Use predefined text styles with Roboto Condensed font
+Text('Headline', style: BetPotDesignSystem.headlineLarge),
+Text('Body text', style: BetPotDesignSystem.bodyMedium),
+Text('Label', style: BetPotDesignSystem.labelSmall),
+
+// All text styles automatically use Roboto Condensed via Google Fonts
+// No need to manually specify font family
+```
+
+### Spacing
+
+```dart
+// Use consistent spacing
+Container(
+  padding: EdgeInsets.all(BetPotDesignSystem.spacing16),
+  margin: EdgeInsets.symmetric(
+    horizontal: BetPotDesignSystem.spacing24,
+    vertical: BetPotDesignSystem.spacing8,
+  ),
+)
+```
+
+### Border Radius
+
+```dart
+// Use consistent border radius
+Container(
+  decoration: BoxDecoration(
+    borderRadius: BorderRadius.circular(BetPotDesignSystem.radius16),
+  ),
+)
+```
+
+### Shadows
+
+```dart
+// Use predefined shadows
+Container(
+  decoration: BoxDecoration(
+    boxShadow: BetPotDesignSystem.shadowMedium,
+  ),
+)
+```
+
+## Design Tokens
+
+### Colors
+
+- **Primary**: `#4FC3F7` - Main brand color
+- **Secondary**: `#FFB74D` - Accent color
+- **Accent**: `#81C784` - Success/positive color
+- **Background**: `#F7F8FA` - App background
+- **Surface**: `#FFFFFF` - Card/surface background
+- **Surface Variant**: `#F5F5F5` - Input field background
+- **Error**: `#E57373` - Error states
+- **Warning**: `#FFD600` - Warning states
+- **Success**: `#43A047` - Success states
+- **On Background**: `#2B2D3A` - Text on background
+- **On Surface**: `#2B2D3A` - Text on surface
+- **On Surface Variant**: `#6B7280` - Muted text
+
+### Category Colors
+
+- **Routine**: `#1976D2` (Blue)
+- **Nutrition**: `#689F38` (Green)
+- **Wellness**: `#D81B60` (Pink)
+- **Finances**: `#FBC02D` (Yellow)
+- **Creativity**: `#8E24AA` (Purple)
+
+### Typography
+
+- **Font Family**: Roboto Condensed (via Google Fonts)
+- **Headline Large**: 32px, Bold
+- **Headline Medium**: 28px, Bold
+- **Headline Small**: 24px, Bold
+- **Title Large**: 22px, Semi-bold
+- **Title Medium**: 18px, Semi-bold
+- **Title Small**: 16px, Semi-bold
+- **Body Large**: 16px, Normal
+- **Body Medium**: 14px, Normal
+- **Body Small**: 12px, Normal
+- **Label Large**: 14px, Medium
+- **Label Medium**: 12px, Medium
+- **Label Small**: 10px, Medium
+
+### Spacing
+
+- **4px**: `spacing4`
+- **8px**: `spacing8`
+- **12px**: `spacing12`
+- **16px**: `spacing16`
+- **20px**: `spacing20`
+- **24px**: `spacing24`
+- **32px**: `spacing32`
+- **48px**: `spacing48`
+
+### Border Radius
+
+- **4px**: `radius4`
+- **8px**: `radius8`
+- **12px**: `radius12`
+- **16px**: `radius16`
+- **20px**: `radius20`
+- **24px**: `radius24`
+
+### Elevation
+
+- **1px**: `elevation1`
+- **2px**: `elevation2`
+- **4px**: `elevation4`
+- **8px**: `elevation8`
+
+### Shadows
+
+- **Small**: 4px blur, 2px offset
+- **Medium**: 8px blur, 4px offset
+- **Large**: 16px blur, 8px offset
+
+## Theme Integration
+
+The design system is automatically applied through the `AppTheme.theme` object:
+
+```dart
+MaterialApp(
+  theme: AppTheme.theme,
+  // ... rest of app
+)
+```
+
+## UI Kit Preview
+
+The UI kit preview (`lib/ui_kit_preview.dart`) automatically uses the design system and will reflect any changes you make to `BetPotDesignSystem`. This makes it easy to:
+
+1. See all design tokens in one place
+2. Test changes before applying them
+3. Ensure consistency across components
+4. Document the design system
+
+## Migration Guide
+
+### From Hardcoded Colors
+
+```dart
+// Before
+Container(color: Color(0xFF4FC3F7))
+
+// After
+Container(color: BetPotDesignSystem.primary)
+```
+
+### From Hardcoded Spacing
+
+```dart
+// Before
+Padding(padding: EdgeInsets.all(16))
+
+// After
+Padding(padding: EdgeInsets.all(BetPotDesignSystem.spacing16))
+```
+
+### From Hardcoded Typography
+
+```dart
+// Before
+Text('Hello', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))
+
+// After
+Text('Hello', style: BetPotDesignSystem.titleSmall)
+```
+
+## Best Practices
+
+1. **Always use design system tokens** instead of hardcoded values
+2. **Import the design system** in files that need styling
+3. **Use semantic color names** (e.g., `primary` instead of `blue`)
+4. **Test changes in the UI kit** before applying to the app
+5. **Keep the design system updated** when adding new components
+6. **Use the legacy `AppColors` class** only for backward compatibility
+
+## Adding New Design Tokens
+
+To add new design tokens:
+
+1. Add them to `BetPotDesignSystem` class
+2. Update the UI kit preview to showcase them
+3. Update this documentation
+4. Migrate existing components to use the new tokens
+
+Example:
+
+```dart
+// In BetPotDesignSystem
+static const Color newBrandColor = Color(0xFF123456);
+static const double spacing64 = 64.0;
+
+// In UI kit
+class _NewTokenShowcase extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: BetPotDesignSystem.newBrandColor,
+      padding: EdgeInsets.all(BetPotDesignSystem.spacing64),
+    );
+  }
+}
+```
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Import missing**: Make sure to import `'../../app/app_theme.dart'`
+2. **Token not found**: Check if the token exists in `BetPotDesignSystem`
+3. **UI kit not updating**: Restart the preview app after changes
+4. **Legacy code**: Use `AppColors` for backward compatibility
+
+### Getting Help
+
+- Check the UI kit preview for examples
+- Look at existing components for usage patterns
+- Review this documentation for token definitions
+- Test changes in the UI kit before applying to the app 

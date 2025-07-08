@@ -6,6 +6,7 @@ import 'package:betpot/domain/bet/services/wishlist_service.dart';
 import 'package:betpot/domain/user/repositories/user_repository.dart';
 import 'package:betpot/domain/bet/models/reward_category.dart' as rc;
 import 'package:betpot/features/view_progress/presentation/widgets/reward_list.dart';
+import 'package:betpot/presentation/core/category_color_util.dart';
 
 /// A specialized card widget for displaying bets in friend profile screen
 /// Includes an "Add Reward" button for active bets
@@ -63,12 +64,12 @@ class FriendBetCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: _getCategoryColor(bet.category).withOpacity(0.1),
+                        color: CategoryColorUtil.getPrimary(bet.category).withOpacity(0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Icon(
                         _getCategoryIcon(bet.category),
-                        color: _getCategoryColor(bet.category),
+                        color: CategoryColorUtil.getPrimary(bet.category),
                         size: 20,
                       ),
                     ),
@@ -228,23 +229,6 @@ class FriendBetCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Color _getCategoryColor(BetCategory category) {
-    switch (category) {
-      case BetCategory.routine:
-        return Colors.blue;
-      case BetCategory.nutrition:
-        return Colors.green;
-      case BetCategory.wellness:
-        return Colors.pink;
-      case BetCategory.finances:
-        return Colors.orange;
-      case BetCategory.creativity:
-        return Colors.purple;
-      default:
-        return Colors.grey;
-    }
   }
 
   IconData _getCategoryIcon(BetCategory category) {

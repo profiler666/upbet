@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:betpot/features/create_bet/data/create_bet_state.dart';
-import 'package:betpot/domain/bet/models/bet.dart' as bet_models;
 
 /// Selection widget for choosing bet participants in bet creation
 class ParticipantSelector extends StatelessWidget {
