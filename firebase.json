@@ -3,19 +3,19 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "betpot-81530",
+          "projectId": "upbet-9795a",
           "appId": "1:163267121396:android:11c2f05c9014943acfcea1",
           "fileOutput": "android/app/google-services.json"
         }
       },
-      "dart": {
-        "lib/firebase_options.dart": {
-          "projectId": "betpot-81530",
-          "configurations": {
-            "android": "1:163267121396:android:11c2f05c9014943acfcea1"
+              "dart": {
+          "lib/firebase_options.dart": {
+            "projectId": "upbet-9795a",
+            "configurations": {
+              "android": "1:394266600343:android:f8134fe3b1289d3ba0dad2"
+            }
           }
         }
-      }
     }
   },
   "firestore": {

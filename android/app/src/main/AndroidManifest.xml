@@ -1,6 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.profiler666.betpot">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.profiler666.upbet">
     <application
-        android:label="betpot"
+        android:label="upbet"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

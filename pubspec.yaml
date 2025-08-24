@@ -1,5 +1,5 @@
-name: betpot
-description: "A social goal-setting app where users create symbolic challenges."
+name: upbet
+description: "A gamified habit-tracking app where users build consistent habits through challenges and upbets."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

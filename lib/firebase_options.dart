@@ -53,11 +53,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBdnQT2FsHmHi1y6PfpqjUg5kGC8xETXgs',
-    appId: '1:163267121396:android:11c2f05c9014943acfcea1',
-    messagingSenderId: '163267121396',
-    projectId: 'betpot-81530',
-    storageBucket: 'betpot-81530.firebasestorage.app',
+    apiKey: '',
+    appId: '1:394266600343:android:f8134fe3b1289d3ba0dad2',
+    messagingSenderId: '',
+    projectId: 'upbet-9795a',
+    storageBucket: 'upbet-9795a.firebasestorage.app',
   );
 
 }

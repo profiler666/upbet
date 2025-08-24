@@ -1,114 +1,95 @@
-import 'package:flutter/foundation.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-
-/// Date utilities for consistent UTC handling
-@immutable
+/// Date utility functions for Upbet app
 class DateUtils {
-  /// Private constructor to prevent instantiation
-  const DateUtils._();
-  
-  /// Get current UTC timestamp
-  static DateTime getCurrentUtcTimestamp() {
-    return DateTime.now().toUtc();
+  /// Get current UTC time
+  static DateTime get now => DateTime.now().toUtc();
+
+  /// Get start of day in UTC
+  static DateTime startOfDay(DateTime date) {
+    return DateTime.utc(date.year, date.month, date.day);
   }
-  
-  /// Convert local time to UTC
-  static DateTime toUtc(DateTime local) {
-    return local.toUtc();
+
+  /// Get end of day in UTC
+  static DateTime endOfDay(DateTime date) {
+    return DateTime.utc(date.year, date.month, date.day, 23, 59, 59, 999);
   }
-  
-  /// Convert UTC to local time
-  static DateTime toLocal(DateTime utc) {
-    return utc.toLocal();
+
+  /// Get start of week in UTC
+  static DateTime startOfWeek(DateTime date) {
+    final daysFromMonday = date.weekday - 1;
+    return startOfDay(date.subtract(Duration(days: daysFromMonday)));
   }
-  
-  /// Format UTC timestamp for display
-  static String formatForDisplay(DateTime utc) {
-    final local = utc.toLocal();
-    return '${local.year}-${_pad(local.month)}-${_pad(local.day)} '
-           '${_pad(local.hour)}:${_pad(local.minute)}';
+
+  /// Get end of week in UTC
+  static DateTime endOfWeek(DateTime date) {
+    final daysToSunday = 7 - date.weekday;
+    return endOfDay(date.add(Duration(days: daysToSunday)));
   }
-  
-  /// Format UTC timestamp for API
-  static String formatForApi(DateTime utc) {
-    return utc.toIso8601String();
+
+  /// Check if a date is within a time window
+  static bool isWithinWindow(DateTime date, DateTime windowStart, DateTime windowEnd) {
+    return date.isAfter(windowStart) && date.isBefore(windowEnd);
   }
-  
-  /// Parse UTC timestamp from API
-  static DateTime parseFromApi(String isoString) {
-    return DateTime.parse(isoString).toUtc();
+
+  /// Calculate days between two dates
+  static int daysBetween(DateTime start, DateTime end) {
+    return end.difference(start).inDays;
   }
-  
-  /// Check if a UTC timestamp is within a time window
-  static bool isWithinWindow({
-    required DateTime timestamp,
-    required DateTime windowStart,
-    required DateTime windowEnd,
-  }) {
-    // Ensure all times are in UTC
-    final utcTimestamp = timestamp.toUtc();
-    final utcWindowStart = windowStart.toUtc();
-    final utcWindowEnd = windowEnd.toUtc();
+
+  /// Calculate weeks between two dates
+  static int weeksBetween(DateTime start, DateTime end) {
+    return end.difference(start).inDays ~/ 7;
+  }
+
+  /// Format date for display
+  static String formatDate(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final dateOnly = DateTime(date.year, date.month, date.day);
+
+    if (dateOnly == today) {
+      return 'Today';
+    } else if (dateOnly == yesterday) {
+      return 'Yesterday';
+    } else {
+      return '${date.day}/${date.month}/${date.year}';
+    }
+  }
+
+  /// Format time for display
+  static String formatTime(DateTime date) {
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
+  }
+
+  /// Get timezone offset string
+  static String getTimezoneOffset() {
+    final now = DateTime.now();
+    final offset = now.timeZoneOffset;
+    final hours = offset.inHours.abs();
+    final minutes = (offset.inMinutes.abs() % 60);
     
-    // Check if timestamp is within window (inclusive of start, exclusive of end)
-    return !utcTimestamp.isBefore(utcWindowStart) && 
-           utcTimestamp.isBefore(utcWindowEnd);
-  }
-  
-  /// Calculate next window start given a window end and duration
-  static DateTime calculateNextWindowStart(DateTime windowEnd, Duration windowDuration) {
-    return windowEnd.add(windowDuration);
+    if (offset.isNegative) {
+      return '-${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
+    } else {
+      return '+${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
+    }
   }
 
-  /// Calculate the end of a time window based on a duration
-  static DateTime calculateWindowEnd(DateTime start, Duration windowDuration) {
-    return start.add(windowDuration);
+  /// Check if a date is today
+  static bool isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year && 
+           date.month == now.month && 
+           date.day == now.day;
   }
 
-  /// Calculate time until next window
-  static Duration timeUntilNextWindow({
-    required DateTime windowStart,
-    required DateTime windowEnd,
-  }) {
-    final now = getCurrentUtcTimestamp();
-    if (now.isAfter(windowEnd)) {
-      return Duration.zero;
-    }
-    if (now.isBefore(windowStart)) {
-      return windowStart.difference(now);
-    }
-    return windowEnd.difference(now);
+  /// Check if a date is this week
+  static bool isThisWeek(DateTime date) {
+    final now = DateTime.now();
+    final startOfThisWeek = startOfWeek(now);
+    final endOfThisWeek = endOfWeek(now);
+    return date.isAfter(startOfThisWeek) && date.isBefore(endOfThisWeek);
   }
-  
-  /// Format duration for display
-  static String formatDuration(Duration duration) {
-    if (duration.inDays > 0) {
-      return '${duration.inDays}d ${duration.inHours.remainder(24)}h';
-    }
-    if (duration.inHours > 0) {
-      return '${duration.inHours}h ${duration.inMinutes.remainder(60)}m';
-    }
-    if (duration.inMinutes > 0) {
-      return '${duration.inMinutes}m ${duration.inSeconds.remainder(60)}s';
-    }
-    return '${duration.inSeconds}s';
-  }
-
-  /// Convert DateTime to Firestore Timestamp
-  static Timestamp toFirestoreTimestamp(DateTime dateTime) {
-    return Timestamp.fromDate(dateTime.toUtc());
-  }
-
-  /// Convert Firestore Timestamp to DateTime
-  static DateTime fromFirestoreTimestamp(Timestamp timestamp) {
-    return timestamp.toDate().toUtc();
-  }
-  
-  /// Pad number with leading zero
-  static String _pad(int n) {
-    return n.toString().padLeft(2, '0');
-  }
-
-  // --- Domain-specific helpers removed ---
-  // TODO: Move bet window/frequency helpers to domain layer.
 } 
